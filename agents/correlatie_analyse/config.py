@@ -1,0 +1,87 @@
+"""Leest systeeminstructies, dataregels en bestandspaden uit agents/correlatie_analyse/instructies.md."""
+
+from __future__ import annotations
+
+import re
+from dataclasses import dataclass
+from pathlib import Path
+
+AGENT_DIR = Path(__file__).resolve().parent
+REPO_ROOT = AGENT_DIR.parent.parent
+DEFAULT_INSTRUCTIONS_PATH = AGENT_DIR / "instructies.md"
+
+
+@dataclass(frozen=True)
+class CorrelationConfig:
+    """Geparseerde configuratie en instructies voor de correlatie-analyse agent."""
+
+    instructions_path: Path
+    raw_text: str
+    causes_json_path: Path
+    reversals_json_path: Path
+    output_json_path: Path
+    output_md_path: Path
+    top_n: int
+    rules: tuple[str, ...]
+
+
+def _extract_section_lines(markdown_text: str, heading_prefix: str) -> list[str]:
+    in_section = False
+    lines: list[str] = []
+    for raw_line in markdown_text.splitlines():
+        stripped = raw_line.strip()
+        if stripped.startswith("## "):
+            heading = stripped[3:].strip().lower()
+            in_section = heading.startswith(heading_prefix.lower())
+            continue
+        if in_section and stripped:
+            lines.append(stripped)
+    return lines
+
+
+def _extract_key_values(markdown_text: str, heading_prefix: str) -> dict[str, str]:
+    kv: dict[str, str] = {}
+    for line in _extract_section_lines(markdown_text, heading_prefix):
+        match = re.match(r"^[-*]\s+([a-zA-Z0-9_]+)\s*:\s*(.+)$", line)
+        if match:
+            kv[match.group(1).strip().lower()] = match.group(2).strip().strip("`")
+    return kv
+
+
+def _extract_bullets(markdown_text: str, heading_prefix: str) -> tuple[str, ...]:
+    bullets: list[str] = []
+    for line in _extract_section_lines(markdown_text, heading_prefix):
+        match = re.match(r"^[-*]\s+(.+)$", line)
+        if match:
+            cleaned = re.sub(r"\*\*(.+?)\*\*", r"\1", match.group(1).strip())
+            bullets.append(cleaned)
+    return tuple(bullets)
+
+
+def _resolve_path(raw_path: str) -> Path:
+    candidate = Path(raw_path)
+    return candidate if candidate.is_absolute() else (REPO_ROOT / candidate)
+
+
+def load_correlation_config(path: Path = DEFAULT_INSTRUCTIONS_PATH) -> CorrelationConfig:
+    """Lees en parseer instructies.md als enkele bron van waarheid voor paden en regels."""
+    if not path.is_file():
+        raise FileNotFoundError(f"Instructiebestand niet gevonden: {path}")
+
+    raw_text = path.read_text(encoding="utf-8")
+    paths_kv = _extract_key_values(raw_text, "Invoer- en uitvoerpaden")
+    rules = _extract_bullets(raw_text, "Strikte dataregels")
+
+    raw_top_n = paths_kv.get("top_n", "10")
+    top_n = int(raw_top_n) if raw_top_n.isdigit() and int(raw_top_n) > 0 else 10
+
+    return CorrelationConfig(
+        instructions_path=path,
+        raw_text=raw_text,
+        causes_json_path=_resolve_path(paths_kv.get("oorzaken_json", "output/als_report.json")),
+        reversals_json_path=_resolve_path(paths_kv.get("reversals_json", "output/bedlack_reversals.json")),
+        output_json_path=_resolve_path(paths_kv.get("uitvoer_json", "output/correlatie_herstel.json")),
+        output_md_path=_resolve_path(paths_kv.get("uitvoer_md", "output/correlatie_herstel.md")),
+        top_n=top_n,
+        rules=rules,
+    )

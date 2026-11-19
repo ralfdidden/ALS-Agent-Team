@@ -11,6 +11,8 @@ from .models import (
     CauseItem,
     CausesReportData,
     ClinicalTrialItem,
+    CorrelationRankEntry,
+    CorrelationReportData,
     DataGapNotice,
     ReversalEntryItem,
     ReversalsReportData,
@@ -20,6 +22,16 @@ ENTRY_TYPE_LABELS: dict[str, str] = {
     "individuele_casus": "Individuele casus",
     "geclusterd_cohort": "Geclusterd cohort",
     "niet_publiek_dossier": "Niet-publiek dossier",
+}
+
+CORRELATION_TIER_INFO: dict[str, tuple[str, str, str]] = {
+    # certainty_tier -> (filter_group, badge_class, label)
+    "matig_tot_sterk": ("onderbouwd", "badge-teal", "Matig tot sterk"),
+    "matig": ("onderbouwd", "badge-blue", "Matig"),
+    "hypothetisch": ("hypothetisch", "badge-violet", "Hypothetisch"),
+    "zwak": ("zwak", "badge-neutral", "Zwak (N=1)"),
+    "onbekend": ("onbekend_weerlegd", "badge-amber", "Onbekend / Privacy"),
+    "weerlegd": ("onbekend_weerlegd", "badge-rose", "Weerlegd (negatief)"),
 }
 
 
@@ -491,6 +503,230 @@ def _render_reversal_card(
     """
 
 
+def _render_correlations_section(correlations_data: CorrelationReportData | None) -> str:
+    if correlations_data is None:
+        return """
+        <section id="correlaties" class="domain-section domain-correlations" data-section="correlations">
+          <div class="section-banner correlations-banner">
+            <span class="section-kicker">Agent 3 · Correlatie-analyse (Oorzaken ↔ Herstel)</span>
+            <h2>Top-10 correlaties voor herstel (reversal)</h2>
+          </div>
+          <div class="callout callout-warn">
+            <strong>Bronbestand niet beschikbaar:</strong> Het uitvoerbestand van Agent 3 kon niet worden ingelezen.
+            Voer eerst <code>.venv/bin/python agents/correlatie_analyse/main.py</code> uit.
+          </div>
+        </section>
+        """
+
+    items = correlations_data.top_correlations
+    max_score = max((item.plausibility_score for item in items), default=100.0) or 100.0
+
+    count_onderbouwd = sum(
+        1 for i in items if CORRELATION_TIER_INFO.get(i.certainty_tier, ("", "", ""))[0] == "onderbouwd"
+    )
+    count_hypo = sum(
+        1 for i in items if CORRELATION_TIER_INFO.get(i.certainty_tier, ("", "", ""))[0] == "hypothetisch"
+    )
+    count_zwak = sum(
+        1 for i in items if CORRELATION_TIER_INFO.get(i.certainty_tier, ("", "", ""))[0] == "zwak"
+    )
+    count_unk_ref = sum(
+        1 for i in items if CORRELATION_TIER_INFO.get(i.certainty_tier, ("", "", ""))[0] == "onbekend_weerlegd"
+    )
+
+    table_rows: list[str] = []
+    cards_html: list[str] = []
+    for item in items:
+        tier_group, badge_cls, tier_label = CORRELATION_TIER_INFO.get(
+            item.certainty_tier,
+            ("hypothetisch", "badge-neutral", item.certainty_tier),
+        )
+        bar_pct = max(6, min(100, round((item.plausibility_score / max_score) * 100)))
+        search_blob = " ".join(
+            [
+                item.cause_or_factor,
+                item.category,
+                item.intended_effect_on_reversal,
+                item.linked_agent1_cause,
+                item.linked_agent2_reversal,
+                item.substantiation,
+                item.evidence_certainty_level,
+                *item.missing_or_hypothetical_notes,
+            ]
+        ).lower()
+
+        row_cls = ""
+        if item.certainty_tier == "onbekend":
+            row_cls = "row-unspecified"
+        elif item.certainty_tier == "weerlegd":
+            row_cls = "row-refuted"
+
+        table_rows.append(
+            f"""
+            <tr data-correlation-item data-tier-group="{_e(tier_group)}" data-search="{_e(search_blob)}" class="{row_cls}">
+              <td class="col-rank"><span class="rank-badge rank-badge-violet">#{item.rank}</span></td>
+              <td class="col-title"><a href="#correlatie-{item.rank}">{_e(item.cause_or_factor)}</a></td>
+              <td class="col-factors">{_e(item.intended_effect_on_reversal)}</td>
+              <td><span class="badge {badge_cls}">{_e(tier_label)}</span></td>
+              <td class="col-score">
+                <div class="score-wrap">
+                  <span class="score-num">{item.plausibility_score:.1f}</span>
+                  <div class="score-bar"><div class="score-fill score-fill-violet" style="width:{bar_pct}%"></div></div>
+                </div>
+              </td>
+            </tr>
+            """
+        )
+        cards_html.append(_render_correlation_card(item, tier_group, badge_cls, tier_label, search_blob))
+
+    method_block = (
+        f'<div class="callout callout-violet"><strong>Methodiek &amp; rangorde:</strong> {_e(correlations_data.methodology)}</div>'
+        if correlations_data.methodology
+        else ""
+    )
+
+    return f"""
+    <section id="correlaties" class="domain-section domain-correlations" data-section="correlations">
+      <div class="section-banner correlations-banner">
+        <div>
+          <span class="section-kicker">Agent 3 · Correlatie-analyse (Oorzaken ↔ Herstel)</span>
+          <h2>Top-{len(items)} verbanden tussen ALS-oorzaken en gedocumenteerde reversals</h2>
+          <p class="section-meta">
+            Rapport gegenereerd: <strong>{_e(correlations_data.generated_at)}</strong> ·
+            Gerangschikt op plausibiliteit (1 t/m {len(items)}) ·
+            Bronnen: <strong>als_report.json</strong> &amp; <strong>bedlack_reversals.json</strong>
+          </p>
+        </div>
+      </div>
+
+      {method_block}
+
+      <div class="toolbar">
+        <div class="filter-group" role="group" aria-label="Filter correlaties op zekerheidsniveau">
+          <button type="button" class="filter-pill active" data-correlation-filter="all">Alle ({len(items)})</button>
+          <button type="button" class="filter-pill" data-correlation-filter="onderbouwd">Matig / Sterk ({count_onderbouwd})</button>
+          <button type="button" class="filter-pill" data-correlation-filter="hypothetisch">Hypothetisch ({count_hypo})</button>
+          <button type="button" class="filter-pill" data-correlation-filter="zwak">Zwak (N=1) ({count_zwak})</button>
+          <button type="button" class="filter-pill" data-correlation-filter="onbekend_weerlegd">Onbekend / Weerlegd ({count_unk_ref})</button>
+        </div>
+        <div class="search-box">
+          <input type="search" id="correlation-search" placeholder="Zoek op factor, gen, supplement of studie..." aria-label="Zoek in correlaties" />
+        </div>
+      </div>
+
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Rang</th>
+              <th>Oorzaak / factor</th>
+              <th>Beoogd effect op herstel</th>
+              <th>Zekerheidsniveau</th>
+              <th>Plausibiliteit</th>
+            </tr>
+          </thead>
+          <tbody>
+            {''.join(table_rows) if table_rows else '<tr><td colspan="5" class="empty-cell">Geen correlaties aanwezig in het bronbestand.</td></tr>'}
+          </tbody>
+        </table>
+      </div>
+
+      <div class="cards-grid" id="correlations-cards">
+        {''.join(cards_html)}
+      </div>
+      <p class="empty-filter-msg" id="correlations-empty" hidden>Geen correlaties gevonden die overeenkomen met het actieve filter.</p>
+    </section>
+    """
+
+
+def _render_correlation_card(
+    item: CorrelationRankEntry,
+    tier_group: str,
+    badge_cls: str,
+    tier_label: str,
+    search_blob: str,
+) -> str:
+    card_cls = "card-correlation"
+    if item.certainty_tier == "onbekend":
+        card_cls = "card-correlation card-unspecified"
+    elif item.certainty_tier == "weerlegd":
+        card_cls = "card-correlation card-refuted"
+
+    notes_html = (
+        '<ul class="gap-list">'
+        + "".join(f"<li>{_e(note)}</li>" for note in item.missing_or_hypothetical_notes)
+        + "</ul>"
+        if item.missing_or_hypothetical_notes
+        else '<p class="muted">Geen aanvullende beperkingen vermeld in het correlatierapport.</p>'
+    )
+
+    if item.sources:
+        src_items = []
+        for src in item.sources:
+            origin_label = "Agent 1" if src.origin_agent == "agent1_oorzaken" else "Agent 2"
+            origin_cls = "src-tag-teal" if src.origin_agent == "agent1_oorzaken" else "src-tag-blue"
+            yr = f" ({src.year})" if src.year else ""
+            ident = f' <code class="id-code">{_e(src.identifier)}</code>' if src.identifier else ""
+            src_items.append(
+                f'<li><span class="src-tag {origin_cls}">{_e(origin_label)}</span> '
+                f'<a href="{_e(src.url)}" target="_blank" rel="noopener noreferrer">{_e(src.title)}</a>'
+                f'<span class="muted">{_e(yr)}</span>{ident}</li>'
+            )
+        sources_html = f'<ul class="source-list">{"".join(src_items)}</ul>'
+    else:
+        sources_html = '<p class="muted">Geen specifieke bronlinks gekoppeld in het correlatierapport.</p>'
+
+    return f"""
+    <article id="correlatie-{item.rank}" class="detail-card {card_cls}" data-correlation-item
+             data-tier-group="{_e(tier_group)}" data-search="{_e(search_blob)}">
+      <header class="card-header">
+        <div class="card-title-row">
+          <span class="rank-badge rank-badge-violet">#{item.rank}</span>
+          <h3>{_e(item.cause_or_factor)}</h3>
+        </div>
+        <div class="badge-row">
+          <span class="badge {badge_cls}">{_e(tier_label)}</span>
+          <span class="badge badge-violet">{_e(item.category)}</span>
+          <span class="badge badge-outline">Plausibiliteit {item.plausibility_score:.1f} / 100</span>
+        </div>
+      </header>
+
+      <div class="card-body">
+        <div class="two-col">
+          <div class="card-block">
+            <h4>Koppeling Agent 1 (Oorzaken)</h4>
+            <p>{_e(item.linked_agent1_cause) or '<span class="muted">Niet gekoppeld.</span>'}</p>
+          </div>
+          <div class="card-block">
+            <h4>Koppeling Agent 2 (Bedlack Reversals)</h4>
+            <p>{_e(item.linked_agent2_reversal) or '<span class="muted">Niet gekoppeld.</span>'}</p>
+          </div>
+        </div>
+
+        <div class="card-block">
+          <h4>Beoogd effect op herstel (reversal)</h4>
+          <p>{_e(item.intended_effect_on_reversal)}</p>
+        </div>
+
+        <div class="card-block">
+          <h4>Onderbouwing op basis van beide bronbestanden</h4>
+          <p>{_e(item.substantiation)}</p>
+        </div>
+
+        <div class="card-block gap-box">
+          <h4>Bewijsniveau &amp; ontbrekende / hypothetische gegevens ({_e(item.evidence_certainty_level)})</h4>
+          {notes_html}
+        </div>
+
+        <div class="card-block">
+          <h4>Geverifieerde bronnen</h4>
+          {sources_html}
+        </div>
+      </div>
+    </article>
+    """
+
+
 def _render_trials_section(trials: list[ClinicalTrialItem]) -> str:
     if not trials:
         return ""
@@ -545,6 +781,7 @@ def _render_transparency_section(
     config: PresentationConfig,
     causes_data: CausesReportData | None,
     reversals_data: ReversalsReportData | None,
+    correlations_data: CorrelationReportData | None,
     gaps: list[DataGapNotice],
 ) -> str:
     gap_items = (
@@ -559,10 +796,24 @@ def _render_transparency_section(
     disclaimers: list[str] = []
     if reversals_data and reversals_data.data_policy:
         disclaimers.append(f"<p><strong>Databeleid (Agent 2):</strong> {_e(reversals_data.data_policy)}</p>")
+    if correlations_data and correlations_data.data_policy:
+        disclaimers.append(f"<p><strong>Databeleid (Agent 3):</strong> {_e(correlations_data.data_policy)}</p>")
     if causes_data and causes_data.disclaimer:
         disclaimers.append(f"<p><strong>Kanttekening Agent 1:</strong> {_e(causes_data.disclaimer)}</p>")
     if reversals_data and reversals_data.disclaimer:
         disclaimers.append(f"<p><strong>Kanttekening Agent 2:</strong> {_e(reversals_data.disclaimer)}</p>")
+    if correlations_data and correlations_data.disclaimer:
+        disclaimers.append(f"<p><strong>Kanttekening Agent 3:</strong> {_e(correlations_data.disclaimer)}</p>")
+
+    limitations_html = ""
+    if correlations_data and correlations_data.global_limitations:
+        lim_items = "".join(f"<li>{_e(lim)}</li>" for lim in correlations_data.global_limitations)
+        limitations_html = f"""
+        <div class="info-card" style="margin-top: 1.1rem;">
+          <h3>Overkoepelende beperkingen uit de correlatie-analyse (Agent 3)</h3>
+          <ul class="gap-list">{lim_items}</ul>
+        </div>
+        """
 
     all_sources_details = ""
     if reversals_data and reversals_data.all_verified_sources:
@@ -589,7 +840,7 @@ def _render_transparency_section(
           <span class="section-kicker">Transparantie &amp; Bronverantwoording</span>
           <h2>Ontbrekende gegevens, beperkingen en medische kanttekening</h2>
           <p class="section-meta">
-            Deze pagina voegt geen extra medische claims toe buiten de uitvoer van Agent 1 en Agent 2.
+            Deze pagina voegt geen extra medische claims toe buiten de uitvoer van Agent 1, Agent 2 en Agent 3.
           </p>
         </div>
       </div>
@@ -607,10 +858,12 @@ def _render_transparency_section(
             <div><strong>Instructiebestand:</strong> <code>{_e(config.instructions_path.name)}</code></div>
             <div><strong>Invoer Agent 1:</strong> <code>{_e(config.causes_json_path.name)}</code> ({'ingelezen' if causes_data else 'ontbreekt'})</div>
             <div><strong>Invoer Agent 2:</strong> <code>{_e(config.reversals_json_path.name)}</code> ({'ingelezen' if reversals_data else 'ontbreekt'})</div>
+            <div><strong>Invoer Agent 3:</strong> <code>{_e(config.correlations_json_path.name)}</code> ({'ingelezen' if correlations_data else 'ontbreekt'})</div>
           </div>
         </div>
       </div>
 
+      {limitations_html}
       {all_sources_details}
     </section>
     """
@@ -620,6 +873,7 @@ def render_html_page(
     config: PresentationConfig,
     causes_data: CausesReportData | None,
     reversals_data: ReversalsReportData | None,
+    correlations_data: CorrelationReportData | None,
     gaps: list[DataGapNotice],
 ) -> str:
     """Bouw de volledige zelfstandige HTML5-pagina op basis van de ingelezen bronrapporten."""
@@ -635,12 +889,16 @@ def render_html_page(
         else "Onbekend"
     )
     reversals_entries_count = len(reversals_data.reversals_overview) if reversals_data else 0
+    correlations_count = len(correlations_data.top_correlations) if correlations_data else 0
     trials_count = len(reversals_data.clinical_trials) if reversals_data else 0
 
     causes_html = _render_causes_section(causes_data)
     reversals_html = _render_reversals_section(reversals_data)
+    correlations_html = _render_correlations_section(correlations_data)
     trials_html = _render_trials_section(reversals_data.clinical_trials if reversals_data else [])
-    transparency_html = _render_transparency_section(config, causes_data, reversals_data, gaps)
+    transparency_html = _render_transparency_section(
+        config, causes_data, reversals_data, correlations_data, gaps
+    )
 
     return f"""<!DOCTYPE html>
 <html lang="{_e(config.language)}">
@@ -666,6 +924,12 @@ def render_html_page(
       --amber: #b45309;
       --amber-soft: #fffbeb;
       --amber-border: #fde68a;
+      --violet: #6d28d9;
+      --violet-soft: #f5f3ff;
+      --violet-border: #ddd6fe;
+      --rose: #be123c;
+      --rose-soft: #fff1f2;
+      --rose-border: #fecdd3;
       --radius: 14px;
       --shadow: 0 1px 3px rgba(15, 23, 42, 0.06), 0 6px 18px rgba(15, 23, 42, 0.04);
     }}
@@ -824,6 +1088,11 @@ def render_html_page(
       border-color: var(--blue-border);
       border-left: 6px solid var(--blue);
     }}
+    .correlations-banner {{
+      background: var(--violet-soft);
+      border-color: var(--violet-border);
+      border-left: 6px solid var(--violet);
+    }}
     .trials-banner {{
       background: #f8fafc;
       border-left: 6px solid #475569;
@@ -864,6 +1133,11 @@ def render_html_page(
       background: #eff6ff;
       border-color: var(--blue-border);
       color: #1e3a8a;
+    }}
+    .callout-violet {{
+      background: var(--violet-soft);
+      border-color: var(--violet-border);
+      color: #4c1d95;
     }}
     .callout-warn {{
       background: var(--amber-soft);
@@ -923,6 +1197,11 @@ def render_html_page(
       border-color: var(--blue);
       color: #ffffff;
     }}
+    .domain-correlations .filter-pill.active {{
+      background: var(--violet);
+      border-color: var(--violet);
+      color: #ffffff;
+    }}
     .search-box input {{
       width: 280px;
       max-width: 100%;
@@ -970,6 +1249,7 @@ def render_html_page(
     .data-table tbody tr:last-child td {{ border-bottom: none; }}
     .data-table tbody tr:hover {{ background: #fafcff; }}
     .row-unspecified {{ background: #fffdf5; }}
+    .row-refuted {{ background: #fff7f8; }}
     .col-rank, .col-center {{ text-align: center; white-space: nowrap; }}
     .col-title {{ font-weight: 600; min-width: 210px; }}
     .col-counts, .col-nct {{ white-space: nowrap; }}
@@ -996,6 +1276,7 @@ def render_html_page(
       background: var(--teal);
       border-radius: 999px;
     }}
+    .score-fill-violet {{ background: var(--violet); }}
 
     .cards-grid {{
       display: grid;
@@ -1011,9 +1292,14 @@ def render_html_page(
     }}
     .card-cause {{ border-top: 4px solid var(--teal); }}
     .card-reversal {{ border-top: 4px solid var(--blue); }}
+    .card-correlation {{ border-top: 4px solid var(--violet); }}
     .card-unspecified {{
       border-top: 4px solid var(--amber);
       background: #fffefa;
+    }}
+    .card-refuted {{
+      border-top: 4px solid var(--rose);
+      background: #fffafb;
     }}
     .card-header {{
       padding: 1.15rem 1.35rem 0.9rem;
@@ -1073,6 +1359,7 @@ def render_html_page(
       padding: 0.18rem 0.55rem;
       border-radius: 8px;
     }}
+    .rank-badge-violet {{ background: var(--violet); }}
     .badge {{
       display: inline-block;
       padding: 0.2rem 0.62rem;
@@ -1083,6 +1370,8 @@ def render_html_page(
     }}
     .badge-teal {{ background: var(--teal-soft); color: var(--teal); border: 1px solid var(--teal-border); }}
     .badge-blue {{ background: var(--blue-soft); color: var(--blue); border: 1px solid var(--blue-border); }}
+    .badge-violet {{ background: var(--violet-soft); color: var(--violet); border: 1px solid var(--violet-border); }}
+    .badge-rose {{ background: var(--rose-soft); color: var(--rose); border: 1px solid var(--rose-border); }}
     .badge-amber {{ background: var(--amber-soft); color: var(--amber); border: 1px solid var(--amber-border); }}
     .badge-amber-outline {{ background: #ffffff; color: var(--amber); border: 1px solid var(--amber-border); }}
     .badge-neutral {{ background: #f1f5f9; color: #334155; border: 1px solid #cbd5e1; }}
@@ -1140,6 +1429,14 @@ def render_html_page(
       padding: 0.1rem 0.45rem;
       border-radius: 5px;
       margin-right: 0.3rem;
+    }}
+    .src-tag-teal {{ background: var(--teal-soft); color: var(--teal); }}
+    .src-tag-blue {{ background: var(--blue-soft); color: var(--blue); }}
+    .gap-box {{
+      background: #fafaf9;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 0.85rem 1rem;
     }}
     .id-code {{
       font-size: 0.78rem;
@@ -1233,10 +1530,12 @@ def render_html_page(
         <button type="button" class="view-btn active" data-view="all">Alles tonen</button>
         <button type="button" class="view-btn" data-view="causes">Alleen Oorzaken</button>
         <button type="button" class="view-btn" data-view="reversals">Alleen Reversals</button>
+        <button type="button" class="view-btn" data-view="correlations">Alleen Correlaties</button>
       </div>
       <div class="nav-links">
         <a href="#oorzaken">Oorzaken</a>
         <a href="#reversals">Reversals</a>
+        <a href="#correlaties">Top-10 Correlaties</a>
         <a href="#studies">Studies</a>
         <a href="#verantwoording">Lacunes &amp; Bronnen</a>
       </div>
@@ -1266,6 +1565,11 @@ def render_html_page(
           <div class="kpi-sub">Incl. expliciet niet-publieke dossiers</div>
         </div>
         <div class="kpi-card">
+          <div class="kpi-label">Agent 3 · Correlaties voor herstel</div>
+          <div class="kpi-value">Top {correlations_count}</div>
+          <div class="kpi-sub">Gerangschikt op plausibiliteit</div>
+        </div>
+        <div class="kpi-card">
           <div class="kpi-label">ClinicalTrials.gov studies</div>
           <div class="kpi-value">{trials_count}</div>
           <div class="kpi-sub">ST.A.R.- &amp; R.O.A.R.-programma</div>
@@ -1275,18 +1579,19 @@ def render_html_page(
 
     {causes_html}
     {reversals_html}
+    {correlations_html}
     {trials_html}
     {transparency_html}
 
     <footer>
       <span>Gegenereerd door <strong>agents/web_presentatie</strong> op {_e(built_at)}</span>
-      <span>Uitsluitend gebaseerd op <code>output/als_report.json</code> en <code>output/bedlack_reversals.json</code></span>
+      <span>Uitsluitend gebaseerd op <code>output/als_report.json</code>, <code>output/bedlack_reversals.json</code> en <code>output/correlatie_herstel.json</code></span>
     </footer>
   </main>
 
   <script>
     (function () {{
-      // 1. Hoofdweergave-schakelaar (Alles / Alleen Oorzaken / Alleen Reversals)
+      // 1. Hoofdweergave-schakelaar (Alles / Oorzaken / Reversals / Correlaties)
       const viewButtons = document.querySelectorAll('[data-view]');
       const sections = document.querySelectorAll('[data-section]');
       viewButtons.forEach((btn) => {{
@@ -1361,6 +1666,37 @@ def render_html_page(
         }});
       }});
       if (reversalSearch) reversalSearch.addEventListener('input', applyReversalFilters);
+
+      // 4. Correlaties filteren op zekerheidsniveau + zoekterm
+      let activeCorrFilter = 'all';
+      const corrButtons = document.querySelectorAll('[data-correlation-filter]');
+      const corrSearch = document.getElementById('correlation-search');
+      const corrItems = document.querySelectorAll('[data-correlation-item]');
+      const corrEmpty = document.getElementById('correlations-empty');
+
+      function applyCorrelationFilters() {{
+        const q = (corrSearch ? corrSearch.value : '').trim().toLowerCase();
+        let visibleCards = 0;
+        corrItems.forEach((el) => {{
+          const tgroup = el.getAttribute('data-tier-group') || '';
+          const haystack = el.getAttribute('data-search') || '';
+          const matchesPill = activeCorrFilter === 'all' || tgroup === activeCorrFilter;
+          const matchesQuery = !q || haystack.includes(q);
+          const show = matchesPill && matchesQuery;
+          el.hidden = !show;
+          if (show && el.tagName === 'ARTICLE') visibleCards += 1;
+        }});
+        if (corrEmpty) corrEmpty.hidden = visibleCards > 0;
+      }}
+
+      corrButtons.forEach((btn) => {{
+        btn.addEventListener('click', () => {{
+          activeCorrFilter = btn.getAttribute('data-correlation-filter') || 'all';
+          corrButtons.forEach((b) => b.classList.toggle('active', b === btn));
+          applyCorrelationFilters();
+        }});
+      }});
+      if (corrSearch) corrSearch.addEventListener('input', applyCorrelationFilters);
     }})();
   </script>
 </body>

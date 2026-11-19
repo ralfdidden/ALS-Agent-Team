@@ -22,6 +22,7 @@ class PresentationConfig:
     language: str
     causes_json_path: Path
     reversals_json_path: Path
+    correlations_json_path: Path
     output_html_path: Path
     editorial_rules: tuple[str, ...]
 
@@ -88,6 +89,7 @@ def load_presentation_config(path: Path = DEFAULT_INSTRUCTIONS_PATH) -> Presenta
         language=page_kv.get("taal", "nl"),
         causes_json_path=_resolve_path(paths_kv.get("oorzaken_json", "output/als_report.json")),
         reversals_json_path=_resolve_path(paths_kv.get("reversals_json", "output/bedlack_reversals.json")),
+        correlations_json_path=_resolve_path(paths_kv.get("correlatie_json", "output/correlatie_herstel.json")),
         output_html_path=_resolve_path(paths_kv.get("uitvoer_html", "output/als_overzicht.html")),
         editorial_rules=rules,
     )

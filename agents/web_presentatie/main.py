@@ -26,8 +26,9 @@ from agents.web_presentatie.config import DEFAULT_INSTRUCTIONS_PATH  # noqa: E40
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(
         description=(
-            "Leest de JSON-uitvoer van Agent 1 (ALS-oorzaken) en Agent 2 (Bedlack ALS-reversals) "
-            "en genereert een overzichtelijke, zelfstandige HTML-webpagina (output/als_overzicht.html)."
+            "Leest de JSON-uitvoer van Agent 1 (ALS-oorzaken), Agent 2 (Bedlack ALS-reversals) "
+            "en Agent 3 (correlatie-analyse) en genereert een zelfstandige HTML-webpagina "
+            "(output/als_overzicht.html)."
         )
     )
     parser.add_argument(
@@ -47,6 +48,12 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         type=Path,
         default=None,
         help="Optioneel alternatief pad naar de JSON-uitvoer van Agent 2.",
+    )
+    parser.add_argument(
+        "--correlations-json",
+        type=Path,
+        default=None,
+        help="Optioneel alternatief pad naar de JSON-uitvoer van Agent 3.",
     )
     parser.add_argument(
         "--output",
@@ -70,6 +77,7 @@ def main(argv: list[str] | None = None) -> int:
         instructions_path=args.instructions,
         causes_json_override=args.causes_json,
         reversals_json_override=args.reversals_json,
+        correlations_json_override=args.correlations_json,
         output_html_override=args.output,
     )
 
@@ -99,6 +107,14 @@ def main(argv: list[str] | None = None) -> int:
                 f"Ingelezen ({result.reversals_entries_count} casus/cohort-ingangen, "
                 f"{result.clinical_trials_count} ClinicalTrials)"
                 if result.reversals_loaded
+                else "[yellow]Ontbreekt[/yellow]"
+            ),
+        )
+        summary.add_row(
+            "Agent 3 (Correlatie-analyse)",
+            (
+                f"Ingelezen (Top-{result.correlations_count} correlaties)"
+                if result.correlations_loaded
                 else "[yellow]Ontbreekt[/yellow]"
             ),
         )
