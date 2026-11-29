@@ -7,15 +7,15 @@ A collection of standalone Python research agents for **ALS (Amyotrophic Lateral
 ```text
 ALS-Agent-Team/
 ├── agents/
-│   ├── als_causes/           # Agent 1: Top 5 most suspected potential causes of ALS
+│   ├── als_causes/             # Agent 1: Top 5 most suspected potential causes of ALS
 │   │   ├── main.py
 │   │   ├── agent.py
 │   │   ├── tools.py
 │   │   ├── synthesizer.py
 │   │   ├── models.py
 │   │   └── renderer.py
-│   ├── bedlack_reversals/    # Agent 2: Documented ALS reversals (Dr. Richard Bedlack)
-│   │   ├── instructions.md   # System instructions and preferred sources
+│   ├── bedlack_reversals/      # Agent 2: Documented ALS reversals (Dr. Richard Bedlack)
+│   │   ├── instructions.md     # System instructions and preferred sources
 │   │   ├── main.py
 │   │   ├── config.py
 │   │   ├── agent.py
@@ -23,22 +23,34 @@ ALS-Agent-Team/
 │   │   ├── extractor.py
 │   │   ├── models.py
 │   │   └── exporter.py
-│   └── web_presentation/     # Agent 3: Self-contained HTML overview generator
-│       ├── instructions.md   # Presentation rules and input/output paths
+│   ├── correlation_analysis/   # Agent 3: Top-10 correlation ranking (causes vs. reversals)
+│   │   ├── instructions.md     # Anti-hallucination rules and input/output paths
+│   │   ├── main.py
+│   │   ├── config.py
+│   │   ├── agent.py
+│   │   ├── analyzer.py
+│   │   ├── models.py
+│   │   └── exporter.py
+│   └── web_presentation/       # Agent 4: Self-contained HTML overview generator
+│       ├── instructions.md     # Presentation rules and input/output paths
 │       ├── main.py
 │       ├── config.py
 │       ├── agent.py
 │       ├── models.py
 │       └── renderer.py
-├── output/                   # Generated JSON, Markdown, and HTML reports
+├── docs/
+│   ├── ARCHITECTURE.md         # Top-level UML use-case architecture (Mermaid)
+│   └── index.html              # Published self-contained HTML overview
+├── output/                     # Generated JSON, Markdown, and HTML reports (gitignored)
 ├── requirements.txt
-├── run_all.bat               # Windows one-click runner for all three agents
+├── run_all.bat                 # Windows one-click runner for all four agents
+├── run_all.sh                  # Linux/macOS/Chromebook runner for all four agents
 └── .venv/
 ```
 
 ## Installation
 
-The shared `.venv` virtual environment holds all required packages. To set it up from scratch:
+The shared `.venv` virtual environment holds all required packages. Both `run_all.bat` and `run_all.sh` automatically create `.venv` and install `requirements.txt` if missing. To set it up manually:
 
 **Windows (PowerShell / Command Prompt):**
 ```powershell
@@ -46,26 +58,26 @@ python -m venv .venv
 .venv\Scripts\pip.exe install -r requirements.txt
 ```
 
-**macOS / Linux:**
+**macOS / Linux / Chromebook:**
 ```bash
 python3 -m venv .venv
 .venv/bin/pip install -r requirements.txt
 ```
 
-## Running the Agents
+## Running the Full Pipeline
 
-### Quick Run on Windows
-Double-click `run_all.bat` or run it from the terminal to automatically verify `.venv` and run all three agents in sequence:
-
+**Windows:**
 ```cmd
 run_all.bat
 ```
+Pass `--no-pause` when running non-interactively from a terminal (`run_all.bat --no-pause`).
 
-Pass `--no-pause` when running non-interactively from a terminal:
-
-```cmd
-run_all.bat --no-pause
+**macOS / Linux / Chromebook:**
+```bash
+./run_all.sh
 ```
+
+## Running Individual Agents
 
 ### 1. ALS Causes Agent (`agents/als_causes/`)
 Searches the live web and PubMed for the **5 most suspected potential causes of ALS** and displays a structured report in the terminal (and optionally exports JSON).
@@ -90,11 +102,25 @@ Output files:
 - `output/bedlack_reversals.json` (for downstream agents)
 - `output/bedlack_reversals.md` (for human reading)
 
-### 3. Web Presentation Agent (`agents/web_presentation/`)
-Reads `output/als_report.json` and `output/bedlack_reversals.json` according to `agents/web_presentation/instructions.md` and builds a self-contained, interactive HTML overview page with source provenance and explicit data-gap notices.
+### 3. Correlation Analysis Agent (`agents/correlation_analysis/`)
+Reads `output/als_report.json` and `output/bedlack_reversals.json` according to `agents/correlation_analysis/instructions.md` and produces a strictly source-backed **Top-10 correlation ranking** between suspected ALS causes and documented reversals (explicitly noting that correlation does not imply causation).
+
+```bash
+.venv/bin/python agents/correlation_analysis/main.py
+```
+
+Output files:
+- `output/correlation_recovery.json` (for downstream agents)
+- `output/correlation_recovery.md` (for human reading)
+
+### 4. Web Presentation Agent (`agents/web_presentation/`)
+Reads `output/als_report.json`, `output/bedlack_reversals.json`, and `output/correlation_recovery.json` according to `agents/web_presentation/instructions.md` and builds a self-contained, interactive HTML overview page with source provenance and explicit data-gap notices.
 
 ```bash
 .venv/bin/python agents/web_presentation/main.py
+
+# Optionally publish directly to docs/index.html
+.venv/bin/python agents/web_presentation/main.py --output docs/index.html
 ```
 
 Output file:

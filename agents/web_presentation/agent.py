@@ -6,7 +6,12 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from .config import DEFAULT_INSTRUCTIONS_PATH, PresentationConfig, load_presentation_config
-from .models import CausesReportData, DataGapNotice, ReversalsReportData
+from .models import (
+    CausesReportData,
+    CorrelationReportData,
+    DataGapNotice,
+    ReversalsReportData,
+)
 from .renderer import render_html_page
 
 
@@ -17,26 +22,30 @@ class PresentationBuildResult:
     output_html_path: Path
     causes_loaded: bool
     reversals_loaded: bool
+    correlations_loaded: bool
     causes_count: int
     reversals_entries_count: int
     clinical_trials_count: int
+    correlations_count: int
     gaps: list[DataGapNotice]
     html_size_bytes: int
 
 
 class WebPresentationAgent:
-    """Standalone agent that converts Agent 1 and Agent 2 outputs into one readable HTML page."""
+    """Standalone agent that converts Agent 1, Agent 2, and Agent 3 outputs into one readable HTML page."""
 
     def __init__(
         self,
         instructions_path: Path = DEFAULT_INSTRUCTIONS_PATH,
         causes_json_override: Path | None = None,
         reversals_json_override: Path | None = None,
+        correlations_json_override: Path | None = None,
         output_html_override: Path | None = None,
     ) -> None:
         self.instructions_path = instructions_path
         self.causes_json_override = causes_json_override
         self.reversals_json_override = reversals_json_override
+        self.correlations_json_override = correlations_json_override
         self.output_html_override = output_html_override
 
     def run(self) -> PresentationBuildResult:
@@ -50,21 +59,23 @@ class WebPresentationAgent:
             language=base_cfg.language,
             causes_json_path=self.causes_json_override or base_cfg.causes_json_path,
             reversals_json_path=self.reversals_json_override or base_cfg.reversals_json_path,
+            correlations_json_path=self.correlations_json_override or base_cfg.correlations_json_path,
             output_html_path=self.output_html_override or base_cfg.output_html_path,
             editorial_rules=base_cfg.editorial_rules,
         )
 
         causes_data = self._load_causes(config.causes_json_path)
         reversals_data = self._load_reversals(config.reversals_json_path)
+        correlations_data = self._load_correlations(config.correlations_json_path)
 
-        if causes_data is None and reversals_data is None:
+        if causes_data is None and reversals_data is None and correlations_data is None:
             raise FileNotFoundError(
-                "Neither JSON source file was found: "
-                f"{config.causes_json_path} and {config.reversals_json_path}."
+                "None of the JSON source files were found: "
+                f"{config.causes_json_path}, {config.reversals_json_path}, {config.correlations_json_path}."
             )
 
-        gaps = self._audit_data_gaps(config, causes_data, reversals_data)
-        html_content = render_html_page(config, causes_data, reversals_data, gaps)
+        gaps = self._audit_data_gaps(config, causes_data, reversals_data, correlations_data)
+        html_content = render_html_page(config, causes_data, reversals_data, correlations_data, gaps)
 
         config.output_html_path.parent.mkdir(parents=True, exist_ok=True)
         config.output_html_path.write_text(html_content, encoding="utf-8")
@@ -73,9 +84,11 @@ class WebPresentationAgent:
             output_html_path=config.output_html_path,
             causes_loaded=causes_data is not None,
             reversals_loaded=reversals_data is not None,
+            correlations_loaded=correlations_data is not None,
             causes_count=len(causes_data.top_causes) if causes_data else 0,
             reversals_entries_count=len(reversals_data.reversals_overview) if reversals_data else 0,
             clinical_trials_count=len(reversals_data.clinical_trials) if reversals_data else 0,
+            correlations_count=len(correlations_data.top_correlations) if correlations_data else 0,
             gaps=gaps,
             html_size_bytes=len(html_content.encode("utf-8")),
         )
@@ -93,10 +106,17 @@ class WebPresentationAgent:
         return ReversalsReportData.model_validate_json(path.read_text(encoding="utf-8"))
 
     @staticmethod
+    def _load_correlations(path: Path) -> CorrelationReportData | None:
+        if not path.is_file():
+            return None
+        return CorrelationReportData.model_validate_json(path.read_text(encoding="utf-8"))
+
+    @staticmethod
     def _audit_data_gaps(
         config: PresentationConfig,
         causes_data: CausesReportData | None,
         reversals_data: ReversalsReportData | None,
+        correlations_data: CorrelationReportData | None,
     ) -> list[DataGapNotice]:
         """Transparently record where sources, counts, or specific reasons are missing."""
         gaps: list[DataGapNotice] = []
@@ -189,6 +209,33 @@ class WebPresentationAgent:
                             section="Agent 2",
                             item=entry.label,
                             detail="No source links attached in the source file.",
+                        )
+                    )
+
+        if correlations_data is None:
+            gaps.append(
+                DataGapNotice(
+                    section="Agent 3",
+                    item="Correlation file missing",
+                    detail=f"File not found at {config.correlations_json_path}.",
+                )
+            )
+        else:
+            for item in correlations_data.top_correlations:
+                if item.certainty_tier in ("unknown", "refuted"):
+                    gaps.append(
+                        DataGapNotice(
+                            section="Agent 3",
+                            item=f"Rank #{item.rank}: {item.cause_or_factor}",
+                            detail=item.evidence_certainty_level,
+                        )
+                    )
+                if not item.sources:
+                    gaps.append(
+                        DataGapNotice(
+                            section="Agent 3",
+                            item=f"Rank #{item.rank}: {item.cause_or_factor}",
+                            detail="No source links attached in the correlation report.",
                         )
                     )
 

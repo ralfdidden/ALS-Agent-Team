@@ -26,8 +26,9 @@ from agents.web_presentation.config import DEFAULT_INSTRUCTIONS_PATH  # noqa: E4
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(
         description=(
-            "Reads the JSON output of Agent 1 (ALS causes) and Agent 2 (Bedlack ALS reversals) "
-            "and generates a clean, self-contained HTML web page (output/als_overview.html)."
+            "Reads the JSON output of Agent 1 (ALS causes), Agent 2 (Bedlack ALS reversals), "
+            "and Agent 3 (correlation analysis) and generates a clean, self-contained HTML web page "
+            "(output/als_overview.html)."
         )
     )
     parser.add_argument(
@@ -47,6 +48,12 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         type=Path,
         default=None,
         help="Optional override path for Agent 2 JSON output.",
+    )
+    parser.add_argument(
+        "--correlations-json",
+        type=Path,
+        default=None,
+        help="Optional override path for Agent 3 JSON output.",
     )
     parser.add_argument(
         "--output",
@@ -70,6 +77,7 @@ def main(argv: list[str] | None = None) -> int:
         instructions_path=args.instructions,
         causes_json_override=args.causes_json,
         reversals_json_override=args.reversals_json,
+        correlations_json_override=args.correlations_json,
         output_html_override=args.output,
     )
 
@@ -99,6 +107,14 @@ def main(argv: list[str] | None = None) -> int:
                 f"Loaded ({result.reversals_entries_count} case/cohort entries, "
                 f"{result.clinical_trials_count} ClinicalTrials)"
                 if result.reversals_loaded
+                else "[yellow]Missing[/yellow]"
+            ),
+        )
+        summary.add_row(
+            "Agent 3 (Correlation Analysis)",
+            (
+                f"Loaded (Top-{result.correlations_count} correlations)"
+                if result.correlations_loaded
                 else "[yellow]Missing[/yellow]"
             ),
         )

@@ -1,4 +1,4 @@
-"""Standalone Pydantic models for reading the JSON outputs of Agent 1 and Agent 2."""
+"""Standalone Pydantic models for reading the JSON outputs of Agent 1, Agent 2, and Agent 3."""
 
 from __future__ import annotations
 
@@ -92,6 +92,44 @@ class ReversalsReportData(BaseModel):
     sources_by_type: dict[str, int] = Field(default_factory=dict)
     all_verified_sources: list[ReversalSource] = Field(default_factory=list)
     privacy_and_overlap_note: str = ""
+    disclaimer: str = ""
+
+
+class CorrelationSourceItem(BaseModel):
+    title: str
+    url: str
+    origin_agent: str = ""
+    source_type: str = ""
+    year: int | None = None
+    identifier: str | None = None
+
+
+class CorrelationRankEntry(BaseModel):
+    rank: int
+    id: str = ""
+    cause_or_factor: str
+    category: str = ""
+    intended_effect_on_reversal: str = ""
+    linked_agent1_cause: str = ""
+    linked_agent2_reversal: str = ""
+    substantiation: str = ""
+    evidence_certainty_level: str = ""
+    certainty_tier: str = "hypothetical"
+    plausibility_score: float = 0.0
+    missing_or_hypothetical_notes: list[str] = Field(default_factory=list)
+    sources: list[CorrelationSourceItem] = Field(default_factory=list)
+
+
+class CorrelationReportData(BaseModel):
+    schema_version: str = "1.0"
+    agent_name: str = "correlation_analysis"
+    generated_at: str = "Unknown"
+    instructions_file: str = ""
+    source_files: dict[str, str] = Field(default_factory=dict)
+    data_policy: str = ""
+    methodology: str = ""
+    top_correlations: list[CorrelationRankEntry] = Field(default_factory=list)
+    global_limitations: list[str] = Field(default_factory=list)
     disclaimer: str = ""
 
 

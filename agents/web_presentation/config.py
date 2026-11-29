@@ -22,6 +22,7 @@ class PresentationConfig:
     language: str
     causes_json_path: Path
     reversals_json_path: Path
+    correlations_json_path: Path
     output_html_path: Path
     editorial_rules: tuple[str, ...]
 
@@ -79,15 +80,18 @@ def load_presentation_config(path: Path = DEFAULT_INSTRUCTIONS_PATH) -> Presenta
         raw_text=raw_text,
         page_title=page_kv.get(
             "title",
-            "ALS Research Overview — Suspected Causes & Documented Reversals",
+            "ALS Research Overview — Causes, Reversals & Top-10 Correlations for Recovery",
         ),
         page_subtitle=page_kv.get(
             "subtitle",
-            "Combined view of Agent 1 and Agent 2 outputs without added claims.",
+            "Combined view of Agent 1, Agent 2, and Agent 3 outputs without added claims.",
         ),
         language=page_kv.get("language", "en"),
         causes_json_path=_resolve_path(paths_kv.get("causes_json", "output/als_report.json")),
         reversals_json_path=_resolve_path(paths_kv.get("reversals_json", "output/bedlack_reversals.json")),
+        correlations_json_path=_resolve_path(
+            paths_kv.get("correlations_json", "output/correlation_recovery.json")
+        ),
         output_html_path=_resolve_path(paths_kv.get("output_html", "output/als_overview.html")),
         editorial_rules=rules,
     )
