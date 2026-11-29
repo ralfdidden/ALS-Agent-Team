@@ -1,4 +1,4 @@
-"""Bewijsgestuurde analyse en rangschikking van mogelijke oorzaken van ALS op basis van live bronnen."""
+"""Evidence-driven analysis and ranking of suspected causes of ALS based on live sources."""
 
 from __future__ import annotations
 
@@ -12,7 +12,7 @@ from .tools import is_authoritative_domain
 
 @dataclass(frozen=True)
 class CauseHypothesis:
-    """Definitie van een wetenschappelijke hypothese om te toetsen aan live bronnen."""
+    """Definition of a scientific hypothesis to evaluate against live sources."""
 
     id: str
     name: str
@@ -30,243 +30,233 @@ def _compile(pattern: str) -> re.Pattern[str]:
 CAUSE_HYPOTHESES: tuple[CauseHypothesis, ...] = (
     CauseHypothesis(
         id="genetic_mutations",
-        name="Genetische mutaties en erfelijke aanleg",
-        category="Genetisch",
+        name="Genetic Mutations and Hereditary Predisposition",
+        category="Genetic",
         summary=(
-            "Afwijkingen in specifieke genen spelen een directe rol bij familiaire ALS (ca. 5-10% van de "
-            "gevallen) en verhogen waarschijnlijk ook de kwetsbaarheid bij sporadische ALS via complexe "
-            "gen-omgevingsinteracties."
+            "Alterations in specific genes play a direct role in familial ALS (approximately 5-10% of "
+            "cases) and likely also increase susceptibility in sporadic ALS through complex "
+            "gene-environment interactions."
         ),
         mechanism=(
-            "Mutaties in onder meer C9orf72, SOD1, TARDBP en FUS verstoren celprocessen zoals "
-            "eiwitvouwing, RNA-verwerking en overleving van motorische zenuwcellen."
+            "Mutations in genes such as C9orf72, SOD1, TARDBP, and FUS disrupt key cellular processes "
+            "including protein folding, RNA processing, and motor neuron survival."
         ),
         patterns=(
             _compile(r"\b(?:c9orf72|sod1|tardbp|fus|tbk1|nek1|optn)\b"),
             _compile(r"\b(?:genetic|gene|genes|hereditary|familial|mutation|mutations)\b"),
-            _compile(r"\b(?:genetisch\w*|erfelijk\w*|mutatie\w*)\b"),
         ),
         factor_patterns=(
-            ("C9orf72-gen", _compile(r"\bc9orf72\b")),
-            ("SOD1-gen", _compile(r"\bsod1\b")),
-            ("TARDBP-gen", _compile(r"\btardbp\b")),
-            ("FUS-gen", _compile(r"\bfus\b")),
+            ("C9orf72 gene", _compile(r"\bc9orf72\b")),
+            ("SOD1 gene", _compile(r"\bsod1\b")),
+            ("TARDBP gene", _compile(r"\btardbp\b")),
+            ("FUS gene", _compile(r"\bfus\b")),
             ("TBK1 / NEK1 / OPTN", _compile(r"\b(?:tbk1|nek1|optn)\b")),
-            ("Familiaire erfelijkheid", _compile(r"\b(?:familial|familiair\w*|hereditary|erfelijk\w*)\b")),
+            ("Familial inheritance", _compile(r"\b(?:familial|hereditary)\b")),
         ),
     ),
     CauseHypothesis(
         id="protein_aggregation",
-        name="Eiwitaggregatie en verstoorde eiwitafbraak (o.a. TDP-43)",
-        category="Cellulair / Moleculair",
+        name="Protein Aggregation and Impaired Protein Clearance (e.g., TDP-43)",
+        category="Cellular / Molecular",
         summary=(
-            "Ophoping van verkeerd gevouwen eiwitten in motorische zenuwcellen — vooral TDP-43, dat bij "
-            "vrijwel alle ALS-patiënten wordt aangetroffen — geldt als een centraal ziektemechanisme."
+            "Accumulation of misfolded proteins inside motor neurons—especially TDP-43, which is found "
+            "in nearly all ALS patients—is considered a central disease mechanism."
         ),
         mechanism=(
-            "Verkeerd gevouwen eiwitten klonteren samen in het cytoplasma en verstoppen de cellulaire "
-            "opruimsystemen (autofagie en proteasoom), waardoor zenuwcellen afsterven."
+            "Misfolded proteins clump together in the cytoplasm and overwhelm cellular clearance "
+            "systems (autophagy and the proteasome), ultimately leading to motor neuron death."
         ),
         patterns=(
             _compile(r"\btdp-?43\b"),
             _compile(r"\b(?:protein\s+aggregat\w*|misfolded\s+protein\w*|protein\s+misfolding)\b"),
             _compile(r"\b(?:proteostasis|autophagy|ubiquitin|proteasome|inclusion\s+bodies)\b"),
-            _compile(r"\b(?:eiwitklonter\w*|eiwitaggregat\w*|eiwitophoping\w*)\b"),
         ),
         factor_patterns=(
-            ("TDP-43-ophoping", _compile(r"\btdp-?43\b")),
-            ("Verkeerd gevouwen eiwitten", _compile(r"\b(?:misfold\w*|protein\s+aggregat\w*|eiwitklonter\w*)\b")),
-            ("Autofagie-verstoring", _compile(r"\bautophag\w*\b")),
-            ("Ubiquitine-proteasoomsysteem", _compile(r"\b(?:ubiquitin|proteasom\w*)\b")),
-            ("Proteostase-falen", _compile(r"\bproteostasis\b")),
+            ("TDP-43 aggregation", _compile(r"\btdp-?43\b")),
+            ("Misfolded proteins", _compile(r"\b(?:misfold\w*|protein\s+aggregat\w*)\b")),
+            ("Autophagy impairment", _compile(r"\bautophag\w*\b")),
+            ("Ubiquitin-proteasome system", _compile(r"\b(?:ubiquitin|proteasom\w*)\b")),
+            ("Proteostasis failure", _compile(r"\bproteostasis\b")),
         ),
     ),
     CauseHypothesis(
         id="glutamate_excitotoxicity",
-        name="Glutamaat-excitotoxiciteit (overprikkeling van zenuwcellen)",
-        category="Neurochemisch",
+        name="Glutamate Excitotoxicity (Neuronal Overstimulation)",
+        category="Neurochemical",
         summary=(
-            "Een overschot aan de neurotransmitter glutamaat rond motorische neuronen veroorzaakt "
-            "langdurige overstimulatie en celschade; dit is ook het aangrijpingspunt van het medicijn riluzol."
+            "An excess of the neurotransmitter glutamate around motor neurons causes prolonged "
+            "overstimulation and cellular injury; this pathway is also the target of the drug riluzole."
         ),
         mechanism=(
-            "Verminderde heropname van glutamaat (o.a. via de EAAT2-transporter op astrocyten) leidt tot "
-            "overmatige calciuminstroom in neuronen en uiteindelijk tot celdood."
+            "Reduced glutamate reuptake (including via the astrocytic EAAT2 transporter) triggers "
+            "excessive calcium influx into motor neurons and ultimately cell death."
         ),
         patterns=(
             _compile(r"\bglutamat\w*\b"),
             _compile(r"\bexcitotox\w*\b"),
             _compile(r"\b(?:eaat2|glt-?1)\b"),
-            _compile(r"\boverprikkeling\b"),
         ),
         factor_patterns=(
-            ("Glutamaatoverschot", _compile(r"\bglutamat\w*\b")),
-            ("Excitotoxiciteit", _compile(r"\bexcitotox\w*\b")),
+            ("Excess glutamate", _compile(r"\bglutamat\w*\b")),
+            ("Excitotoxicity", _compile(r"\bexcitotox\w*\b")),
             ("EAAT2 / GLT-1 transporter", _compile(r"\b(?:eaat2|glt-?1)\b")),
-            ("Calcium-ontregeling", _compile(r"\bcalcium\b")),
-            ("Riluzol-mechanisme", _compile(r"\briluzol\w*\b")),
+            ("Calcium dysregulation", _compile(r"\bcalcium\b")),
+            ("Riluzole mechanism", _compile(r"\briluzol\w*\b")),
         ),
     ),
     CauseHypothesis(
         id="oxidative_mitochondrial",
-        name="Oxidatieve stress en mitochondriale disfunctie",
-        category="Metabool / Cellulair",
+        name="Oxidative Stress and Mitochondrial Dysfunction",
+        category="Metabolic / Cellular",
         summary=(
-            "Beschadigde mitochondriën (de energiefabrieken van de cel) en een overmaat aan vrije "
-            "radicalen tasten het DNA, eiwitten en membranen van motorische zenuwcellen aan."
+            "Damaged mitochondria (the cell's energy producers) and an excess of free radicals "
+            "injure the DNA, proteins, and membranes of motor neurons."
         ),
         mechanism=(
-            "Motorische neuronen hebben een zeer hoge energiebehoefte; defecten in mitochondriën en "
-            "vrije-radicaalontgifting (zoals via SOD1) veroorzaken energietekort en oxidatieve schade."
+            "Motor neurons have exceptionally high energy demands; defects in mitochondria and "
+            "free-radical detoxification (such as via SOD1) cause energy depletion and oxidative injury."
         ),
         patterns=(
             _compile(r"\boxidative\s+stress\b"),
             _compile(r"\bmitochondri\w*\b"),
             _compile(r"\b(?:free\s+radical\w*|reactive\s+oxygen\s+species|\bros\b)\b"),
-            _compile(r"\boxidatieve\s+stress\b"),
         ),
         factor_patterns=(
-            ("Oxidatieve stress", _compile(r"\boxidative\s+stress|oxidatieve\s+stress\b")),
-            ("Mitochondriale disfunctie", _compile(r"\bmitochondri\w*\b")),
-            ("Vrije radicalen / ROS", _compile(r"\b(?:free\s+radical\w*|reactive\s+oxygen\s+species)\b")),
-            ("Energiestofwisseling", _compile(r"\b(?:energy\s+metabolism|atp)\b")),
+            ("Oxidative stress", _compile(r"\boxidative\s+stress\b")),
+            ("Mitochondrial dysfunction", _compile(r"\bmitochondri\w*\b")),
+            ("Free radicals / ROS", _compile(r"\b(?:free\s+radical\w*|reactive\s+oxygen\s+species)\b")),
+            ("Energy metabolism", _compile(r"\b(?:energy\s+metabolism|atp)\b")),
         ),
     ),
     CauseHypothesis(
         id="environmental_toxins",
-        name="Omgevingsfactoren en toxische blootstelling",
-        category="Omgevingsfactoren",
+        name="Environmental Factors and Toxic Exposures",
+        category="Environmental",
         summary=(
-            "Langdurige blootstelling aan schadelijke stoffen uit de omgeving of werkomgeving — zoals "
-            "pesticiden, zware metalen, oplosmiddelen, roken of cyanotoxinen (BMAA) — wordt sterk "
-            "verdacht als trigger bij genetisch gevoelige personen."
+            "Prolonged exposure to harmful environmental or occupational agents—such as pesticides, "
+            "heavy metals, solvents, smoking, or cyanotoxins (BMAA)—is strongly suspected as a "
+            "trigger in genetically susceptible individuals."
         ),
         mechanism=(
-            "Neurotoxinen en leefstijlfactoren kunnen zenuwcellen direct beschadigen, oxidatieve stress "
-            "versterken en eiwitophoping of ontsteking in het zenuwstelsel uitlokken."
+            "Neurotoxins and lifestyle exposures can directly injure neurons, amplify oxidative "
+            "stress, and promote protein aggregation or neuroinflammation."
         ),
         patterns=(
             _compile(r"\b(?:environmental\s+factor\w*|environmental\s+exposure\w*|environmental\s+toxin\w*)\b"),
             _compile(r"\b(?:pesticid\w*|herbicid\w*|heavy\s+metal\w*|lead\s+exposure|mercury|solvents?)\b"),
             _compile(r"\b(?:bmaa|cyanobacteria|smoking|cigarette\w*|military\s+service|veterans?)\b"),
-            _compile(r"\b(?:omgevingsfactor\w*|zware\s+metalen|landbouwgif|roken|toxische\s+stoffen)\b"),
         ),
         factor_patterns=(
-            ("Pesticiden / landbouwgif", _compile(r"\b(?:pesticid\w*|herbicid\w*|landbouwgif)\b")),
-            ("Zware metalen (o.a. lood/kwik)", _compile(r"\b(?:heavy\s+metal\w*|zware\s+metalen|\blead\b|mercury)\b")),
-            ("Roken", _compile(r"\b(?:smoking|cigarette\w*|roken)\b")),
-            ("BMAA / blauwalg-toxine", _compile(r"\b(?:bmaa|cyanobacteri\w*)\b")),
-            ("Oplosmiddelen / chemicaliën", _compile(r"\b(?:solvents?|chemical\w*|toxins?)\b")),
-            ("Militaire blootstelling", _compile(r"\b(?:military|veterans?)\b")),
+            ("Pesticides / herbicides", _compile(r"\b(?:pesticid\w*|herbicid\w*)\b")),
+            ("Heavy metals (e.g., lead/mercury)", _compile(r"\b(?:heavy\s+metal\w*|\blead\b|mercury)\b")),
+            ("Smoking", _compile(r"\b(?:smoking|cigarette\w*)\b")),
+            ("BMAA / cyanobacterial toxin", _compile(r"\b(?:bmaa|cyanobacteri\w*)\b")),
+            ("Solvents / chemicals", _compile(r"\b(?:solvents?|chemical\w*|toxins?)\b")),
+            ("Military service exposure", _compile(r"\b(?:military|veterans?)\b")),
         ),
     ),
     CauseHypothesis(
         id="neuroinflammation",
-        name="Neuro-inflammatie en ontregeling van het immuunsysteem",
-        category="Immunologisch",
+        name="Neuroinflammation and Immune System Dysregulation",
+        category="Immunological",
         summary=(
-            "Chronische ontstekingsreacties in hersenen en ruggenmerg, waarbij steuncellen (microglia en "
-            "astrocyten) ontregeld raken, versnellen de afbraak van motorische neuronen."
+            "Chronic inflammatory responses in the brain and spinal cord, driven by dysregulated "
+            "support cells (microglia and astrocytes), accelerate motor neuron degeneration."
         ),
         mechanism=(
-            "Overactieve microglia en astrocyten geven ontstekingsstoffen (cytokinen) af en verliezen "
-            "hun beschermende functie, wat leidt tot een schadelijke omgeving voor zenuwcellen."
+            "Overactive microglia and astrocytes release pro-inflammatory cytokines and lose their "
+            "neuroprotective support functions, creating a toxic microenvironment for motor neurons."
         ),
         patterns=(
             _compile(r"\bneuroinflammat\w*\b"),
             _compile(r"\b(?:microglia\w*|astrocyt\w*)\b"),
             _compile(r"\b(?:immune\s+system|immune\s+response|autoimmun\w*|cytokin\w*)\b"),
-            _compile(r"\b(?:immuunsysteem|ontstekingsreactie\w*|auto-?immuun\w*)\b"),
         ),
         factor_patterns=(
-            ("Neuro-inflammatie", _compile(r"\bneuroinflammat\w*\b")),
-            ("Microglia-activatie", _compile(r"\bmicroglia\w*\b")),
-            ("Astrocyten-disfunctie", _compile(r"\bastrocyt\w*\b")),
-            ("Immuun- / auto-immuunrespons", _compile(r"\b(?:immune\s+system|immune\s+response|autoimmun\w*|immuunsysteem)\b")),
-            ("Ontstekingscytokinen", _compile(r"\bcytokin\w*\b")),
+            ("Neuroinflammation", _compile(r"\bneuroinflammat\w*\b")),
+            ("Microglial activation", _compile(r"\bmicroglia\w*\b")),
+            ("Astrocyte dysfunction", _compile(r"\bastrocyt\w*\b")),
+            ("Immune / autoimmune response", _compile(r"\b(?:immune\s+system|immune\s+response|autoimmun\w*)\b")),
+            ("Inflammatory cytokines", _compile(r"\bcytokin\w*\b")),
         ),
     ),
     CauseHypothesis(
         id="rna_metabolism",
-        name="Verstoord RNA-metabolisme en kern-cytoplasmatransport",
-        category="Moleculair / Genetisch",
+        name="Disrupted RNA Metabolism and Nucleocytoplasmic Transport",
+        category="Molecular / Genetic",
         summary=(
-            "Fouten in het verwerken, knippen (splicing) en transporteren van RNA in de zenuwcel vormen "
-            "een belangrijke schakel tussen ALS-genen en celsterfte."
+            "Defects in RNA processing, splicing, and transport inside neurons form a critical link "
+            "between ALS-associated genes and motor neuron death."
         ),
         mechanism=(
-            "RNA-bindende eiwitten zoals TDP-43 en FUS verlaten de celkern en vormen abnormale "
-            "stresskorrels, waardoor essentiële genen voor neuronale overleving verkeerd worden afgelezen."
+            "RNA-binding proteins such as TDP-43 and FUS mislocalize from the nucleus and form "
+            "abnormal stress granules, causing widespread errors in reading essential survival genes."
         ),
         patterns=(
             _compile(r"\brna\s+(?:metabolism|processing|splicing|dysregulation|binding)\b"),
             _compile(r"\b(?:stress\s+granules?|nucleocytoplasmic\s+transport)\b"),
-            _compile(r"\brna-?(?:metabolisme|verwerking|splicing)\b"),
         ),
         factor_patterns=(
-            ("RNA-metabolisme & splicing", _compile(r"\brna\s+(?:metabolism|processing|splicing)\b")),
-            ("RNA-bindende eiwitten", _compile(r"\brna[- ]binding\b")),
-            ("Stresskorrels (stress granules)", _compile(r"\bstress\s+granules?\b")),
-            ("Nucleocytoplasmatisch transport", _compile(r"\bnucleocytoplasmic\b")),
+            ("RNA metabolism & splicing", _compile(r"\brna\s+(?:metabolism|processing|splicing)\b")),
+            ("RNA-binding proteins", _compile(r"\brna[- ]binding\b")),
+            ("Stress granules", _compile(r"\bstress\s+granules?\b")),
+            ("Nucleocytoplasmic transport", _compile(r"\bnucleocytoplasmic\b")),
         ),
     ),
     CauseHypothesis(
         id="axonal_transport",
-        name="Verstoring van axonaal transport en het cytoskelet",
-        category="Cellulair / Structureel",
+        name="Impaired Axonal Transport and Cytoskeletal Defects",
+        category="Cellular / Structural",
         summary=(
-            "Motorische zenuwcellen hebben extreem lange uitlopers (axonen); blokkades in het interne "
-            "transportsysteem snijden de zenuwuiteinden af van essentiële bouwstoffen."
+            "Motor neurons have extraordinarily long projections (axons); blockages in their internal "
+            "transport machinery starve nerve terminals of vital organelles and building blocks."
         ),
         mechanism=(
-            "Afwijkingen in microtubuli, neurofilamenten en motoreiwitten verstoren het aan- en "
-            "afvoeren van mitochondriën en eiwitten langs het axon naar de spieraanhechting."
+            "Abnormalities in microtubules, neurofilaments, and motor proteins disrupt bidirectional "
+            "transport of mitochondria and proteins along the axon toward the neuromuscular junction."
         ),
         patterns=(
             _compile(r"\baxonal\s+transport\b"),
             _compile(r"\b(?:cytoskelet\w*|neurofilament\w*|microtubul\w*|dynactin)\b"),
-            _compile(r"\baxonaal\s+transport\b"),
         ),
         factor_patterns=(
-            ("Axonaal transport", _compile(r"\baxonal\s+transport|axonaal\s+transport\b")),
-            ("Neurofilamenten", _compile(r"\bneurofilament\w*\b")),
-            ("Cytoskelet / microtubuli", _compile(r"\b(?:cytoskelet\w*|microtubul\w*)\b")),
+            ("Axonal transport", _compile(r"\baxonal\s+transport\b")),
+            ("Neurofilaments", _compile(r"\bneurofilament\w*\b")),
+            ("Cytoskeleton / microtubules", _compile(r"\b(?:cytoskelet\w*|microtubul\w*)\b")),
         ),
     ),
     CauseHypothesis(
         id="trauma_exertion",
-        name="Herhaald hoofdtrauma en extreme fysieke belasting",
-        category="Leefstijl / Trauma",
+        name="Repeated Head Trauma and Strenuous Physical Exertion",
+        category="Lifestyle / Trauma",
         summary=(
-            "Epidemiologische studies suggereren een mogelijk verhoogd risico bij herhaalde "
-            "hersenschuddingen, hoofdletsel of langdurige intensieve fysieke belasting, al blijft het "
-            "oorzakelijke verband onderwerp van onderzoek."
+            "Epidemiological studies suggest a potentially elevated risk associated with repeated "
+            "concussions, head injury, or intense physical exertion, though causality remains under study."
         ),
         mechanism=(
-            "Herhaald neurotrauma kan chronische micro-ontsteking, eiwitophoping (waaronder TDP-43) en "
-            "oxidatieve stress in motorische banen uitlokken."
+            "Repetitive neurotrauma may trigger chronic micro-inflammation, protein accumulation "
+            "(including TDP-43), and oxidative stress along motor pathways."
         ),
         patterns=(
             _compile(r"\b(?:head\s+trauma|head\s+injur\w*|traumatic\s+brain\s+injur\w*|concussion\w*)\b"),
             _compile(r"\b(?:physical\s+exertion|strenuous\s+exercise|athletes?|football\s+players?)\b"),
-            _compile(r"\b(?:hoofdtrauma|hoofdletsel|hersenschudding\w*|fysieke\s+belasting)\b"),
         ),
         factor_patterns=(
-            ("Hoofdtrauma / hersenschudding", _compile(r"\b(?:head\s+trauma|head\s+injur\w*|concussion\w*|traumatic\s+brain)\b")),
-            ("Intensieve fysieke belasting", _compile(r"\b(?:physical\s+exertion|strenuous\s+exercise|athletes?)\b")),
+            ("Head trauma / concussions", _compile(r"\b(?:head\s+trauma|head\s+injur\w*|concussion\w*|traumatic\s+brain)\b")),
+            ("Strenuous physical exertion", _compile(r"\b(?:physical\s+exertion|strenuous\s+exercise|athletes?)\b")),
         ),
     ),
     CauseHypothesis(
         id="viral_retroviral",
-        name="Virale infecties en endogene retrovirussen (o.a. HERV-K)",
-        category="Infectieus / Viraal",
+        name="Viral Infections and Endogenous Retroviruses (e.g., HERV-K)",
+        category="Infectious / Viral",
         summary=(
-            "Een kleine maar actieve onderzoekslijn bekijkt of heractivatie van oude virale sequenties "
-            "in ons DNA (zoals HERV-K) of persistente virusinfecties bijdragen aan zenuwcelafbraak."
+            "A smaller but active line of research investigates whether reactivation of ancient viral "
+            "sequences in human DNA (such as HERV-K) or persistent viral infections contribute to motor neuron loss."
         ),
         mechanism=(
-            "Reactivatie van endogene retrovirale eiwitten in neuronen kan toxisch werken en "
-            "immuunreacties in het centrale zenuwstelsel opwekken."
+            "Reactivation of endogenous retroviral proteins in neurons can exert direct neurotoxicity "
+            "and provoke immune responses within the central nervous system."
         ),
         patterns=(
             _compile(r"\b(?:herv-?k|retrovirus\w*|enterovirus\w*)\b"),
@@ -274,7 +264,7 @@ CAUSE_HYPOTHESES: tuple[CauseHypothesis, ...] = (
         ),
         factor_patterns=(
             ("HERV-K retrovirus", _compile(r"\bherv-?k\b")),
-            ("Retrovirussen / enterovirussen", _compile(r"\b(?:retrovirus\w*|enterovirus\w*)\b")),
+            ("Retroviruses / enteroviruses", _compile(r"\b(?:retrovirus\w*|enterovirus\w*)\b")),
         ),
     ),
 )
@@ -283,7 +273,7 @@ SENTENCE_SPLIT_RE = re.compile(r"(?<=[.!?])\s+(?=[A-Z0-9])")
 
 
 def _clean_excerpt(text: str) -> str:
-    """Maak spaties rond leestekens schoon voor leesbare citaten."""
+    """Normalize spacing around punctuation for readable excerpts."""
     cleaned = re.sub(r"\s+([,.;:!?])", r"\1", text)
     cleaned = re.sub(r"\(\s+", "(", cleaned)
     cleaned = re.sub(r"\s+\)", ")", cleaned)
@@ -295,7 +285,7 @@ def _extract_best_excerpt(
     patterns: tuple[re.Pattern[str], ...],
     excluded: set[str] | None = None,
 ) -> str | None:
-    """Haal een informatieve, schone bewijzin op uit een live document."""
+    """Extract an informative, clean supporting sentence from a live document."""
     text_pool = doc.full_text or doc.snippet
     if not text_pool:
         return None
@@ -324,7 +314,7 @@ def _extract_best_excerpt(
     if best_sentence:
         return best_sentence
 
-    # Fallback: gebruik het snippet als het direct matcht
+    # Fallback: use the snippet if it matches directly
     snippet_clean = _clean_excerpt(re.sub(r"\s+", " ", doc.snippet).strip())
     if (
         50 <= len(snippet_clean) <= 280
@@ -340,19 +330,19 @@ def _classify_evidence_strength(
     scientific_mentions: int,
     web_mentions: int,
 ) -> str:
-    """Bepaal het kwalitatieve bewijsniveau op basis van de gevonden bronnen."""
+    """Determine qualitative evidence strength based on collected sources."""
     if score >= 28.0 and (scientific_mentions >= 4 or web_mentions >= 5):
-        return "Sterk onderbouwd"
+        return "Strongly supported"
     if score >= 14.0 and (scientific_mentions >= 2 or (scientific_mentions + web_mentions) >= 3):
-        return "Matig tot sterk"
-    return "In onderzoek / verkennend"
+        return "Moderate to strong"
+    return "Under investigation / exploratory"
 
 
 def synthesize_top_causes(
     documents: list[SearchDocument],
     top_n: int = 5,
 ) -> list[SuspectedCause]:
-    """Analyseer het live verzamelde corpus en rangschik de top-N meest verdachte oorzaken."""
+    """Analyze the live-collected corpus and rank the top-N most suspected causes."""
     scored_results: list[tuple[SuspectedCause, list[tuple[float, SearchDocument]], CauseHypothesis]] = []
 
     for hypothesis in CAUSE_HYPOTHESES:
@@ -399,7 +389,7 @@ def synthesize_top_causes(
         if not web_docs and not sci_docs:
             continue
 
-        # Bereken transparante totaalscore uit aantal unieke bronnen + relevantiegewicht
+        # Compute transparent composite score from unique sources and relevance weights
         evidence_score = round(
             len(sci_docs) * 3.0
             + len(web_docs) * 2.0
@@ -409,12 +399,12 @@ def synthesize_top_causes(
             1,
         )
 
-        # Selecteer top 3 bronnen (mix van wetenschappelijk en gezaghebbend web)
+        # Select top 3 sources (mix of scientific literature and authoritative web sources)
         all_matched = sorted(sci_docs + web_docs, key=lambda pair: pair[0], reverse=True)
         selected_sources: list[SourceReference] = []
         seen_domains: set[str] = set()
 
-        # Eerst diverse domeinen kiezen zodat bronnenlijst gevarieerd is
+        # Prefer diverse domains first so the source list is varied
         for _, doc in all_matched:
             if len(selected_sources) >= 3:
                 break
@@ -430,7 +420,7 @@ def synthesize_top_causes(
                     year=doc.year,
                 )
             )
-        # Vul aan tot max 3 indien nog ruimte
+        # Fill up to 3 sources if space remains
         if len(selected_sources) < 3:
             seen_urls = {src.url for src in selected_sources}
             for _, doc in all_matched:
@@ -449,14 +439,14 @@ def synthesize_top_causes(
                     )
                 )
 
-        # Sleutelfactoren gesorteerd op frequentie in de live bronnen
+        # Key factors sorted by frequency across live sources
         sorted_factors = [
             label
             for label, _ in sorted(factor_counts.items(), key=lambda kv: kv[1], reverse=True)[:5]
         ]
 
         cause_obj = SuspectedCause(
-            rank=1,  # wordt hieronder na sortering definitief toegekend
+            rank=1,  # assigned definitively after sorting below
             name=hypothesis.name,
             category=hypothesis.category,
             evidence_strength=_classify_evidence_strength(
@@ -491,7 +481,7 @@ def synthesize_top_causes(
                 global_used_excerpts.add(excerpt.lower())
                 excerpts.append(f"{excerpt} [{doc.domain}]")
 
-        # Fallback als alle zinnen al eerder gebruikt zijn
+        # Fallback if all candidate sentences were already used
         if not excerpts:
             for _, doc in all_matched[:5]:
                 excerpt = _extract_best_excerpt(doc, hypothesis.patterns)

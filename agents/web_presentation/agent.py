@@ -1,4 +1,4 @@
-"""Kernlogica van de WebPresentationAgent: leest instructies en bron-JSON's, auditeert lacunes en bouwt HTML."""
+"""Core logic of WebPresentationAgent: reads instructions and source JSONs, audits data gaps, and renders HTML."""
 
 from __future__ import annotations
 
@@ -12,7 +12,7 @@ from .renderer import render_html_page
 
 @dataclass
 class PresentationBuildResult:
-    """Samenvatting van een uitgevoerde HTML-generatie door de WebPresentationAgent."""
+    """Summary of an HTML generation run by WebPresentationAgent."""
 
     output_html_path: Path
     causes_loaded: bool
@@ -25,7 +25,7 @@ class PresentationBuildResult:
 
 
 class WebPresentationAgent:
-    """Zelfstandige agent die uitvoer van Agent 1 en Agent 2 omzet naar één leesbare HTML-pagina."""
+    """Standalone agent that converts Agent 1 and Agent 2 outputs into one readable HTML page."""
 
     def __init__(
         self,
@@ -40,7 +40,7 @@ class WebPresentationAgent:
         self.output_html_override = output_html_override
 
     def run(self) -> PresentationBuildResult:
-        """Lees instructies en bronrapporten in, controleer op lacunes en genereer de HTML-pagina."""
+        """Read instructions and source reports, audit data gaps, and generate the HTML page."""
         base_cfg = load_presentation_config(self.instructions_path)
         config = PresentationConfig(
             instructions_path=base_cfg.instructions_path,
@@ -59,8 +59,8 @@ class WebPresentationAgent:
 
         if causes_data is None and reversals_data is None:
             raise FileNotFoundError(
-                "Geen van beide JSON-bronbestanden gevonden: "
-                f"{config.causes_json_path} en {config.reversals_json_path}."
+                "Neither JSON source file was found: "
+                f"{config.causes_json_path} and {config.reversals_json_path}."
             )
 
         gaps = self._audit_data_gaps(config, causes_data, reversals_data)
@@ -98,15 +98,15 @@ class WebPresentationAgent:
         causes_data: CausesReportData | None,
         reversals_data: ReversalsReportData | None,
     ) -> list[DataGapNotice]:
-        """Inventariseer eerlijk waar bronnen, aantallen of specifieke redenen ontbreken."""
+        """Transparently record where sources, counts, or specific reasons are missing."""
         gaps: list[DataGapNotice] = []
 
         if causes_data is None:
             gaps.append(
                 DataGapNotice(
                     section="Agent 1",
-                    item="Bronbestand ontbreekt",
-                    detail=f"Bestand niet aangetroffen op {config.causes_json_path}.",
+                    item="Source file missing",
+                    detail=f"File not found at {config.causes_json_path}.",
                 )
             )
         else:
@@ -116,7 +116,7 @@ class WebPresentationAgent:
                         DataGapNotice(
                             section="Agent 1",
                             item=cause.name,
-                            detail="Geen bronlinks vermeld in het JSON-rapport.",
+                            detail="No source links included in the JSON report.",
                         )
                     )
                 if cause.web_mentions == 0:
@@ -125,8 +125,8 @@ class WebPresentationAgent:
                             section="Agent 1",
                             item=cause.name,
                             detail=(
-                                f"Uitsluitend gebaseerd op {cause.scientific_mentions} wetenschappelijke "
-                                "publicaties (0 webvermeldingen in deze run)."
+                                f"Based exclusively on {cause.scientific_mentions} scientific "
+                                "publications (0 web mentions in this run)."
                             ),
                         )
                     )
@@ -135,40 +135,43 @@ class WebPresentationAgent:
             gaps.append(
                 DataGapNotice(
                     section="Agent 2",
-                    item="Bronbestand ontbreekt",
-                    detail=f"Bestand niet aangetroffen op {config.reversals_json_path}.",
+                    item="Source file missing",
+                    detail=f"File not found at {config.reversals_json_path}.",
                 )
             )
         else:
             po = reversals_data.program_overview
             missing_program_fields: list[str] = []
             if not po.official_definition:
-                missing_program_fields.append("officiële definitie")
+                missing_program_fields.append("official definition")
             if not po.proposed_explanations:
-                missing_program_fields.append("losse programmahypothesen")
+                missing_program_fields.append("individual program hypotheses")
             if not po.collaborations:
-                missing_program_fields.append("lijst met samenwerkingspartners")
+                missing_program_fields.append("list of collaborating partners")
             if missing_program_fields:
                 gaps.append(
                     DataGapNotice(
                         section="Agent 2",
-                        item="ST.A.R. program_overview velden",
+                        item="ST.A.R. program_overview fields",
                         detail=(
-                            f"Niet uitgelezen in het bronbestand ({', '.join(missing_program_fields)}); "
-                            "daarom niet handmatig aangevuld."
+                            f"Not parsed in the source file ({', '.join(missing_program_fields)}); "
+                            "intentionally not filled in manually."
                         ),
                     )
                 )
 
             for entry in reversals_data.reversals_overview:
-                if entry.entry_type == "niet_publiek_dossier" or "niet publiek gespecificeerd" in entry.primary_factor_category.lower():
+                if (
+                    entry.entry_type == "non_public_dossier"
+                    or "not publicly specified" in entry.primary_factor_category.lower()
+                ):
                     gaps.append(
                         DataGapNotice(
                             section="Agent 2",
                             item=entry.label,
                             detail=(
-                                "Individuele redenen/interventies per patiënt zijn om medische privacyredenen "
-                                "(HIPAA) niet publiek gespecificeerd."
+                                "Individual reasons/interventions per patient are not publicly "
+                                "specified due to medical privacy regulations (HIPAA)."
                             ),
                         )
                     )
@@ -177,7 +180,7 @@ class WebPresentationAgent:
                         DataGapNotice(
                             section="Agent 2",
                             item=entry.label,
-                            detail="Exact aantal gevallen binnen dit subcohort ontbreekt in het openbare bronabstract.",
+                            detail="Exact case count within this subcohort is omitted in the public abstract.",
                         )
                     )
                 if not entry.sources:
@@ -185,7 +188,7 @@ class WebPresentationAgent:
                         DataGapNotice(
                             section="Agent 2",
                             item=entry.label,
-                            detail="Geen bronlinks gekoppeld in het bronbestand.",
+                            detail="No source links attached in the source file.",
                         )
                     )
 

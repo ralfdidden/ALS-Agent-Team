@@ -1,4 +1,4 @@
-"""Bedlack ALS Reversals onderzoeksagent (volledig losstaand van de eerste agent)."""
+"""Bedlack ALS Reversals Research Agent (fully standalone from Agent 1)."""
 
 from .agent import BedlackReversalsAgent
 from .models import (

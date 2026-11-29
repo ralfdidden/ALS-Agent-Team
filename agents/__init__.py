@@ -1,1 +1,1 @@
-"""Verzameling van zelfstandige ALS-onderzoeksagents."""
+"""Collection of standalone ALS research agents."""

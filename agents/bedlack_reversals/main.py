@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""CLI-startpunt voor de zelfstandige Bedlack ALS Reversals onderzoeksagent."""
+"""CLI entry point for the standalone Bedlack ALS Reversals Research Agent."""
 
 from __future__ import annotations
 
@@ -9,7 +9,7 @@ from pathlib import Path
 
 from rich.console import Console
 
-# Zorg dat uitvoering via `.venv/bin/python agents/bedlack_reversals/main.py` altijd werkt
+# Ensure execution via `.venv/bin/python agents/bedlack_reversals/main.py` always resolves package imports
 AGENT_DIR = Path(__file__).resolve().parent
 REPO_ROOT = AGENT_DIR.parent.parent
 if str(REPO_ROOT) not in sys.path:
@@ -30,33 +30,33 @@ DEFAULT_MD_PATH = REPO_ROOT / "output" / "bedlack_reversals.md"
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(
         description=(
-            "Zoekt live naar de gedocumenteerde ALS-reversals van Dr. Richard Bedlack "
-            "(Duke ALS Clinic, ST.A.R., R.O.A.R., ALSUntangled, PubMed) en schrijft het "
-            "resultaat weg naar output/bedlack_reversals.json en output/bedlack_reversals.md."
+            "Searches live for documented ALS reversals investigated by Dr. Richard Bedlack "
+            "(Duke ALS Clinic, ST.A.R., R.O.A.R., ALSUntangled, PubMed) and writes the "
+            "output to output/bedlack_reversals.json and output/bedlack_reversals.md."
         )
     )
     parser.add_argument(
         "--instructions",
         type=Path,
         default=DEFAULT_INSTRUCTIONS_PATH,
-        help="Pad naar het instructies.md bestand (standaard: agents/bedlack_reversals/instructies.md).",
+        help="Path to the instructions.md file (default: agents/bedlack_reversals/instructions.md).",
     )
     parser.add_argument(
         "--json-output",
         type=Path,
         default=DEFAULT_JSON_PATH,
-        help="Uitvoerpad voor het JSON-rapport (standaard: output/bedlack_reversals.json).",
+        help="Output path for the JSON report (default: output/bedlack_reversals.json).",
     )
     parser.add_argument(
         "--md-output",
         type=Path,
         default=DEFAULT_MD_PATH,
-        help="Uitvoerpad voor het Markdown-rapport (standaard: output/bedlack_reversals.md).",
+        help="Output path for the Markdown report (default: output/bedlack_reversals.md).",
     )
     parser.add_argument(
         "--quiet",
         action="store_true",
-        help="Onderdruk de terminalweergave en schrijf uitsluitend de uitvoerbestanden weg.",
+        help="Suppress terminal output and only write the output files.",
     )
     return parser.parse_args(argv)
 
@@ -71,14 +71,14 @@ def main(argv: list[str] | None = None) -> int:
             report = agent.run()
         else:
             with console.status(
-                "[bold cyan]Bedlack ALS Reversals agent wordt gestart...[/bold cyan]",
+                "[bold cyan]Starting Bedlack ALS Reversals Agent...[/bold cyan]",
                 spinner="dots",
             ) as status:
                 report = agent.run(
                     on_progress=lambda msg: status.update(f"[bold cyan]{msg}[/bold cyan]")
                 )
     except Exception as exc:  # noqa: BLE001
-        Console(stderr=True).print(f"[bold red]Fout tijdens uitvoeren van de agent:[/bold red] {exc}")
+        Console(stderr=True).print(f"[bold red]Error running agent:[/bold red] {exc}")
         return 1
 
     json_path = write_json_report(report, args.json_output)

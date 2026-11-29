@@ -1,4 +1,4 @@
-"""Kernlogica van de BedlackReversalsAgent: laadt instructies.md, verzamelt live bronnen en bouwt het rapport."""
+"""Core logic of BedlackReversalsAgent: loads instructions.md, gathers live sources, and builds the report."""
 
 from __future__ import annotations
 
@@ -28,7 +28,7 @@ ProgressCallback = Callable[[str], None]
 
 
 class BedlackReversalsAgent:
-    """Zelfstandige agent voor het inventariseren van Dr. Richard Bedlacks gedocumenteerde ALS-reversals."""
+    """Standalone research agent for cataloging Dr. Richard Bedlack's documented ALS reversals."""
 
     def __init__(
         self,
@@ -49,23 +49,23 @@ class BedlackReversalsAgent:
         self.page_tool = PageFetcherTool()
 
     def run(self, on_progress: ProgressCallback | None = None) -> BedlackReversalsReport:
-        """Voer de volledige live onderzoeksflow uit en retourneer een gevalideerd rapport."""
+        """Execute the full live research flow and return a validated report."""
         notify = on_progress or (lambda _msg: None)
         steps: list[AgentStepLog] = []
         docs_by_url: dict[str, SourceDocument] = {}
         trials_by_nct: dict[str, ClinicalTrialInfo] = {}
 
-        # Stap 1: Systeeminstructies en voorkeursbronnen inlezen uit instructies.md
+        # Step 1: Load system instructions and preferred sources from instructions.md
         t0 = time.perf_counter()
-        notify("Stap 1/6: Systeeminstructies en voorkeursbronnen laden uit instructies.md...")
+        notify("Step 1/6: Loading system instructions and preferred sources from instructions.md...")
         cfg = load_instructions(self.instructions_path)
         steps.append(
             AgentStepLog(
-                step="1. Instructies",
+                step="1. Instructions",
                 tool="ConfigLoader",
                 detail=(
-                    f"{cfg.path.name}: {len(cfg.preferred_domains)} domeinen, "
-                    f"{len(cfg.seed_urls)} start-URL's, {len(cfg.pubmed_queries)} PubMed-vragen"
+                    f"{cfg.path.name}: {len(cfg.preferred_domains)} domains, "
+                    f"{len(cfg.seed_urls)} seed URLs, {len(cfg.pubmed_queries)} PubMed queries"
                 ),
                 items_found=len(cfg.seed_urls) + len(cfg.pubmed_queries) + len(cfg.web_queries),
                 duration_seconds=round(time.perf_counter() - t0, 2),
@@ -73,29 +73,29 @@ class BedlackReversalsAgent:
             )
         )
 
-        # Stap 2: Officiële ST.A.R. / R.O.A.R. pagina's uitlezen (alsreversals.com)
-        notify("Stap 2/6: Officiële ST.A.R.- en R.O.A.R.-pagina's (alsreversals.com) uitlezen...")
+        # Step 2: Fetch official ST.A.R. / R.O.A.R. pages (alsreversals.com)
+        notify("Step 2/6: Fetching official ST.A.R. and R.O.A.R. pages (alsreversals.com)...")
         t_site = time.perf_counter()
         official_docs, program_overview = self.official_tool.fetch_seed_pages(cfg.seed_urls)
         added_official = self._merge_docs(docs_by_url, official_docs)
         count_txt = (
-            f"teller={program_overview.confirmed_reversals_count}"
+            f"counter={program_overview.confirmed_reversals_count}"
             if program_overview.confirmed_reversals_count is not None
-            else "teller niet gevonden"
+            else "counter not found"
         )
         steps.append(
             AgentStepLog(
-                step="2. Officiële site",
+                step="2. Official Site",
                 tool="OfficialSiteTool",
-                detail=f"{added_official}/{len(cfg.seed_urls)} pagina's uitgelezen ({count_txt})",
+                detail=f"{added_official}/{len(cfg.seed_urls)} pages fetched ({count_txt})",
                 items_found=added_official,
                 duration_seconds=round(time.perf_counter() - t_site, 2),
                 status="ok" if added_official > 0 else "warning",
             )
         )
 
-        # Stap 3: Peer-reviewed literatuur via PubMed (Duke, ST.A.R., R.O.A.R., ALSUntangled)
-        notify("Stap 3/6: Peer-reviewed literatuur doorzoeken via PubMed...")
+        # Step 3: Peer-reviewed literature via PubMed (Duke, ST.A.R., R.O.A.R., ALSUntangled)
+        notify("Step 3/6: Searching peer-reviewed literature via PubMed...")
         for idx, query in enumerate(cfg.pubmed_queries):
             if idx > 0:
                 time.sleep(0.35)
@@ -118,15 +118,15 @@ class BedlackReversalsAgent:
                     AgentStepLog(
                         step="3. PubMed",
                         tool="PubMedTool",
-                        detail=f"PubMed-query mislukt ({type(exc).__name__})",
+                        detail=f"PubMed query failed ({type(exc).__name__})",
                         items_found=0,
                         duration_seconds=round(time.perf_counter() - t_pm, 2),
                         status="warning",
                     )
                 )
 
-        # Stap 4: Klinische studies via ClinicalTrials.gov API v2
-        notify("Stap 4/6: ST.A.R.- en R.O.A.R.-trials ophalen via ClinicalTrials.gov...")
+        # Step 4: Clinical studies via ClinicalTrials.gov API v2
+        notify("Step 4/6: Fetching ST.A.R. and R.O.A.R. trials via ClinicalTrials.gov...")
         for query in cfg.clinical_trials_queries:
             t_ct = time.perf_counter()
             try:
@@ -138,7 +138,7 @@ class BedlackReversalsAgent:
                     AgentStepLog(
                         step="4. ClinicalTrials",
                         tool="ClinicalTrialsTool",
-                        detail=f"{len(trials)} trials gevonden voor Bedlack ST.A.R./R.O.A.R.",
+                        detail=f"{len(trials)} trials found for Bedlack ST.A.R./R.O.A.R.",
                         items_found=added,
                         duration_seconds=round(time.perf_counter() - t_ct, 2),
                         status="ok" if trials else "warning",
@@ -149,15 +149,15 @@ class BedlackReversalsAgent:
                     AgentStepLog(
                         step="4. ClinicalTrials",
                         tool="ClinicalTrialsTool",
-                        detail=f"ClinicalTrials mislukt ({type(exc).__name__})",
+                        detail=f"ClinicalTrials query failed ({type(exc).__name__})",
                         items_found=0,
                         duration_seconds=round(time.perf_counter() - t_ct, 2),
                         status="warning",
                     )
                 )
 
-        # Stap 5: Aanvullende live webzoektocht (voorkeursbronnen zoals als.org, Duke, enz.)
-        notify("Stap 5/6: Aanvullende live webbronnen doorzoeken...")
+        # Step 5: Supplementary live web search (preferred sources such as als.org, Duke, etc.)
+        notify("Step 5/6: Searching supplementary live web sources...")
         web_added_total = 0
         for idx, query in enumerate(cfg.web_queries):
             if idx > 0:
@@ -169,7 +169,7 @@ class BedlackReversalsAgent:
                 web_added_total += added
                 steps.append(
                     AgentStepLog(
-                        step="5. Webzoektocht",
+                        step="5. Web Search",
                         tool="WebSearchTool",
                         detail=query,
                         items_found=added,
@@ -180,16 +180,16 @@ class BedlackReversalsAgent:
             except Exception as exc:  # noqa: BLE001
                 steps.append(
                     AgentStepLog(
-                        step="5. Webzoektocht",
+                        step="5. Web Search",
                         tool="WebSearchTool",
-                        detail=f"{query} -> geen resultaat ({type(exc).__name__})",
+                        detail=f"{query} -> no results ({type(exc).__name__})",
                         items_found=0,
                         duration_seconds=round(time.perf_counter() - t_w, 2),
                         status="warning",
                     )
                 )
 
-        # Haal volledige tekst op van enkele voorkeurs-webpagina's (indien gevonden)
+        # Fetch full text from top preferred web pages (if any found)
         if web_added_total > 0 and self.max_web_pages_to_fetch > 0:
             self._enrich_preferred_web_pages(
                 list(docs_by_url.values()),
@@ -200,26 +200,26 @@ class BedlackReversalsAgent:
         all_docs = list(docs_by_url.values())
         if not all_docs:
             raise RuntimeError(
-                "Geen enkel live internetresultaat kunnen ophalen. Controleer de netwerkverbinding."
+                "Could not retrieve any live internet results. Check your network connection."
             )
 
-        # Stap 6: Brongestuurde synthese van casussen & geclusterde groepen (zonder verzonnen data)
-        notify("Stap 6/6: Gestructureerd overzicht samenstellen uit geverifieerde bronnen...")
+        # Step 6: Source-driven synthesis of cases & clustered cohorts (no fabricated data)
+        notify("Step 6/6: Building structured overview from verified sources...")
         t_syn = time.perf_counter()
         clinical_trials = list(trials_by_nct.values())
         reversals_overview = build_reversals_overview(all_docs, program_overview, clinical_trials)
         steps.append(
             AgentStepLog(
-                step="6. Synthese",
+                step="6. Synthesis",
                 tool="ReversalsExtractor",
-                detail=f"{len(all_docs)} live bronnen -> {len(reversals_overview)} casus/cohort-ingangen",
+                detail=f"{len(all_docs)} live sources -> {len(reversals_overview)} case/cohort entries",
                 items_found=len(reversals_overview),
                 duration_seconds=round(time.perf_counter() - t_syn, 2),
                 status="ok",
             )
         )
 
-        # Overzicht van alle unieke bronnen per type
+        # Summary of all unique sources by type
         sources_by_type: dict[str, int] = {}
         all_verified_sources: list[SourceReference] = []
         for doc in all_docs:
@@ -287,13 +287,13 @@ class BedlackReversalsAgent:
 
         steps.append(
             AgentStepLog(
-                step="5b. Pagina-extractie",
+                step="5b. Page Extraction",
                 tool="PageFetcherTool",
                 detail=(
-                    f"{len(fetched_domains)}/{len(selected)} webpagina's uitgelezen "
+                    f"{len(fetched_domains)}/{len(selected)} web pages fetched "
                     f"({', '.join(fetched_domains)})"
                     if fetched_domains
-                    else f"0/{len(selected)} extra webpagina's uitgelezen"
+                    else f"0/{len(selected)} extra web pages fetched"
                 ),
                 items_found=len(fetched_domains),
                 duration_seconds=round(time.perf_counter() - t0, 2),

@@ -1,63 +1,101 @@
 # ALS-Agent-Team
 
-Een verzameling zelfstandige Python-onderzoeksagents voor onderzoek rondom **ALS (Amyotrofische Laterale Sclerose)**, georganiseerd naast elkaar in de map `agents/`.
+A collection of standalone Python research agents for **ALS (Amyotrophic Lateral Sclerosis)** research, organized side by side in the `agents/` directory.
 
-## Projectstructuur
+## Project Structure
 
 ```text
 ALS-Agent-Team/
 ├── agents/
-│   ├── als_causes/           # Agent 1: Top 5 meest verdachte mogelijke oorzaken van ALS
+│   ├── als_causes/           # Agent 1: Top 5 most suspected potential causes of ALS
 │   │   ├── main.py
 │   │   ├── agent.py
 │   │   ├── tools.py
 │   │   ├── synthesizer.py
 │   │   ├── models.py
 │   │   └── renderer.py
-│   └── bedlack_reversals/    # Agent 2: Gedocumenteerde ALS-reversals (Dr. Richard Bedlack)
-│       ├── instructies.md    # Systeeminstructies en voorkeursbronnen
+│   ├── bedlack_reversals/    # Agent 2: Documented ALS reversals (Dr. Richard Bedlack)
+│   │   ├── instructions.md   # System instructions and preferred sources
+│   │   ├── main.py
+│   │   ├── config.py
+│   │   ├── agent.py
+│   │   ├── tools.py
+│   │   ├── extractor.py
+│   │   ├── models.py
+│   │   └── exporter.py
+│   └── web_presentation/     # Agent 3: Self-contained HTML overview generator
+│       ├── instructions.md   # Presentation rules and input/output paths
 │       ├── main.py
 │       ├── config.py
 │       ├── agent.py
-│       ├── tools.py
-│       ├── extractor.py
 │       ├── models.py
-│       └── exporter.py
-├── output/                   # Gegenereerde JSON- en Markdown-rapporten
+│       └── renderer.py
+├── output/                   # Generated JSON, Markdown, and HTML reports
 ├── requirements.txt
+├── run_all.bat               # Windows one-click runner for all three agents
 └── .venv/
 ```
 
-## Installatie
+## Installation
 
-De gedeelde virtuele omgeving `.venv` bevat alle benodigde pakketten. Mocht je deze opnieuw willen opzetten:
+The shared `.venv` virtual environment holds all required packages. To set it up from scratch:
 
+**Windows (PowerShell / Command Prompt):**
+```powershell
+python -m venv .venv
+.venv\Scripts\pip.exe install -r requirements.txt
+```
+
+**macOS / Linux:**
 ```bash
 python3 -m venv .venv
 .venv/bin/pip install -r requirements.txt
 ```
 
-## Agents uitvoeren
+## Running the Agents
 
-### 1. ALS Oorzaken Agent (`agents/als_causes/`)
-Zoekt live op het internet en in PubMed naar de **5 meest verdachte mogelijke oorzaken van ALS** en toont deze gestructureerd in de terminal (en optioneel als JSON).
+### Quick Run on Windows
+Double-click `run_all.bat` or run it from the terminal to automatically verify `.venv` and run all three agents in sequence:
+
+```cmd
+run_all.bat
+```
+
+Pass `--no-pause` when running non-interactively from a terminal:
+
+```cmd
+run_all.bat --no-pause
+```
+
+### 1. ALS Causes Agent (`agents/als_causes/`)
+Searches the live web and PubMed for the **5 most suspected potential causes of ALS** and displays a structured report in the terminal (and optionally exports JSON).
 
 ```bash
-# Gestructureerde weergave in de terminal
+# Structured terminal view
 .venv/bin/python agents/als_causes/main.py
 
-# Volledig rapport als JSON of opslaan naar bestand
+# Full report as JSON or saved to file
 .venv/bin/python agents/als_causes/main.py --json
 .venv/bin/python agents/als_causes/main.py --output output/als_report.json
 ```
 
 ### 2. Bedlack ALS Reversals Agent (`agents/bedlack_reversals/`)
-Leest zijn systeeminstructies en voorkeursbronnen uit `agents/bedlack_reversals/instructies.md`, zoekt live naar de gedocumenteerde **ALS-reversals van Dr. Richard Bedlack** (Duke ALS Clinic, ST.A.R., R.O.A.R., ALSUntangled, PubMed, ClinicalTrials.gov) zonder data te verzinnen, en schrijft het resultaat weg naar zowel JSON als Markdown.
+Reads its system instructions and preferred sources from `agents/bedlack_reversals/instructions.md`, searches live for documented **ALS reversals investigated by Dr. Richard Bedlack** (Duke ALS Clinic, ST.A.R., R.O.A.R., ALSUntangled, PubMed, ClinicalTrials.gov) without fabricating data, and writes both JSON and Markdown outputs.
 
 ```bash
 .venv/bin/python agents/bedlack_reversals/main.py
 ```
 
-Uitvoerbestanden:
-- `output/bedlack_reversals.json` (voor andere agents)
-- `output/bedlack_reversals.md` (om zelf te lezen)
+Output files:
+- `output/bedlack_reversals.json` (for downstream agents)
+- `output/bedlack_reversals.md` (for human reading)
+
+### 3. Web Presentation Agent (`agents/web_presentation/`)
+Reads `output/als_report.json` and `output/bedlack_reversals.json` according to `agents/web_presentation/instructions.md` and builds a self-contained, interactive HTML overview page with source provenance and explicit data-gap notices.
+
+```bash
+.venv/bin/python agents/web_presentation/main.py
+```
+
+Output file:
+- `output/als_overview.html`

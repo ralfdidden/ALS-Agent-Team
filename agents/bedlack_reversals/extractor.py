@@ -1,4 +1,4 @@
-"""Brongestuurde extractie van ALS-reversals en geassocieerde factoren zonder verzonnen data."""
+"""Source-driven extraction of ALS reversals and associated factors without fabricated data."""
 
 from __future__ import annotations
 
@@ -39,7 +39,7 @@ def _extract_matching_excerpts(
     patterns: tuple[re.Pattern[str], ...],
     max_excerpts: int = 2,
 ) -> list[str]:
-    """Haal letterlijke bewijszinnen op uit live opgehaalde documenten."""
+    """Extract verbatim supporting sentences from live-fetched documents."""
     excerpts: list[str] = []
     seen: set[str] = set()
 
@@ -101,11 +101,11 @@ def build_reversals_overview(
     program_overview: ProgramOverview,
     clinical_trials: list[ClinicalTrialInfo],
 ) -> list[ReversalEntry]:
-    """Bouw het gestructureerde overzicht uitsluitend op basis van live opgehaalde bronnen."""
+    """Build the structured overview strictly from live-fetched public sources."""
     entries: list[ReversalEntry] = []
     handled_pmids: set[str] = set()
 
-    # 1. ST.A.R.-1 Cohort: Supplementen & off-label behandelingen (Harrison/Bedlack 2018 e.v.)
+    # 1. ST.A.R.-1 Cohort: Supplements & off-label treatments (Harrison/Bedlack 2018 et al.)
     star1_docs = [
         d for d in documents
         if re.search(r"demographics,\s*disease\s+characteristics,\s*treatments", d.combined_text, re.IGNORECASE)
@@ -120,7 +120,7 @@ def build_reversals_overview(
         if any(tok in d.combined_text.lower() for tok in ("theracurmin", "alsuntangled 44: curcumin", "r-o-a-r-program"))
     ]
     if star1_docs:
-        # Prioriteer PubMed-abstract boven algemene overzichtspagina zodat n=36 en n=89 worden uitgelezen
+        # Prioritize PubMed abstracts over overview pages so n=36 and n=89 are extracted reliably
         star1_docs.sort(key=lambda d: (d.source_type == "pubmed", len(d.full_text)), reverse=True)
         for d in star1_docs:
             if d.pmid:
@@ -131,15 +131,15 @@ def build_reversals_overview(
         screened_n = _extract_int(combined_star1_text, r"of\s+(\d+)\s+possible\s+reversals")
 
         compound_catalog: tuple[tuple[str, str], ...] = (
-            ("Curcumine / Theracurmin", r"\b(?:curcumin|theracurmin)\b"),
-            ("Luteoline", r"\bluteolin\b"),
+            ("Curcumin / Theracurmin", r"\b(?:curcumin|theracurmin)\b"),
+            ("Luteolin", r"\bluteolin\b"),
             ("Cannabidiol (CBD)", r"\bcannabidiol\b"),
-            ("Azathioprine (immunosuppressivum)", r"\bazathioprine\b"),
-            ("Koper", r"\bcopper\b"),
-            ("Glutathion", r"\bglutathione\b"),
-            ("Vitamine D", r"\bvitamin\s*d\b"),
-            ("Visolie", r"\bfish\s*oil\b"),
-            ("DIGAP (R.O.A.R.-protocol)", r"\bdigap\b"),
+            ("Azathioprine (immunosuppressant)", r"\bazathioprine\b"),
+            ("Copper", r"\bcopper\b"),
+            ("Glutathione", r"\bglutathione\b"),
+            ("Vitamin D", r"\bvitamin\s*d\b"),
+            ("Fish oil", r"\bfish\s*oil\b"),
+            ("DIGAP (R.O.A.R. protocol)", r"\bdigap\b"),
         )
         all_supp_docs = star1_docs + roar_supp_docs
         combined_supp = "\n".join(d.combined_text for d in all_supp_docs)
@@ -149,35 +149,36 @@ def build_reversals_overview(
 
         theracurmin_trial = next((t for t in clinical_trials if "theracurmin" in t.title.lower()), None)
         trial_suffix = (
-            f" Vervolgonderzoek in R.O.A.R.: {theracurmin_trial.nct_id} ({theracurmin_trial.status})."
+            f" Follow-up in R.O.A.R.: {theracurmin_trial.nct_id} ({theracurmin_trial.status})."
             if theracurmin_trial
             else ""
         )
 
-        screened_text = f" (geselecteerd uit {screened_n} mogelijke gevallen)" if screened_n else ""
-        n_label = f"n={star1_n}" if star1_n else "n=niet gespecificeerd"
+        screened_text = f" (selected from {screened_n} possible cases)" if screened_n else ""
+        n_label = f"n={star1_n}" if star1_n else "n=not specified"
 
         entries.append(
             ReversalEntry(
                 id="star1_supplements_treatments",
-                label=f"ST.A.R.-1 Cohort: Supplementen & off-label middelen ({n_label})",
-                entry_type="geclusterd_cohort",
+                label=f"ST.A.R.-1 Cohort: Supplements & Off-Label Treatments ({n_label})",
+                entry_type="clustered_cohort",
                 documented_cases_count=star1_n,
                 cohort_note=(
-                    f"Overlappend cohort binnen de totale Duke/ST.A.R.-registratie; {star1_n} bevestigde "
-                    f"reversals vergeleken met PRO-ACT en National ALS Registry{screened_text}."
+                    f"Overlapping cohort within the overall Duke/ST.A.R. registry; {star1_n} confirmed "
+                    f"reversals compared against PRO-ACT and National ALS Registry{screened_text}."
                     if star1_n
-                    else "Overlappend onderzoekscohort binnen de Duke/ST.A.R.-registratie."
+                    else "Overlapping research cohort within the Duke/ST.A.R. registry."
                 ),
-                primary_factor_category="Supplementen / off-label behandelingen",
-                suspected_or_associated_factors=detected_compounds or ["Niet publiek gespecificeerd"],
+                primary_factor_category="Supplements / off-label treatments",
+                suspected_or_associated_factors=detected_compounds or ["Not publicly specified"],
                 clinical_validation_status=(
-                    "Statistische associatie in case-control studie (geen bewezen causaliteit)." + trial_suffix
+                    "Statistical association in a case-control study (not proven causality)." + trial_suffix
                 ),
                 summary=(
-                    "In de ST.A.R.-1 case-control studie rapporteerden patiënten met een bevestigde ALS-reversal "
-                    "statistisch vaker gebruik van specifieke supplementen en middelen dan controlepatiënten met "
-                    "typisch progressieve ALS. Individuele patiëntregimes worden niet per persoon openbaar gemaakt."
+                    "In the ST.A.R.-1 case-control study, patients with a confirmed ALS reversal reported "
+                    "significantly higher odds of taking specific supplements and compounds compared with "
+                    "control patients with typically progressive ALS. Individual patient regimens are not "
+                    "published per person."
                 ),
                 evidence_excerpts=_extract_matching_excerpts(
                     all_supp_docs,
@@ -190,41 +191,42 @@ def build_reversals_overview(
             )
         )
 
-        # 2. ST.A.R.-1 Subgroep: Immuunrespons / mogelijke antilichaamgemedieerde ALS-mimicker
+        # 2. ST.A.R.-1 Subgroup: Immune response / possible antibody-mediated ALS mimicker
         if re.search(r"myasthenia\s+gravis|antibody-mediated|mimicker", combined_star1_text, re.IGNORECASE):
             star_site_docs = [d for d in documents if "st-a-r-program" in d.url.lower()]
             immune_docs = star1_docs + star_site_docs
             immune_factors: list[str] = []
             immune_text = "\n".join(d.combined_text for d in immune_docs)
             if re.search(r"myasthenia\s+gravis", immune_text, re.IGNORECASE):
-                immune_factors.append("Hogere prevalentie van myasthenia gravis (MG)")
+                immune_factors.append("Higher prevalence of myasthenia gravis (MG)")
             if re.search(r"antibody-mediated\s+als\s+mimicker|mimicker", immune_text, re.IGNORECASE):
-                immune_factors.append("Hypothese van zeldzame antilichaamgemedieerde ALS-mimicker")
+                immune_factors.append("Hypothesis of a rare antibody-mediated ALS mimicker")
             if re.search(r"purely\s+lower\s+motor\s+neuron", immune_text, re.IGNORECASE):
-                immune_factors.append("Vaker puur onderste-motorneuronbeeld (LMN)")
+                immune_factors.append("Higher frequency of purely lower motor neuron (LMN) presentation")
             if re.search(r"azathioprine", immune_text, re.IGNORECASE):
-                immune_factors.append("Vaker gebruik van azathioprine (immuunmodulerend)")
+                immune_factors.append("Higher use of azathioprine (immunomodulator)")
 
             entries.append(
                 ReversalEntry(
                     id="star1_immune_mimicker",
-                    label=f"ST.A.R.-1 Subgroep: Immuunrespons / mogelijke ALS-mimicker (binnen {n_label} cohort)",
-                    entry_type="geclusterd_cohort",
+                    label=f"ST.A.R.-1 Subgroup: Immune Response / Possible ALS Mimicker (within {n_label} cohort)",
+                    entry_type="clustered_cohort",
                     documented_cases_count=None,
                     cohort_note=(
-                        "Exact aantal patiënten met MG/immuunfactor binnen het ST.A.R.-1 cohort staat niet "
-                        "afzonderlijk vermeld in het openbare abstract; overlapt met ST.A.R.-1."
+                        "Exact number of patients with MG/immune factors within the ST.A.R.-1 cohort is not "
+                        "separately reported in the public abstract; overlaps with ST.A.R.-1."
                     ),
-                    primary_factor_category="Immuunrespons / ALS-mimicker",
-                    suspected_or_associated_factors=immune_factors or ["Niet publiek gespecificeerd"],
+                    primary_factor_category="Immune response / ALS mimicker",
+                    suspected_or_associated_factors=immune_factors or ["Not publicly specified"],
                     clinical_validation_status=(
-                        "Hypothese onderzocht; volgens auteurs maken klinische en EMG-gegevens een klassieke "
-                        "mimicker voor de meeste gevallen onwaarschijnlijk, maar immuunmechanismen blijven relevant."
+                        "Hypothesis under investigation; authors note that clinical and EMG findings make a "
+                        "classic mimicker unlikely in most cases, though immune mechanisms remain relevant."
                     ),
                     summary=(
-                        "Binnen het ST.A.R.-1 cohort kwamen myasthenia gravis en een puur onderste-motorneuronbeeld "
-                        "vaker voor dan verwacht in de algemene bevolking. Dr. Bedlack noemt een niet-herkende "
-                        "ALS-mimicker of endogene immuun/weerstandsreactie als een van de vier hoofdverklaringen."
+                        "Within the ST.A.R.-1 cohort, myasthenia gravis and purely lower motor neuron "
+                        "presentations occurred more frequently than expected in the general population. "
+                        "Dr. Bedlack cites an unrecognized ALS mimicker or an endogenous immune/resistance "
+                        "response as one of four primary explanations."
                     ),
                     evidence_excerpts=_extract_matching_excerpts(
                         immune_docs,
@@ -237,7 +239,7 @@ def build_reversals_overview(
                 )
             )
 
-    # 3. ST.A.R.-2 Genetisch Cohort: Whole-Genome Sequencing & IGFBP7 (2024 + 2026 follow-up)
+    # 3. ST.A.R.-2 Genetic Cohort: Whole-Genome Sequencing & IGFBP7 (2024 + 2026 follow-up)
     star2_docs = [
         d for d in documents
         if re.search(r"\bigfbp7\b", d.combined_text, re.IGNORECASE)
@@ -253,21 +255,21 @@ def build_reversals_overview(
 
         gen_factors: list[str] = []
         if re.search(r"\brs4242007\b", combined_gen, re.IGNORECASE):
-            gen_factors.append("IGFBP7-variant rs4242007 (OR = 12.0; verlaagt IGFBP7-expressie)")
+            gen_factors.append("IGFBP7 variant rs4242007 (OR = 12.0; lowers IGFBP7 expression)")
         if homozygous_n is not None:
             gen_factors.append(
-                f"{homozygous_n} reversals homozygoot voor rs4242007 (vs. 0/243 typische ALS-controles)"
+                f"{homozygous_n} reversals homozygous for rs4242007 (vs. 0/243 typical ALS controls)"
             )
         if re.search(r"\bigf-?1\b", combined_gen, re.IGNORECASE):
-            gen_factors.append("Mogelijk versterkte neuroprotectieve IGF-1-signalering")
+            gen_factors.append("Potentially enhanced neuroprotective IGF-1 signaling")
         if re.search(r"igfbp7-antisense|igfbp7-as1", combined_gen, re.IGNORECASE):
-            gen_factors.append("IGFBP7-AS1 geassocieerd met ALS-resistentie (2026 vervolgstudie)")
+            gen_factors.append("IGFBP7-AS1 associated with ALS resistance (2026 follow-up study)")
         if re.search(r"\bgrip1\b", combined_gen, re.IGNORECASE):
-            gen_factors.append("Tweede locus nabij GRIP1 (betekenis nog onzeker)")
+            gen_factors.append("Secondary locus near GRIP1 (significance still uncertain)")
 
         hmb_trial = next((t for t in clinical_trials if "igfbp7" in t.title.lower() or "hmb" in t.summary.lower()), None)
         hmb_note = (
-            f" Actieve/geplande R.O.A.R.-vervolgtrial met HMB om IGFBP7 te verlagen: "
+            f" Active/planned R.O.A.R. follow-up trial using HMB to reduce IGFBP7: "
             f"{hmb_trial.nct_id} ({hmb_trial.status})."
             if hmb_trial
             else ""
@@ -276,25 +278,25 @@ def build_reversals_overview(
         entries.append(
             ReversalEntry(
                 id="star2_genetics_igfbp7",
-                label=f"ST.A.R.-2 Genetisch Cohort: IGFBP7-variant (n={wgs_n or 'niet gespecificeerd'} WGS)",
-                entry_type="geclusterd_cohort",
+                label=f"ST.A.R.-2 Genetic Cohort: IGFBP7 Variant (n={wgs_n or 'not specified'} WGS)",
+                entry_type="clustered_cohort",
                 documented_cases_count=wgs_n,
                 cohort_note=(
-                    f"Overlappend subcohort van {wgs_n} gedocumenteerde ALS-reversals vergeleken met "
-                    "CReATe PGB (n=103) en Target ALS (n=140) controles (NCT03464903)."
+                    f"Overlapping subcohort of {wgs_n} documented ALS reversals compared against "
+                    "CReATe PGB (n=103) and Target ALS (n=140) controls (NCT03464903)."
                     if wgs_n
-                    else "Overlappend genetisch subcohort uit het ST.A.R.-2 onderzoek."
+                    else "Overlapping genetic subcohort from the ST.A.R.-2 study."
                 ),
-                primary_factor_category="Genetica",
-                suspected_or_associated_factors=gen_factors or ["IGFBP7 genetische associatie"],
+                primary_factor_category="Genetics",
+                suspected_or_associated_factors=gen_factors or ["IGFBP7 genetic association"],
                 clinical_validation_status=(
-                    "Genoombrede associatie gerepliceerd in validatiecohort (kleine steekproef; "
-                    "IGFBP7 als therapeutisch doelwit verder bevestigd in 2026)." + hmb_note
+                    "Genome-wide association replicated in a validation cohort (small sample size; "
+                    "IGFBP7 further supported as a therapeutic target in 2026)." + hmb_note
                 ),
                 summary=(
-                    "Whole-genome sequencing in het ST.A.R.-2 programma koppelde het ALS-reversal fenotype "
-                    "significant aan een niet-coderende variant in het IGFBP7-gen (rs4242007), die de "
-                    "IGFBP7-expressie in de hersenen verlaagt en mogelijk de neuroprotectieve IGF-1-route versterkt."
+                    "Whole-genome sequencing in the ST.A.R.-2 program significantly linked the ALS reversal "
+                    "phenotype to a non-coding variant in the IGFBP7 gene (rs4242007), which lowers brain "
+                    "IGFBP7 expression and may enhance neuroprotective IGF-1 signaling."
                 ),
                 evidence_excerpts=_extract_matching_excerpts(
                     star2_docs,
@@ -307,7 +309,7 @@ def build_reversals_overview(
             )
         )
 
-    # 4. StARLiTE Cohort: Levenslange omgevingsblootstellingen (2023)
+    # 4. StARLiTE Cohort: Lifetime environmental exposures (2023)
     starlite_docs = [
         d for d in documents
         if re.search(r"starlite|lifetime\s+environmental\s+exposures", d.combined_text, re.IGNORECASE)
@@ -322,26 +324,26 @@ def build_reversals_overview(
         entries.append(
             ReversalEntry(
                 id="starlite_environmental_exposures",
-                label=f"StARLiTE Cohort: Omgevingsblootstellingen (n={env_n or 'niet gespecificeerd'})",
-                entry_type="geclusterd_cohort",
+                label=f"StARLiTE Cohort: Environmental Exposures (n={env_n or 'not specified'})",
+                entry_type="clustered_cohort",
                 documented_cases_count=env_n,
                 cohort_note=(
-                    f"Overlappend subcohort van {env_n} ALS-reversals vergeleken met 6.187 typische ALS-controles."
+                    f"Overlapping subcohort of {env_n} ALS reversals compared against 6,187 typical ALS controls."
                     if env_n
-                    else "Overlappend subcohort uit de StARLiTE-vragenlijststudie."
+                    else "Overlapping subcohort from the StARLiTE questionnaire study."
                 ),
-                primary_factor_category="Omgevingsfactoren",
+                primary_factor_category="Environmental factors",
                 suspected_or_associated_factors=[
-                    "Sterk heterogene levenslange omgevingsblootstellingen (overwegend vergelijkbaar met controles)",
-                    "Enkele specifieke verschillen aangemerkt voor vervolgonderzoek (niet nader gespecificeerd in openbaar abstract)",
+                    "Highly heterogeneous lifetime environmental exposures (largely similar to controls)",
+                    "Several specific differences flagged for follow-up research (not detailed in public abstract)",
                 ],
                 clinical_validation_status=(
-                    "Observationele vragenlijststudie; geen enkele uniforme omgevingsfactor verklaart het cohort."
+                    "Observational questionnaire study; no single uniform environmental factor explains the cohort."
                 ),
                 summary=(
-                    "In het StARLiTE-onderzoek vulden ALS-reversal deelnemers uitgebreide vragenlijsten over "
-                    "omgevingsblootstellingen in. Hun profiel was grotendeels vergelijkbaar met de grote "
-                    "controlegroep, met grote onderlinge heterogeniteit."
+                    "In the StARLiTE study, ALS reversal participants completed comprehensive lifetime "
+                    "environmental exposure questionnaires. Overall exposure profiles were largely comparable "
+                    "to the large control group, with substantial heterogeneity among reversal cases."
                 ),
                 evidence_excerpts=_extract_matching_excerpts(
                     starlite_docs,
@@ -353,8 +355,8 @@ def build_reversals_overview(
             )
         )
 
-    # 5. Individuele publiek gedocumenteerde casussen uit ALSUntangled & R.O.A.R. (PubMed)
-    # 5a. Lunasine-casus (NCT02709330 / PMID 30663902)
+    # 5. Publicly documented individual cases from ALSUntangled & R.O.A.R. (PubMed)
+    # 5a. Lunasin case (NCT02709330 / PMID 30663902)
     lunasin_docs = [
         d for d in documents
         if re.search(r"\blunasin\b", d.combined_text, re.IGNORECASE)
@@ -367,22 +369,22 @@ def build_reversals_overview(
         entries.append(
             ReversalEntry(
                 id="case_lunasin_roar",
-                label="Publiek gedocumenteerde casus: Lunasine (sojapeptide) — getoetst in R.O.A.R.",
-                entry_type="individuele_casus",
+                label="Publicly Documented Case: Lunasin (Soy Peptide) — Tested in R.O.A.R.",
+                entry_type="individual_case",
                 documented_cases_count=1,
-                cohort_note="1 in de media gemelde ALS-reversal die aanleiding gaf tot een officiële R.O.A.R.-trial (NCT02709330).",
-                primary_factor_category="Supplementen / Dieet",
+                cohort_note="1 widely publicized ALS reversal that prompted an official R.O.A.R. trial (NCT02709330).",
+                primary_factor_category="Supplements / Diet",
                 suspected_or_associated_factors=[
-                    "Lunasine (sojapeptide; in vitro geassocieerd met histonacetylering)",
+                    "Lunasin (soy peptide; associated with histone acetylation in vitro)",
                 ],
                 clinical_validation_status=(
-                    "NIET gerepliceerd: 12-maanden open-label R.O.A.R.-trial (NCT02709330) toonde aan dat "
-                    "Lunasine de ziekteprogressie van ALS niet vertraagde."
+                    "NOT replicated: a 12-month open-label R.O.A.R. trial (NCT02709330) demonstrated that "
+                    "Lunasin did not slow ALS disease progression."
                 ),
                 summary=(
-                    "Een veelbesproken individuele ALS-reversal in de media was geassocieerd met gebruik van "
-                    "het sojapeptide Lunasine. Dr. Bedlacks R.O.A.R.-team testte dit middel in een open-label "
-                    "klinische studie en vond geen vertraging van ALS-progressie."
+                    "A widely publicized individual ALS reversal was associated with taking the soy peptide "
+                    "Lunasin. Dr. Bedlack's R.O.A.R. team evaluated Lunasin in an open-label clinical trial "
+                    "and found no slowing of ALS progression."
                 ),
                 evidence_excerpts=_extract_matching_excerpts(
                     lunasin_docs,
@@ -394,7 +396,7 @@ def build_reversals_overview(
             )
         )
 
-    # 5b. Dynamische detectie van individuele ALSUntangled-casussen (zoals astaxanthine, ozontherapie, e.a.)
+    # 5b. Dynamic detection of individual ALSUntangled cases (e.g., astaxanthin, ozone therapy, etc.)
     for doc in documents:
         if doc.source_type != "pubmed" or (doc.pmid and doc.pmid in handled_pmids):
             continue
@@ -409,7 +411,7 @@ def build_reversals_overview(
             continue
 
         handled_pmids.add(doc.pmid or doc.url)
-        # Haal onderwerp uit ALSUntangled-titel, bijv. "ALSUntangled #69: astaxanthin" -> "astaxanthin"
+        # Extract topic from ALSUntangled title, e.g. "ALSUntangled #69: astaxanthin" -> "astaxanthin"
         topic_match = re.search(r"alsuntangled[^:]*:\s*(.+)$", doc.title, re.IGNORECASE)
         intervention = topic_match.group(1).strip().rstrip(".") if topic_match else doc.title
 
@@ -417,32 +419,32 @@ def build_reversals_overview(
             kw in intervention.lower()
             for kw in ("astaxanthin", "curcumin", "vitamin", "luteolin", "cbd", "cannabidiol", "protandim", "hmb")
         )
-        category = "Supplementen / alternatieve combinatie" if is_supplement else "Alternatieve therapie / combinatie"
+        category = "Supplements / alternative combination" if is_supplement else "Alternative therapy / combination"
         slug = re.sub(r"[^a-z0-9]+", "_", intervention.lower()).strip("_")
 
         entries.append(
             ReversalEntry(
                 id=f"case_alsuntangled_{slug}",
-                label=f"Publiek gedocumenteerde casus ({doc.title})",
-                entry_type="individuele_casus",
+                label=f"Publicly Documented Case ({doc.title})",
+                entry_type="individual_case",
                 documented_cases_count=1,
                 cohort_note=(
-                    f"1 geverifieerde ALS-reversal gerapporteerd in {doc.title} "
-                    "(trad op tijdens gebruik van een combinatie/cocktail van alternatieve therapieën)."
+                    f"1 verified ALS reversal reported in {doc.title} "
+                    "(occurred during use of a combination/cocktail of alternative therapies)."
                 ),
                 primary_factor_category=category,
                 suspected_or_associated_factors=[
-                    f"Combinatie van alternatieve therapieën inclusief {intervention}",
+                    f"Combination of alternative therapies including {intervention}",
                 ],
                 clinical_validation_status=(
-                    "Enkelvoudige geverifieerde casus binnen een combinatieprotocol; geen klinische ALS-trial "
-                    "die causaliteit bewijst (ALSUntangled)."
+                    "Single verified case within a multi-agent combination regimen; no clinical ALS trial "
+                    "establishing causality (ALSUntangled)."
                 ),
                 summary=(
-                    f"Volgens peer-reviewed ALSUntangled-rapportage ({doc.year or 'z.j.'}) deed één "
-                    f"geverifieerde ALS-reversal zich voor bij een persoon die een cocktail van alternatieve "
-                    f"behandelingen gebruikte waaronder {intervention}. Een enkelvoudige casus binnen een "
-                    "combinatieregime bewijst geen oorzakelijk verband."
+                    f"According to peer-reviewed ALSUntangled reporting ({doc.year or 'n.d.'}), one "
+                    f"verified ALS reversal occurred in an individual using a cocktail of alternative "
+                    f"treatments including {intervention}. A single case within a combination regimen "
+                    "does not establish a causal relationship."
                 ),
                 evidence_excerpts=_extract_matching_excerpts(
                     [doc],
@@ -454,47 +456,47 @@ def build_reversals_overview(
             )
         )
 
-    # 6. Expliciete categorie voor niet-publiek gespecificeerde individuele dossiers in de Duke/ST.A.R.-registratie
+    # 6. Explicit category for non-public individual dossiers in the Duke/ST.A.R. registry
     official_docs = [d for d in documents if d.source_type == "official_site"]
     total_confirmed = program_overview.confirmed_reversals_count
     count_desc = (
-        f"Actuele officiële teller op alsreversals.com: {total_confirmed} bevestigde ALS-reversals."
+        f"Current official counter on alsreversals.com: {total_confirmed} confirmed ALS reversals."
         if total_confirmed is not None
-        else "Actuele teller kon niet automatisch worden uitgelezen; literatuur rapporteert ca. 60+ bevestigde gevallen."
+        else "Current live counter could not be parsed automatically; literature reports approx. 60+ confirmed cases."
     )
     entries.append(
         ReversalEntry(
             id="non_public_individual_dossiers",
             label=(
-                f"Overige individuele dossiers in Duke/ST.A.R.-database "
-                f"(totaal geregistreerd: {total_confirmed if total_confirmed is not None else 'ca. 60+'})"
+                f"Other Individual Dossiers in Duke/ST.A.R. Database "
+                f"(total registered: {total_confirmed if total_confirmed is not None else 'approx. 60+'})"
             ),
-            entry_type="niet_publiek_dossier",
+            entry_type="non_public_dossier",
             documented_cases_count=total_confirmed,
             cohort_note=(
-                f"{count_desc} Individuele medische dossiers worden om privacyredenen (HIPAA) niet "
-                "afzonderlijk per patiënt op het internet gepubliceerd; bovenstaande ST.A.R.-cohorten "
-                "zijn overlappende deelanalyses binnen dit totaal."
+                f"{count_desc} Individual medical records are not published per patient online due to "
+                "medical privacy laws (HIPAA); the ST.A.R. cohorts above represent overlapping sub-analyses "
+                "within this overall total."
             ),
-            primary_factor_category="Niet publiek gespecificeerd",
+            primary_factor_category="Not publicly specified",
             suspected_or_associated_factors=[
-                "Niet publiek gespecificeerd per individueel dossier (medische privacy / HIPAA)",
+                "Not publicly specified per individual dossier (medical privacy / HIPAA)",
                 *(
-                    [f"Programma-hypothese: {exp}" for exp in program_overview.proposed_explanations]
+                    [f"Program hypothesis: {exp}" for exp in program_overview.proposed_explanations]
                     if program_overview.proposed_explanations
                     else []
                 ),
             ],
             clinical_validation_status=(
-                "Lopend multidisciplinair onderzoek via het Duke ST.A.R.-programma (genetica, microbioom, "
-                "neuro-imaging, weefselonderzoek, omgevingsfactoren) en R.O.A.R.-pilottrials."
+                "Ongoing multidisciplinary investigation through the Duke ST.A.R. program (genetics, "
+                "microbiome, neuroimaging, tissue analysis, environmental exposures) and R.O.A.R. pilot trials."
             ),
             summary=(
-                "De volledige lijst van individuele bevestigde ALS-reversals (inclusief patiëntspecifieke "
-                "interventies of vermoedelijke redenen per persoon) is niet publiek toegankelijk. "
-                "Dr. Bedlack onderzoekt deze dossiers geanonimiseerd in het ST.A.R.-programma langs vier "
-                "hoofdhypothesen: een ALS-mimicker, een ongewone ALS-vorm, een aangeboren "
-                "compensatiemechanisme, of een werkzame externe interventie."
+                "The complete list of individual confirmed ALS reversals (including patient-specific "
+                "interventions or suspected reasons per person) is not publicly accessible. Dr. Bedlack "
+                "investigates these de-identified records in the ST.A.R. program across four main "
+                "hypotheses: an ALS mimicker, an unusual form of ALS, an innate compensatory mechanism, "
+                "or an effective external intervention."
             ),
             evidence_excerpts=_extract_matching_excerpts(
                 official_docs,

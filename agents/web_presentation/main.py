@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""CLI-startpunt voor de zelfstandige ALS Webpresentatie Agent."""
+"""CLI entry point for the standalone ALS Web Presentation Agent."""
 
 from __future__ import annotations
 
@@ -13,51 +13,51 @@ from rich.markup import escape
 from rich.panel import Panel
 from rich.table import Table
 
-# Zorg dat uitvoering via `.venv/bin/python agents/web_presentatie/main.py` altijd werkt
+# Ensure execution via `.venv/bin/python agents/web_presentation/main.py` always resolves package imports
 AGENT_DIR = Path(__file__).resolve().parent
 REPO_ROOT = AGENT_DIR.parent.parent
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
-from agents.web_presentatie.agent import WebPresentationAgent  # noqa: E402
-from agents.web_presentatie.config import DEFAULT_INSTRUCTIONS_PATH  # noqa: E402
+from agents.web_presentation.agent import WebPresentationAgent  # noqa: E402
+from agents.web_presentation.config import DEFAULT_INSTRUCTIONS_PATH  # noqa: E402
 
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(
         description=(
-            "Leest de JSON-uitvoer van Agent 1 (ALS-oorzaken) en Agent 2 (Bedlack ALS-reversals) "
-            "en genereert een overzichtelijke, zelfstandige HTML-webpagina (output/als_overzicht.html)."
+            "Reads the JSON output of Agent 1 (ALS causes) and Agent 2 (Bedlack ALS reversals) "
+            "and generates a clean, self-contained HTML web page (output/als_overview.html)."
         )
     )
     parser.add_argument(
         "--instructions",
         type=Path,
         default=DEFAULT_INSTRUCTIONS_PATH,
-        help="Pad naar instructies.md (standaard: agents/web_presentatie/instructies.md).",
+        help="Path to instructions.md (default: agents/web_presentation/instructions.md).",
     )
     parser.add_argument(
         "--causes-json",
         type=Path,
         default=None,
-        help="Optioneel alternatief pad naar de JSON-uitvoer van Agent 1.",
+        help="Optional override path for Agent 1 JSON output.",
     )
     parser.add_argument(
         "--reversals-json",
         type=Path,
         default=None,
-        help="Optioneel alternatief pad naar de JSON-uitvoer van Agent 2.",
+        help="Optional override path for Agent 2 JSON output.",
     )
     parser.add_argument(
         "--output",
         type=Path,
         default=None,
-        help="Optioneel alternatief uitvoerpad voor de HTML-pagina (standaard uit instructies.md).",
+        help="Optional override output path for the HTML page (default from instructions.md).",
     )
     parser.add_argument(
         "--quiet",
         action="store_true",
-        help="Onderdruk de terminalweergave en schrijf alleen het HTML-bestand weg.",
+        help="Suppress terminal output and only write the HTML file.",
     )
     return parser.parse_args(argv)
 
@@ -76,40 +76,40 @@ def main(argv: list[str] | None = None) -> int:
     try:
         result = agent.run()
     except Exception as exc:  # noqa: BLE001
-        Console(stderr=True).print(f"[bold red]Fout tijdens genereren van webpresentatie:[/bold red] {exc}")
+        Console(stderr=True).print(f"[bold red]Error generating web presentation:[/bold red] {exc}")
         return 1
 
     if not args.quiet:
         summary = Table(
-            title="ALS Webpresentatie Agent — Generatieoverzicht",
+            title="ALS Web Presentation Agent — Build Summary",
             box=box.ROUNDED,
             header_style="bold cyan",
             expand=True,
         )
-        summary.add_column("Onderdeel", style="bold white", ratio=3)
-        summary.add_column("Status / Aantal", style="green", ratio=4)
+        summary.add_column("Component", style="bold white", ratio=3)
+        summary.add_column("Status / Count", style="green", ratio=4)
 
         summary.add_row(
-            "Agent 1 (ALS-oorzaken)",
-            f"Ingelezen ({result.causes_count} oorzaken)" if result.causes_loaded else "[yellow]Ontbreekt[/yellow]",
+            "Agent 1 (ALS Causes)",
+            f"Loaded ({result.causes_count} causes)" if result.causes_loaded else "[yellow]Missing[/yellow]",
         )
         summary.add_row(
-            "Agent 2 (Bedlack reversals)",
+            "Agent 2 (Bedlack Reversals)",
             (
-                f"Ingelezen ({result.reversals_entries_count} casus/cohort-ingangen, "
+                f"Loaded ({result.reversals_entries_count} case/cohort entries, "
                 f"{result.clinical_trials_count} ClinicalTrials)"
                 if result.reversals_loaded
-                else "[yellow]Ontbreekt[/yellow]"
+                else "[yellow]Missing[/yellow]"
             ),
         )
-        summary.add_row("Transparant vermelde lacunes", str(len(result.gaps)))
-        summary.add_row("Bestandsgrootte HTML", f"{result.html_size_bytes / 1024:.1f} KB")
+        summary.add_row("Transparently logged data gaps", str(len(result.gaps)))
+        summary.add_row("HTML file size", f"{result.html_size_bytes / 1024:.1f} KB")
         console.print()
         console.print(summary)
         console.print(
             Panel(
-                f"[bold green]HTML-overzicht opgeslagen:[/bold green] {escape(str(result.output_html_path))}",
-                title="[bold white]Uitvoerbestand[/bold white]",
+                f"[bold green]HTML overview saved to:[/bold green] {escape(str(result.output_html_path))}",
+                title="[bold white]Output File[/bold white]",
                 border_style="green",
             )
         )

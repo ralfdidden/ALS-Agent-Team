@@ -1,4 +1,4 @@
-"""Zelfstandige Pydantic-modellen voor het inlezen van de uitvoerbestanden van Agent 1 en Agent 2."""
+"""Standalone Pydantic models for reading the JSON outputs of Agent 1 and Agent 2."""
 
 from __future__ import annotations
 
@@ -16,8 +16,8 @@ class CauseSource(BaseModel):
 class CauseItem(BaseModel):
     rank: int
     name: str
-    category: str = "Niet gespecificeerd"
-    evidence_strength: str = "Niet gespecificeerd"
+    category: str = "Not specified"
+    evidence_strength: str = "Not specified"
     evidence_score: float = 0.0
     web_mentions: int = 0
     scientific_mentions: int = 0
@@ -29,8 +29,8 @@ class CauseItem(BaseModel):
 
 
 class CausesReportData(BaseModel):
-    generated_at: str = "Onbekend"
-    topic: str = "Mogelijke oorzaken en risicofactoren van ALS"
+    generated_at: str = "Unknown"
+    topic: str = "Suspected Causes and Risk Factors of ALS"
     queries_executed: list[str] = Field(default_factory=list)
     total_web_sources: int = 0
     total_scientific_sources: int = 0
@@ -51,7 +51,7 @@ class ReversalSource(BaseModel):
 class ClinicalTrialItem(BaseModel):
     nct_id: str
     title: str
-    status: str = "ONBEKEND"
+    status: str = "UNKNOWN"
     summary: str = ""
     url: str = ""
 
@@ -68,10 +68,10 @@ class ProgramOverviewData(BaseModel):
 class ReversalEntryItem(BaseModel):
     id: str = ""
     label: str
-    entry_type: str = "geclusterd_cohort"
+    entry_type: str = "clustered_cohort"
     documented_cases_count: int | None = None
     cohort_note: str = ""
-    primary_factor_category: str = "Niet publiek gespecificeerd"
+    primary_factor_category: str = "Not publicly specified"
     suspected_or_associated_factors: list[str] = Field(default_factory=list)
     clinical_validation_status: str = ""
     summary: str = ""
@@ -82,9 +82,9 @@ class ReversalEntryItem(BaseModel):
 class ReversalsReportData(BaseModel):
     schema_version: str = "1.0"
     agent_name: str = "bedlack_reversals"
-    generated_at: str = "Onbekend"
+    generated_at: str = "Unknown"
     data_policy: str = ""
-    topic: str = "Gedocumenteerde ALS-reversals van Dr. Richard Bedlack"
+    topic: str = "Documented ALS Reversals by Dr. Richard Bedlack"
     program_overview: ProgramOverviewData = Field(default_factory=ProgramOverviewData)
     reversals_overview: list[ReversalEntryItem] = Field(default_factory=list)
     clinical_trials: list[ClinicalTrialItem] = Field(default_factory=list)
@@ -96,7 +96,7 @@ class ReversalsReportData(BaseModel):
 
 
 class DataGapNotice(BaseModel):
-    """Expliciete melding over ontbrekende gegevens, bronnen of niet-gespecificeerde redenen."""
+    """Explicit notice about missing fields, sources, or unspecified reasons."""
 
     section: str
     item: str

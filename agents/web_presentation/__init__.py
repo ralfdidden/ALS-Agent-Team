@@ -1,4 +1,4 @@
-"""Zelfstandige webpresentatie-agent voor het combineren van ALS-onderzoeksrapporten naar HTML."""
+"""Standalone web presentation agent that combines ALS research reports into an HTML page."""
 
 from .agent import PresentationBuildResult, WebPresentationAgent
 

@@ -1,4 +1,4 @@
-"""Kernlogica van de ALSResearchAgent: plannen, live zoeken, bronnen uitlezen en synthetiseren."""
+"""Core logic of ALSResearchAgent: planning, live search, page extraction, and synthesis."""
 
 from __future__ import annotations
 
@@ -11,7 +11,7 @@ from .tools import EuropePMCTool, PageFetcherTool, PubMedTool, WebSearchTool, is
 
 DEFAULT_WEB_QUERIES: tuple[str, ...] = (
     "causes of ALS amyotrophic lateral sclerosis",
-    "ALS oorzaken genetisch omgevingsfactoren",
+    "ALS genetic environmental risk factors pathogenesis",
 )
 
 DEFAULT_PUBMED_QUERIES: tuple[str, ...] = (
@@ -23,7 +23,7 @@ ProgressCallback = Callable[[str], None]
 
 
 class ALSResearchAgent:
-    """Autonome onderzoeksagent die live op internet de 5 meest verdachte oorzaken van ALS verzamelt."""
+    """Autonomous research agent that collects the top suspected causes of ALS from live sources."""
 
     def __init__(
         self,
@@ -43,30 +43,30 @@ class ALSResearchAgent:
         self.page_tool = PageFetcherTool()
 
     def run(self, on_progress: ProgressCallback | None = None) -> ALSResearchReport:
-        """Voer de volledige agent-cyclus uit en retourneer een gestructureerd rapport."""
+        """Execute the full agent cycle and return a structured report."""
         notify = on_progress or (lambda _msg: None)
         steps: list[AgentStepLog] = []
         documents_by_url: dict[str, SearchDocument] = {}
         queries_executed: list[str] = []
 
-        # Fase 1: Onderzoeksplan opstellen
+        # Phase 1: Build research plan
         t0 = time.perf_counter()
-        notify("Fase 1/5: Onderzoeksplan en zoekvragen samenstellen...")
+        notify("Phase 1/5: Preparing research plan and search queries...")
         web_queries = list(DEFAULT_WEB_QUERIES)
         sci_queries = list(DEFAULT_PUBMED_QUERIES)
         steps.append(
             AgentStepLog(
-                step="1. Onderzoeksplan",
+                step="1. Research Plan",
                 tool="Planner",
-                detail=f"{len(web_queries)} webzoekvragen + {len(sci_queries)} PubMed-literatuurvragen",
+                detail=f"{len(web_queries)} web queries + {len(sci_queries)} PubMed literature queries",
                 items_found=len(web_queries) + len(sci_queries),
                 duration_seconds=round(time.perf_counter() - t0, 2),
                 status="ok",
             )
         )
 
-        # Fase 2: Live webzoektocht
-        notify("Fase 2/5: Live zoeken op het internet (webbronnen)...")
+        # Phase 2: Live web search
+        notify("Phase 2/5: Searching the live web for medical sources...")
         for idx, query in enumerate(web_queries):
             if idx > 0:
                 time.sleep(0.4)
@@ -77,7 +77,7 @@ class ALSResearchAgent:
                 added = self._merge_documents(documents_by_url, docs)
                 steps.append(
                     AgentStepLog(
-                        step="2. Webzoektocht",
+                        step="2. Web Search",
                         tool="WebSearchTool",
                         detail=query,
                         items_found=added,
@@ -88,17 +88,17 @@ class ALSResearchAgent:
             except Exception as exc:  # noqa: BLE001
                 steps.append(
                     AgentStepLog(
-                        step="2. Webzoektocht",
+                        step="2. Web Search",
                         tool="WebSearchTool",
-                        detail=f"{query} -> mislukt ({type(exc).__name__})",
+                        detail=f"{query} -> failed ({type(exc).__name__})",
                         items_found=0,
                         duration_seconds=round(time.perf_counter() - step_start, 2),
                         status="warning",
                     )
                 )
 
-        # Fase 3: Wetenschappelijke literatuur via PubMed (met Europe PMC fallback)
-        notify("Fase 3/5: Peer-reviewed literatuur doorzoeken via PubMed...")
+        # Phase 3: Peer-reviewed literature via PubMed (with Europe PMC fallback)
+        notify("Phase 3/5: Searching peer-reviewed literature via PubMed...")
         sci_added_total = 0
         for idx, query in enumerate(sci_queries):
             if idx > 0:
@@ -111,7 +111,7 @@ class ALSResearchAgent:
                 sci_added_total += added
                 steps.append(
                     AgentStepLog(
-                        step="3. Literatuur",
+                        step="3. Literature",
                         tool="PubMedTool",
                         detail=query[:85] + ("..." if len(query) > 85 else ""),
                         items_found=added,
@@ -122,9 +122,9 @@ class ALSResearchAgent:
             except Exception as exc:  # noqa: BLE001
                 steps.append(
                     AgentStepLog(
-                        step="3. Literatuur",
+                        step="3. Literature",
                         tool="PubMedTool",
-                        detail=f"PubMed-query mislukt ({type(exc).__name__})",
+                        detail=f"PubMed query failed ({type(exc).__name__})",
                         items_found=0,
                         duration_seconds=round(time.perf_counter() - step_start, 2),
                         status="warning",
@@ -140,7 +140,7 @@ class ALSResearchAgent:
                 added = self._merge_documents(documents_by_url, docs)
                 steps.append(
                     AgentStepLog(
-                        step="3b. Fallback-lit.",
+                        step="3b. Fallback Lit.",
                         tool="EuropePMCTool",
                         detail=fallback_query,
                         items_found=added,
@@ -151,9 +151,9 @@ class ALSResearchAgent:
             except Exception as exc:  # noqa: BLE001
                 steps.append(
                     AgentStepLog(
-                        step="3b. Fallback-lit.",
+                        step="3b. Fallback Lit.",
                         tool="EuropePMCTool",
-                        detail=f"Europe PMC fallback mislukt ({type(exc).__name__})",
+                        detail=f"Europe PMC fallback failed ({type(exc).__name__})",
                         items_found=0,
                         duration_seconds=round(time.perf_counter() - step_start, 2),
                         status="warning",
@@ -163,27 +163,27 @@ class ALSResearchAgent:
         all_docs = list(documents_by_url.values())
         if not all_docs:
             raise RuntimeError(
-                "Geen enkel internetresultaat kunnen ophalen. Controleer de netwerkverbinding en probeer opnieuw."
+                "Could not retrieve any live internet results. Check your network connection and try again."
             )
 
-        # Fase 4: Verdiepende tekstextractie van gezaghebbende webpagina's
-        notify("Fase 4/5: Inhoud ophalen van meest gezaghebbende webpagina's...")
+        # Phase 4: Deep text extraction from authoritative web pages
+        notify("Phase 4/5: Fetching full content from top authoritative web pages...")
         pages_fetched = self._enrich_top_web_pages(all_docs, steps)
 
-        # Fase 5: Synthese en rangschikking van de top-N oorzaken
-        notify(f"Fase 5/5: Bewijs analyseren en top {self.top_n} oorzaken rangschikken...")
+        # Phase 5: Evidence synthesis and ranking of the top-N causes
+        notify(f"Phase 5/5: Analyzing evidence and ranking top {self.top_n} causes...")
         synth_start = time.perf_counter()
         top_causes = synthesize_top_causes(all_docs, top_n=self.top_n)
         if not top_causes:
             raise RuntimeError(
-                "De opgehaalde documenten bevatten onvoldoende herkenbare aanwijzingen over ALS-oorzaken."
+                "The retrieved documents did not contain sufficient recognizable evidence about ALS causes."
             )
 
         steps.append(
             AgentStepLog(
-                step="5. Bewijssynthese",
+                step="5. Synthesis",
                 tool="Synthesizer",
-                detail=f"{len(all_docs)} bronnen geanalyseerd -> top {len(top_causes)} oorzaken geselecteerd",
+                detail=f"{len(all_docs)} sources analyzed -> top {len(top_causes)} causes selected",
                 items_found=len(top_causes),
                 duration_seconds=round(time.perf_counter() - synth_start, 2),
                 status="ok",
@@ -194,7 +194,7 @@ class ALSResearchAgent:
         sci_count = sum(1 for doc in all_docs if doc.source_type == "scientific")
 
         return ALSResearchReport(
-            topic=f"De {len(top_causes)} meest verdachte mogelijke oorzaken van ALS (Amyotrofische Laterale Sclerose)",
+            topic=f"Top {len(top_causes)} Most Suspected Potential Causes of ALS (Amyotrophic Lateral Sclerosis)",
             queries_executed=queries_executed,
             total_web_sources=web_count,
             total_scientific_sources=sci_count,
@@ -208,7 +208,7 @@ class ALSResearchAgent:
         store: dict[str, SearchDocument],
         new_docs: list[SearchDocument],
     ) -> int:
-        """Voeg nieuwe documenten toe zonder dubbele URLs."""
+        """Merge new documents into the store without duplicate URLs."""
         added = 0
         for doc in new_docs:
             normalized_url = doc.url.rstrip("/")
@@ -222,7 +222,7 @@ class ALSResearchAgent:
         documents: list[SearchDocument],
         steps: list[AgentStepLog],
     ) -> int:
-        """Haal volledige paginatekst op voor een selectie van de beste webbronnen."""
+        """Fetch full page text for a curated selection of top web sources."""
         candidates = [doc for doc in documents if doc.source_type == "web" and not doc.full_text]
         candidates.sort(
             key=lambda doc: (
@@ -248,13 +248,13 @@ class ALSResearchAgent:
                 continue
 
         detail = (
-            f"{fetched_count}/{len(selected)} pagina's uitgelezen ({', '.join(fetched_domains[:4])})"
+            f"{fetched_count}/{len(selected)} pages fetched ({', '.join(fetched_domains[:4])})"
             if fetched_domains
-            else f"0/{len(selected)} pagina's uitgelezen (snippets en abstracts gebruikt)"
+            else f"0/{len(selected)} pages fetched (using snippets and abstracts)"
         )
         steps.append(
             AgentStepLog(
-                step="4. Pagina-extractie",
+                step="4. Page Extraction",
                 tool="PageFetcherTool",
                 detail=detail,
                 items_found=fetched_count,

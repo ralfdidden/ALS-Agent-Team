@@ -1,4 +1,4 @@
-"""Leest systeeminstructies, voorkeursbronnen en zoekopdrachten uit instructies.md."""
+"""Reads system instructions, preferred domains, and search queries from instructions.md."""
 
 from __future__ import annotations
 
@@ -6,12 +6,12 @@ import re
 from dataclasses import dataclass
 from pathlib import Path
 
-DEFAULT_INSTRUCTIONS_PATH = Path(__file__).resolve().parent / "instructies.md"
+DEFAULT_INSTRUCTIONS_PATH = Path(__file__).resolve().parent / "instructions.md"
 
 
 @dataclass(frozen=True)
 class AgentInstructions:
-    """Geparseerde configuratie en instructies uit instructies.md."""
+    """Parsed configuration and instructions loaded from instructions.md."""
 
     path: Path
     raw_text: str
@@ -23,7 +23,7 @@ class AgentInstructions:
 
 
 def _extract_markdown_list(markdown_text: str, heading_prefix: str) -> tuple[str, ...]:
-    """Haal bullet-items (`- ...`) op onder een specifieke `##` Markdown-kop."""
+    """Extract bullet items (`- ...`) under a specific `##` Markdown heading."""
     lines = markdown_text.splitlines()
     in_section = False
     items: list[str] = []
@@ -45,17 +45,17 @@ def _extract_markdown_list(markdown_text: str, heading_prefix: str) -> tuple[str
 
 
 def load_instructions(path: Path = DEFAULT_INSTRUCTIONS_PATH) -> AgentInstructions:
-    """Lees en parseer instructies.md als enkele bron van waarheid voor de agent."""
+    """Read and parse instructions.md as the single source of truth for the agent."""
     if not path.is_file():
-        raise FileNotFoundError(f"Instructiebestand niet gevonden: {path}")
+        raise FileNotFoundError(f"Instructions file not found: {path}")
 
     raw_text = path.read_text(encoding="utf-8")
     return AgentInstructions(
         path=path,
         raw_text=raw_text,
-        preferred_domains=_extract_markdown_list(raw_text, "Voorkeursbronnen"),
-        seed_urls=_extract_markdown_list(raw_text, "Officiële start-URL"),
-        pubmed_queries=_extract_markdown_list(raw_text, "PubMed-zoekopdrachten"),
-        clinical_trials_queries=_extract_markdown_list(raw_text, "ClinicalTrials-zoekopdrachten"),
-        web_queries=_extract_markdown_list(raw_text, "Webzoekopdrachten"),
+        preferred_domains=_extract_markdown_list(raw_text, "Preferred Sources"),
+        seed_urls=_extract_markdown_list(raw_text, "Official Seed URLs"),
+        pubmed_queries=_extract_markdown_list(raw_text, "PubMed Queries"),
+        clinical_trials_queries=_extract_markdown_list(raw_text, "ClinicalTrials Queries"),
+        web_queries=_extract_markdown_list(raw_text, "Web Search Queries"),
     )

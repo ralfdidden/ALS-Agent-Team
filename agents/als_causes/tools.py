@@ -1,4 +1,4 @@
-"""Internettoegangstools voor de ALS-onderzoeksagent (webzoeken, PubMed, Europe PMC, pagina-extractie)."""
+"""Internet access tools for the ALS research agent (web search, PubMed, Europe PMC, page extraction)."""
 
 from __future__ import annotations
 
@@ -27,9 +27,6 @@ AUTHORITATIVE_DOMAINS: tuple[str, ...] = (
     "europepmc.org",
     "mayoclinic.org",
     "als.org",
-    "als-centrum.nl",
-    "stichtingals.nl",
-    "als.nl",
     "hopkinsmedicine.org",
     "clevelandclinic.org",
     "mndassociation.org",
@@ -38,6 +35,7 @@ AUTHORITATIVE_DOMAINS: tuple[str, ...] = (
     "bmj.com",
     "nejm.org",
     "who.int",
+    "cdc.gov",
     "wikipedia.org",
     "medlineplus.gov",
     "nhs.uk",
@@ -45,7 +43,7 @@ AUTHORITATIVE_DOMAINS: tuple[str, ...] = (
 
 
 def extract_domain(url: str) -> str:
-    """Extraheer een schone domeinnaam zonder 'www.' uit een URL."""
+    """Extract a clean domain name without 'www.' from a URL."""
     try:
         netloc = urlparse(url).netloc.lower()
         return netloc.removeprefix("www.")
@@ -54,18 +52,18 @@ def extract_domain(url: str) -> str:
 
 
 def is_authoritative_domain(domain: str) -> bool:
-    """Controleer of het domein een erkende medische of wetenschappelijke bron is."""
+    """Check whether the domain is a recognized medical or scientific source."""
     return any(domain == auth or domain.endswith(f".{auth}") for auth in AUTHORITATIVE_DOMAINS)
 
 
 class WebSearchTool:
-    """Zoekt live op het internet via DDGS (multi-backend webzoekmachine)."""
+    """Searches the live web via DDGS (multi-backend web search engine)."""
 
     def __init__(self, timeout: int = 12) -> None:
         self.timeout = timeout
 
     def search(self, query: str, max_results: int = 8, region: str = "wt-wt") -> list[SearchDocument]:
-        """Voer een live webzoekopdracht uit met automatische backend-fallback bij storingen."""
+        """Run a live web search with automatic backend fallback on errors."""
         raw_items: list[dict[str, object]] = []
         last_exc: Exception | None = None
         for idx, backend in enumerate(("auto", "brave", "yahoo")):
@@ -112,7 +110,7 @@ class WebSearchTool:
 
 
 class PubMedTool:
-    """Raadpleegt de openbare NCBI PubMed E-utilities API voor peer-reviewed biomedische literatuur."""
+    """Queries the public NCBI PubMed E-utilities API for peer-reviewed biomedical literature."""
 
     ESEARCH_URL = "https://eutils.ncbi.nlm.nih.gov/entrez/eutils/esearch.fcgi"
     EFETCH_URL = "https://eutils.ncbi.nlm.nih.gov/entrez/eutils/efetch.fcgi"
@@ -121,7 +119,7 @@ class PubMedTool:
         self.timeout = timeout
 
     def search(self, query: str, max_results: int = 12) -> list[SearchDocument]:
-        """Zoek PubMed-artikelen en haal titel, publicatiejaar en volledig abstract op."""
+        """Search PubMed articles and retrieve title, publication year, and full abstract."""
         headers = {"User-Agent": USER_AGENT}
         with httpx.Client(timeout=self.timeout, headers=headers, follow_redirects=True) as client:
             search_resp = client.get(
@@ -154,7 +152,7 @@ class PubMedTool:
 
     @staticmethod
     def _parse_pubmed_xml(xml_text: str, query: str) -> list[SearchDocument]:
-        """Parseer PubMed XML-artikelen naar SearchDocument-objecten."""
+        """Parse PubMed XML articles into SearchDocument objects."""
         root = ET.fromstring(xml_text)
         documents: list[SearchDocument] = []
 
@@ -196,7 +194,7 @@ class PubMedTool:
 
 
 class EuropePMCTool:
-    """Fallback-tool voor de openbare Europe PMC REST API."""
+    """Fallback tool for the public Europe PMC REST API."""
 
     ENDPOINT = "https://www.ebi.ac.uk/europepmc/webservices/rest/search"
 
@@ -204,7 +202,7 @@ class EuropePMCTool:
         self.timeout = timeout
 
     def search(self, query: str, max_results: int = 10) -> list[SearchDocument]:
-        """Zoek wetenschappelijke artikelen inclusief samenvattingen via Europe PMC."""
+        """Search scientific articles including abstracts via Europe PMC."""
         params = {
             "query": query,
             "format": "json",
@@ -259,7 +257,7 @@ class EuropePMCTool:
 
     @staticmethod
     def _clean_html_text(text: str) -> str:
-        """Verwijder inline XML/HTML-tags uit Europe PMC abstracts."""
+        """Strip inline XML/HTML tags from Europe PMC abstracts."""
         if not text:
             return ""
         cleaned = BeautifulSoup(text, "html.parser").get_text(" ", strip=True)
@@ -267,21 +265,21 @@ class EuropePMCTool:
 
 
 class PageFetcherTool:
-    """Haalt leesbare hoofdtekst op van geselecteerde webpagina's."""
+    """Fetches readable main text from selected web pages."""
 
     def __init__(self, timeout: float = 10.0, max_chars: int = 8000) -> None:
         self.timeout = timeout
         self.max_chars = max_chars
 
     def fetch_text(self, url: str) -> str:
-        """Download een HTML-pagina en extraheer schone paragraaftekst."""
+        """Download an HTML page and extract clean paragraph text."""
         if url.lower().endswith(".pdf"):
             return ""
 
         headers = {
             "User-Agent": USER_AGENT,
             "Accept": "text/html,application/xhtml+xml;q=0.9,*/*;q=0.8",
-            "Accept-Language": "en-US,en;q=0.9,nl;q=0.8",
+            "Accept-Language": "en-US,en;q=0.9",
         }
         with httpx.Client(timeout=self.timeout, headers=headers, follow_redirects=True) as client:
             response = client.get(url)

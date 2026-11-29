@@ -1,4 +1,4 @@
-"""Genereert een zelfstandige, strakke en interactieve HTML5-webpagina uit de JSON-rapporten."""
+"""Generates a self-contained, clean, interactive HTML5 web page from the JSON reports."""
 
 from __future__ import annotations
 
@@ -17,21 +17,21 @@ from .models import (
 )
 
 ENTRY_TYPE_LABELS: dict[str, str] = {
-    "individuele_casus": "Individuele casus",
-    "geclusterd_cohort": "Geclusterd cohort",
-    "niet_publiek_dossier": "Niet-publiek dossier",
+    "individual_case": "Individual case",
+    "clustered_cohort": "Clustered cohort",
+    "non_public_dossier": "Non-public dossier",
 }
 
 
 def _e(text: str | int | float | None) -> str:
-    """Veilige HTML-escaping voor alle dynamische velden."""
+    """Safe HTML escaping for all dynamic fields."""
     if text is None:
         return ""
     return html.escape(str(text), quote=True)
 
 
 def _format_roar_item(raw: str) -> str:
-    """Zet een R.O.A.R.-regel zoals 'LABEL (https://...)' om naar een klikbare HTML-link."""
+    """Convert a R.O.A.R. entry such as 'LABEL (https://...)' into a clickable HTML link."""
     match = re.match(r"^(.+?)\s*\((https?://[^)]+)\)\s*$", raw.strip())
     if match:
         label, url = match.group(1).strip(), match.group(2).strip()
@@ -54,14 +54,15 @@ def _trial_status_class(status: str) -> str:
 def _render_causes_section(causes_data: CausesReportData | None) -> str:
     if causes_data is None:
         return """
-        <section id="oorzaken" class="domain-section domain-causes" data-section="causes">
+        <section id="causes" class="domain-section domain-causes" data-section="causes">
           <div class="section-banner causes-banner">
-            <span class="section-kicker">Agent 1 · Oorzaken &amp; Risicofactoren</span>
-            <h2>Mogelijke oorzaken en risicofactoren van ALS</h2>
+            <span class="section-kicker">Agent 1 · Causes &amp; Risk Factors</span>
+            <h2>Suspected Causes and Risk Factors of ALS</h2>
           </div>
           <div class="callout callout-warn">
-            <strong>Bronbestand niet beschikbaar:</strong> Het uitvoerbestand van Agent 1 kon niet worden ingelezen.
-            Voer eerst <code>.venv/bin/python agents/als_causes/main.py --output output/als_report.json</code> uit.
+            <strong>Source file unavailable:</strong> The output file from Agent 1 could not be loaded.
+            First run <code>.venv/bin/python agents/als_causes/main.py --output output/als_report.json</code>
+            (or on Windows: <code>.venv\\Scripts\\python.exe agents\\als_causes\\main.py --output output\\als_report.json</code>).
           </div>
         </section>
         """
@@ -71,7 +72,7 @@ def _render_causes_section(causes_data: CausesReportData | None) -> str:
     strengths = list(dict.fromkeys(c.evidence_strength for c in causes if c.evidence_strength))
 
     filter_buttons = [
-        '<button type="button" class="filter-pill active" data-cause-filter="all">Alle oorzaken '
+        '<button type="button" class="filter-pill active" data-cause-filter="all">All causes '
         f'({len(causes)})</button>'
     ]
     for strength in strengths:
@@ -117,26 +118,26 @@ def _render_causes_section(causes_data: CausesReportData | None) -> str:
         cards_html.append(_render_cause_card(cause, search_blob))
 
     return f"""
-    <section id="oorzaken" class="domain-section domain-causes" data-section="causes">
+    <section id="causes" class="domain-section domain-causes" data-section="causes">
       <div class="section-banner causes-banner">
         <div>
-          <span class="section-kicker">Agent 1 · Oorzaken &amp; Risicofactoren</span>
+          <span class="section-kicker">Agent 1 · Causes &amp; Risk Factors</span>
           <h2>{_e(causes_data.topic)}</h2>
           <p class="section-meta">
-            Rapport gegenereerd: <strong>{_e(causes_data.generated_at)}</strong> ·
-            Webbronnen: <strong>{causes_data.total_web_sources}</strong> ·
-            Wetenschappelijke artikelen: <strong>{causes_data.total_scientific_sources}</strong> ·
-            Uitgelezen webpagina's: <strong>{causes_data.pages_fetched}</strong>
+            Report generated: <strong>{_e(causes_data.generated_at)}</strong> ·
+            Web sources: <strong>{causes_data.total_web_sources}</strong> ·
+            Scientific articles: <strong>{causes_data.total_scientific_sources}</strong> ·
+            Web pages fetched: <strong>{causes_data.pages_fetched}</strong>
           </p>
         </div>
       </div>
 
       <div class="toolbar">
-        <div class="filter-group" role="group" aria-label="Filter oorzaken op bewijsniveau">
+        <div class="filter-group" role="group" aria-label="Filter causes by evidence strength">
           {''.join(filter_buttons)}
         </div>
         <div class="search-box">
-          <input type="search" id="cause-search" placeholder="Zoek op oorzaak, gen of mechanisme..." aria-label="Zoek in oorzaken" />
+          <input type="search" id="cause-search" placeholder="Search by cause, gene, or mechanism..." aria-label="Search causes" />
         </div>
       </div>
 
@@ -144,16 +145,16 @@ def _render_causes_section(causes_data: CausesReportData | None) -> str:
         <table class="data-table">
           <thead>
             <tr>
-              <th>Rang</th>
-              <th>Mogelijke oorzaak</th>
-              <th>Categorie</th>
-              <th>Bewijsniveau</th>
-              <th>Bewijsscore</th>
-              <th>Bronnen</th>
+              <th>Rank</th>
+              <th>Suspected Cause</th>
+              <th>Category</th>
+              <th>Evidence Strength</th>
+              <th>Evidence Score</th>
+              <th>Sources</th>
             </tr>
           </thead>
           <tbody>
-            {''.join(table_rows) if table_rows else '<tr><td colspan="6" class="empty-cell">Geen oorzaken aanwezig in het bronbestand.</td></tr>'}
+            {''.join(table_rows) if table_rows else '<tr><td colspan="6" class="empty-cell">No causes present in the source file.</td></tr>'}
           </tbody>
         </table>
       </div>
@@ -161,7 +162,7 @@ def _render_causes_section(causes_data: CausesReportData | None) -> str:
       <div class="cards-grid" id="causes-cards">
         {''.join(cards_html)}
       </div>
-      <p class="empty-filter-msg" id="causes-empty" hidden>Geen oorzaken gevonden die overeenkomen met het actieve filter.</p>
+      <p class="empty-filter-msg" id="causes-empty" hidden>No causes match the active filter.</p>
     </section>
     """
 
@@ -170,26 +171,26 @@ def _render_cause_card(cause: CauseItem, search_blob: str) -> str:
     factors_html = (
         "".join(f'<span class="chip chip-teal">{_e(f)}</span>' for f in cause.key_factors)
         if cause.key_factors
-        else '<span class="muted">Geen specifieke sleutelfactoren vermeld in bronbestand.</span>'
+        else '<span class="muted">No specific key factors listed in the source file.</span>'
     )
 
     if cause.evidence_excerpts:
         excerpts_html = (
-            '<div class="card-block"><h4>Bewijsfragmenten uit geraadpleegde bronnen</h4>'
+            '<div class="card-block"><h4>Supporting Excerpts from Consulted Sources</h4>'
             + "".join(f'<blockquote class="excerpt">“{_e(ex)}”</blockquote>' for ex in cause.evidence_excerpts)
             + "</div>"
         )
     else:
         excerpts_html = (
-            '<div class="card-block"><h4>Bewijsfragmenten</h4>'
-            '<p class="muted">Geen letterlijke bewijsfragmenten opgenomen in het bronbestand.</p></div>'
+            '<div class="card-block"><h4>Supporting Excerpts</h4>'
+            '<p class="muted">No verbatim supporting excerpts recorded in the source file.</p></div>'
         )
 
     if cause.sources:
         source_items = []
         for src in cause.sources:
             yr = f" ({src.year})" if src.year else ""
-            stype = "Literatuur" if src.source_type == "scientific" else "Web"
+            stype = "Literature" if src.source_type == "scientific" else "Web"
             source_items.append(
                 f'<li><span class="src-tag">{_e(stype)}</span> '
                 f'<a href="{_e(src.url)}" target="_blank" rel="noopener noreferrer">{_e(src.title)}</a>'
@@ -197,7 +198,7 @@ def _render_cause_card(cause: CauseItem, search_blob: str) -> str:
             )
         sources_html = f'<ul class="source-list">{"".join(source_items)}</ul>'
     else:
-        sources_html = '<p class="muted">Geen specifieke bronlinks aanwezig in het bronbestand.</p>'
+        sources_html = '<p class="muted">No specific source links present in the source file.</p>'
 
     return f"""
     <article id="cause-{cause.rank}" class="detail-card card-cause" data-cause-item
@@ -218,24 +219,24 @@ def _render_cause_card(cause: CauseItem, search_blob: str) -> str:
       <div class="card-body">
         <div class="two-col">
           <div class="card-block">
-            <h4>Samenvatting</h4>
-            <p>{_e(cause.summary) or '<span class="muted">Niet vermeld in bronbestand.</span>'}</p>
+            <h4>Summary</h4>
+            <p>{_e(cause.summary) or '<span class="muted">Not provided in the source file.</span>'}</p>
           </div>
           <div class="card-block">
-            <h4>Biologisch mechanisme</h4>
-            <p>{_e(cause.mechanism) or '<span class="muted">Niet vermeld in bronbestand.</span>'}</p>
+            <h4>Biological Mechanism</h4>
+            <p>{_e(cause.mechanism) or '<span class="muted">Not provided in the source file.</span>'}</p>
           </div>
         </div>
 
         <div class="card-block">
-          <h4>Gevonden sleutelfactoren</h4>
+          <h4>Key Factors Identified</h4>
           <div class="chip-list">{factors_html}</div>
         </div>
 
         {excerpts_html}
 
         <div class="card-block">
-          <h4>Geverifieerde bronnen</h4>
+          <h4>Verified Sources</h4>
           {sources_html}
         </div>
       </div>
@@ -248,12 +249,13 @@ def _render_reversals_section(reversals_data: ReversalsReportData | None) -> str
         return """
         <section id="reversals" class="domain-section domain-reversals" data-section="reversals">
           <div class="section-banner reversals-banner">
-            <span class="section-kicker">Agent 2 · ALS-Reversals (Dr. Richard Bedlack)</span>
-            <h2>Gedocumenteerde ALS-reversals</h2>
+            <span class="section-kicker">Agent 2 · ALS Reversals (Dr. Richard Bedlack)</span>
+            <h2>Documented ALS Reversals</h2>
           </div>
           <div class="callout callout-warn">
-            <strong>Bronbestand niet beschikbaar:</strong> Het uitvoerbestand van Agent 2 kon niet worden ingelezen.
-            Voer eerst <code>.venv/bin/python agents/bedlack_reversals/main.py</code> uit.
+            <strong>Source file unavailable:</strong> The output file from Agent 2 could not be loaded.
+            First run <code>.venv/bin/python agents/bedlack_reversals/main.py</code>
+            (or on Windows: <code>.venv\\Scripts\\python.exe agents\\bedlack_reversals\\main.py</code>).
           </div>
         </section>
         """
@@ -261,19 +263,19 @@ def _render_reversals_section(reversals_data: ReversalsReportData | None) -> str
     entries = reversals_data.reversals_overview
     po = reversals_data.program_overview
 
-    count_indiv = sum(1 for e in entries if e.entry_type == "individuele_casus")
-    count_cohort = sum(1 for e in entries if e.entry_type == "geclusterd_cohort")
-    count_nonpub = sum(1 for e in entries if e.entry_type == "niet_publiek_dossier")
+    count_indiv = sum(1 for e in entries if e.entry_type == "individual_case")
+    count_cohort = sum(1 for e in entries if e.entry_type == "clustered_cohort")
+    count_nonpub = sum(1 for e in entries if e.entry_type == "non_public_dossier")
 
     confirmed_badge = (
-        f'<strong>{po.confirmed_reversals_count}</strong> bevestigde ALS-reversals'
+        f'<strong>{po.confirmed_reversals_count}</strong> confirmed ALS reversals'
         + (
             f' (<a href="{_e(po.confirmed_count_source_url)}" target="_blank" rel="noopener noreferrer">alsreversals.com ↗</a>)'
             if po.confirmed_count_source_url
             else ""
         )
         if po.confirmed_reversals_count is not None
-        else "<strong>Niet beschikbaar in bronbestand</strong>"
+        else "<strong>Unavailable in source file</strong>"
     )
 
     roar_block = ""
@@ -281,7 +283,7 @@ def _render_reversals_section(reversals_data: ReversalsReportData | None) -> str
         roar_chips = "".join(_format_roar_item(item) for item in po.roar_trials_listed)
         roar_block = f"""
         <div class="program-strip">
-          <span class="strip-label">Genoemde R.O.A.R.-trials (alsreversals.com):</span>
+          <span class="strip-label">Listed R.O.A.R. trials (alsreversals.com):</span>
           <div class="chip-list">{roar_chips}</div>
         </div>
         """
@@ -290,7 +292,7 @@ def _render_reversals_section(reversals_data: ReversalsReportData | None) -> str
     if reversals_data.privacy_and_overlap_note:
         privacy_banner = f"""
         <div class="callout callout-info">
-          <strong>Privacy &amp; overlappende cohorten:</strong> {_e(reversals_data.privacy_and_overlap_note)}
+          <strong>Privacy &amp; overlapping cohorts:</strong> {_e(reversals_data.privacy_and_overlap_note)}
         </div>
         """
 
@@ -298,14 +300,14 @@ def _render_reversals_section(reversals_data: ReversalsReportData | None) -> str
     cards_html: list[str] = []
     for idx, entry in enumerate(entries, start=1):
         is_unspecified = (
-            entry.entry_type == "niet_publiek_dossier"
-            or "niet publiek gespecificeerd" in entry.primary_factor_category.lower()
+            entry.entry_type == "non_public_dossier"
+            or "not publicly specified" in entry.primary_factor_category.lower()
         )
         type_label = ENTRY_TYPE_LABELS.get(entry.entry_type, entry.entry_type)
         count_cell = (
             str(entry.documented_cases_count)
             if entry.documented_cases_count is not None
-            else '<span class="muted">Niet gespecificeerd</span>'
+            else '<span class="muted">Not specified</span>'
         )
         factor_badge_cls = "badge-amber" if is_unspecified else "badge-blue"
         type_badge_cls = "badge-amber-outline" if is_unspecified else "badge-outline"
@@ -334,7 +336,7 @@ def _render_reversals_section(reversals_data: ReversalsReportData | None) -> str
               <td class="col-title"><a href="#reversal-{idx}">{_e(entry.label)}</a></td>
               <td class="col-center">{count_cell}</td>
               <td><span class="badge {factor_badge_cls}">{_e(entry.primary_factor_category)}</span></td>
-              <td class="col-factors">{_e(top_factors_preview) or '<span class="muted">Niet publiek gespecificeerd</span>'}</td>
+              <td class="col-factors">{_e(top_factors_preview) or '<span class="muted">Not publicly specified</span>'}</td>
             </tr>
             """
         )
@@ -345,12 +347,12 @@ def _render_reversals_section(reversals_data: ReversalsReportData | None) -> str
     <section id="reversals" class="domain-section domain-reversals" data-section="reversals">
       <div class="section-banner reversals-banner">
         <div>
-          <span class="section-kicker">Agent 2 · ALS-Reversals (Dr. Richard Bedlack)</span>
+          <span class="section-kicker">Agent 2 · ALS Reversals (Dr. Richard Bedlack)</span>
           <h2>{_e(reversals_data.topic)}</h2>
           <p class="section-meta">
-            Rapport gegenereerd: <strong>{_e(reversals_data.generated_at)}</strong> ·
-            Officiële registratie: {confirmed_badge} ·
-            Geraadpleegde bronnen: <strong>{reversals_data.total_sources_collected}</strong>
+            Report generated: <strong>{_e(reversals_data.generated_at)}</strong> ·
+            Official registry: {confirmed_badge} ·
+            Sources consulted: <strong>{reversals_data.total_sources_collected}</strong>
           </p>
         </div>
       </div>
@@ -359,14 +361,14 @@ def _render_reversals_section(reversals_data: ReversalsReportData | None) -> str
       {roar_block}
 
       <div class="toolbar">
-        <div class="filter-group" role="group" aria-label="Filter reversals op type">
-          <button type="button" class="filter-pill active" data-reversal-filter="all">Alle ingangen ({len(entries)})</button>
-          <button type="button" class="filter-pill" data-reversal-filter="individuele_casus">Individuele casussen ({count_indiv})</button>
-          <button type="button" class="filter-pill" data-reversal-filter="geclusterd_cohort">Geclusterde cohorten ({count_cohort})</button>
-          <button type="button" class="filter-pill" data-reversal-filter="niet_publiek_dossier">Niet-publiek / onbekend ({count_nonpub})</button>
+        <div class="filter-group" role="group" aria-label="Filter reversals by entry type">
+          <button type="button" class="filter-pill active" data-reversal-filter="all">All entries ({len(entries)})</button>
+          <button type="button" class="filter-pill" data-reversal-filter="individual_case">Individual cases ({count_indiv})</button>
+          <button type="button" class="filter-pill" data-reversal-filter="clustered_cohort">Clustered cohorts ({count_cohort})</button>
+          <button type="button" class="filter-pill" data-reversal-filter="non_public_dossier">Non-public / unknown ({count_nonpub})</button>
         </div>
         <div class="search-box">
-          <input type="search" id="reversal-search" placeholder="Zoek op supplement, gen, cohort of casus..." aria-label="Zoek in ALS-reversals" />
+          <input type="search" id="reversal-search" placeholder="Search by supplement, gene, cohort, or case..." aria-label="Search ALS reversals" />
         </div>
       </div>
 
@@ -375,14 +377,14 @@ def _render_reversals_section(reversals_data: ReversalsReportData | None) -> str
           <thead>
             <tr>
               <th>Type</th>
-              <th>Geval / Geclusterde groep</th>
-              <th>Aantal</th>
-              <th>Prominente factor / reden</th>
-              <th>Belangrijkste geassocieerde factoren</th>
+              <th>Case / Clustered Group</th>
+              <th>Count</th>
+              <th>Primary Factor / Reason</th>
+              <th>Key Associated Factors</th>
             </tr>
           </thead>
           <tbody>
-            {''.join(table_rows) if table_rows else '<tr><td colspan="5" class="empty-cell">Geen reversals aanwezig in het bronbestand.</td></tr>'}
+            {''.join(table_rows) if table_rows else '<tr><td colspan="5" class="empty-cell">No reversals present in the source file.</td></tr>'}
           </tbody>
         </table>
       </div>
@@ -390,7 +392,7 @@ def _render_reversals_section(reversals_data: ReversalsReportData | None) -> str
       <div class="cards-grid" id="reversals-cards">
         {''.join(cards_html)}
       </div>
-      <p class="empty-filter-msg" id="reversals-empty" hidden>Geen reversals gevonden die overeenkomen met het actieve filter.</p>
+      <p class="empty-filter-msg" id="reversals-empty" hidden>No reversals match the active filter.</p>
     </section>
     """
 
@@ -407,27 +409,27 @@ def _render_reversal_card(
     chip_cls = "chip-amber" if is_unspecified else "chip-blue"
 
     count_text = (
-        f"{entry.documented_cases_count} geval{'len' if entry.documented_cases_count != 1 else ''}"
+        f"{entry.documented_cases_count} case{'s' if entry.documented_cases_count != 1 else ''}"
         if entry.documented_cases_count is not None
-        else "Aantal niet afzonderlijk publiek gespecificeerd"
+        else "Count not separately specified publicly"
     )
 
     factors_html = (
         "".join(f'<span class="chip {chip_cls}">{_e(f)}</span>' for f in entry.suspected_or_associated_factors)
         if entry.suspected_or_associated_factors
-        else '<span class="chip chip-amber">Niet publiek gespecificeerd</span>'
+        else '<span class="chip chip-amber">Not publicly specified</span>'
     )
 
     if entry.evidence_excerpts:
         excerpts_html = (
-            '<div class="card-block"><h4>Letterlijke bewijsfragmenten uit bronnen</h4>'
+            '<div class="card-block"><h4>Verbatim Supporting Excerpts from Sources</h4>'
             + "".join(f'<blockquote class="excerpt">“{_e(ex)}”</blockquote>' for ex in entry.evidence_excerpts)
             + "</div>"
         )
     else:
         excerpts_html = (
-            '<div class="card-block"><h4>Bewijsfragmenten</h4>'
-            '<p class="muted">Geen letterlijk citaat aanwezig in het bronbestand.</p></div>'
+            '<div class="card-block"><h4>Supporting Excerpts</h4>'
+            '<p class="muted">No verbatim excerpt present in the source file.</p></div>'
         )
 
     if entry.sources:
@@ -436,13 +438,13 @@ def _render_reversal_card(
             yr = f" ({src.year})" if src.year else ""
             ident = f' <code class="id-code">{_e(src.identifier)}</code>' if src.identifier else ""
             src_items.append(
-                f'<li><span class="src-tag">{_e(src.source_type or "bron")}</span> '
+                f'<li><span class="src-tag">{_e(src.source_type or "source")}</span> '
                 f'<a href="{_e(src.url)}" target="_blank" rel="noopener noreferrer">{_e(src.title)}</a>'
                 f'<span class="muted">{_e(yr)}</span>{ident}</li>'
             )
         sources_html = f'<ul class="source-list">{"".join(src_items)}</ul>'
     else:
-        sources_html = '<p class="muted">Geen specifieke bronlinks aanwezig in het bronbestand.</p>'
+        sources_html = '<p class="muted">No specific source links present in the source file.</p>'
 
     return f"""
     <article id="reversal-{idx}" class="detail-card {card_cls}" data-reversal-item
@@ -460,30 +462,30 @@ def _render_reversal_card(
 
       <div class="card-body">
         <div class="card-block">
-          <h4>Samenvatting</h4>
-          <p>{_e(entry.summary) or '<span class="muted">Niet vermeld in bronbestand.</span>'}</p>
+          <h4>Summary</h4>
+          <p>{_e(entry.summary) or '<span class="muted">Not provided in the source file.</span>'}</p>
         </div>
 
         <div class="two-col">
           <div class="card-block">
-            <h4>Cohort- / casuscontext</h4>
-            <p>{_e(entry.cohort_note) or '<span class="muted">Niet gespecificeerd in bronbestand.</span>'}</p>
+            <h4>Cohort / Case Context</h4>
+            <p>{_e(entry.cohort_note) or '<span class="muted">Not specified in the source file.</span>'}</p>
           </div>
           <div class="card-block">
-            <h4>Klinische onderbouwing</h4>
-            <p>{_e(entry.clinical_validation_status) or '<span class="muted">Niet gespecificeerd in bronbestand.</span>'}</p>
+            <h4>Clinical Validation Status</h4>
+            <p>{_e(entry.clinical_validation_status) or '<span class="muted">Not specified in the source file.</span>'}</p>
           </div>
         </div>
 
         <div class="card-block">
-          <h4>Vermoedelijke / geassocieerde factoren</h4>
+          <h4>Suspected / Associated Factors</h4>
           <div class="chip-list">{factors_html}</div>
         </div>
 
         {excerpts_html}
 
         <div class="card-block">
-          <h4>Geverifieerde bronnen</h4>
+          <h4>Verified Sources</h4>
           {sources_html}
         </div>
       </div>
@@ -508,28 +510,28 @@ def _render_trials_section(trials: list[ClinicalTrialItem]) -> str:
               <td class="col-nct"><strong>{nct_link}</strong></td>
               <td><span class="badge {cls}">{_e(trial.status)}</span></td>
               <td class="col-title">{_e(trial.title)}</td>
-              <td class="col-summary">{_e(trial.summary) or '<span class="muted">Geen samenvatting beschikbaar.</span>'}</td>
+              <td class="col-summary">{_e(trial.summary) or '<span class="muted">No summary available.</span>'}</td>
             </tr>
             """
         )
 
     return f"""
-    <section id="studies" class="domain-section domain-trials" data-section="reversals">
+    <section id="trials" class="domain-section domain-trials" data-section="reversals">
       <div class="section-banner trials-banner">
         <div>
           <span class="section-kicker">Agent 2 · ClinicalTrials.gov</span>
-          <h2>Geregistreerde ST.A.R.- en R.O.A.R.-studies</h2>
-          <p class="section-meta">Direct uit het reversals-bronbestand ({len(trials)} geregistreerde studies)</p>
+          <h2>Registered ST.A.R. and R.O.A.R. Studies</h2>
+          <p class="section-meta">Directly from the reversals source file ({len(trials)} registered studies)</p>
         </div>
       </div>
       <div class="table-wrap">
         <table class="data-table">
           <thead>
             <tr>
-              <th>NCT-ID</th>
+              <th>NCT ID</th>
               <th>Status</th>
-              <th>Studietitel</th>
-              <th>Korte omschrijving</th>
+              <th>Study Title</th>
+              <th>Brief Summary</th>
             </tr>
           </thead>
           <tbody>
@@ -553,16 +555,16 @@ def _render_transparency_section(
             for g in gaps
         )
         if gaps
-        else '<li class="muted">Geen ontbrekende velden gedetecteerd in de ingelezen bestanden.</li>'
+        else '<li class="muted">No missing fields detected in the loaded source files.</li>'
     )
 
     disclaimers: list[str] = []
     if reversals_data and reversals_data.data_policy:
-        disclaimers.append(f"<p><strong>Databeleid (Agent 2):</strong> {_e(reversals_data.data_policy)}</p>")
+        disclaimers.append(f"<p><strong>Data Policy (Agent 2):</strong> {_e(reversals_data.data_policy)}</p>")
     if causes_data and causes_data.disclaimer:
-        disclaimers.append(f"<p><strong>Kanttekening Agent 1:</strong> {_e(causes_data.disclaimer)}</p>")
+        disclaimers.append(f"<p><strong>Agent 1 Disclaimer:</strong> {_e(causes_data.disclaimer)}</p>")
     if reversals_data and reversals_data.disclaimer:
-        disclaimers.append(f"<p><strong>Kanttekening Agent 2:</strong> {_e(reversals_data.disclaimer)}</p>")
+        disclaimers.append(f"<p><strong>Agent 2 Disclaimer:</strong> {_e(reversals_data.disclaimer)}</p>")
 
     all_sources_details = ""
     if reversals_data and reversals_data.all_verified_sources:
@@ -577,36 +579,36 @@ def _render_transparency_section(
             )
         all_sources_details = f"""
         <details class="sources-accordion">
-          <summary>Volledige bronnenlijst Agent 2 bekijken ({len(reversals_data.all_verified_sources)} bronnen)</summary>
+          <summary>View complete Agent 2 source list ({len(reversals_data.all_verified_sources)} sources)</summary>
           <ul class="source-list">{''.join(items)}</ul>
         </details>
         """
 
     return f"""
-    <section id="verantwoording" class="domain-section domain-transparency">
+    <section id="transparency" class="domain-section domain-transparency">
       <div class="section-banner neutral-banner">
         <div>
-          <span class="section-kicker">Transparantie &amp; Bronverantwoording</span>
-          <h2>Ontbrekende gegevens, beperkingen en medische kanttekening</h2>
+          <span class="section-kicker">Transparency &amp; Source Provenance</span>
+          <h2>Data Gaps, Limitations, and Medical Disclaimer</h2>
           <p class="section-meta">
-            Deze pagina voegt geen extra medische claims toe buiten de uitvoer van Agent 1 en Agent 2.
+            This page adds no extra medical claims beyond the verified outputs of Agent 1 and Agent 2.
           </p>
         </div>
       </div>
 
       <div class="two-col">
         <div class="info-card">
-          <h3>Waar specifieke redenen, aantallen of bronvelden ontbreken</h3>
+          <h3>Where Specific Reasons, Counts, or Source Fields Are Missing</h3>
           <ul class="gap-list">{gap_items}</ul>
         </div>
 
         <div class="info-card">
-          <h3>Medische kanttekening &amp; databeleid</h3>
-          {''.join(disclaimers) or '<p class="muted">Geen aanvullende disclaimer opgenomen in de bronbestanden.</p>'}
+          <h3>Medical Disclaimer &amp; Data Policy</h3>
+          {''.join(disclaimers) or '<p class="muted">No additional disclaimer recorded in the source files.</p>'}
           <div class="provenance-box">
-            <div><strong>Instructiebestand:</strong> <code>{_e(config.instructions_path.name)}</code></div>
-            <div><strong>Invoer Agent 1:</strong> <code>{_e(config.causes_json_path.name)}</code> ({'ingelezen' if causes_data else 'ontbreekt'})</div>
-            <div><strong>Invoer Agent 2:</strong> <code>{_e(config.reversals_json_path.name)}</code> ({'ingelezen' if reversals_data else 'ontbreekt'})</div>
+            <div><strong>Instructions file:</strong> <code>{_e(config.instructions_path.name)}</code></div>
+            <div><strong>Agent 1 input:</strong> <code>{_e(config.causes_json_path.name)}</code> ({'loaded' if causes_data else 'missing'})</div>
+            <div><strong>Agent 2 input:</strong> <code>{_e(config.reversals_json_path.name)}</code> ({'loaded' if reversals_data else 'missing'})</div>
           </div>
         </div>
       </div>
@@ -622,7 +624,7 @@ def render_html_page(
     reversals_data: ReversalsReportData | None,
     gaps: list[DataGapNotice],
 ) -> str:
-    """Bouw de volledige zelfstandige HTML5-pagina op basis van de ingelezen bronrapporten."""
+    """Build the complete self-contained HTML5 page from the loaded source reports."""
     built_at = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
 
     causes_count = len(causes_data.top_causes) if causes_data else 0
@@ -632,7 +634,7 @@ def render_html_page(
     confirmed_reversals = (
         str(reversals_data.program_overview.confirmed_reversals_count)
         if reversals_data and reversals_data.program_overview.confirmed_reversals_count is not None
-        else "Onbekend"
+        else "Unknown"
     )
     reversals_entries_count = len(reversals_data.reversals_overview) if reversals_data else 0
     trials_count = len(reversals_data.clinical_trials) if reversals_data else 0
@@ -1226,49 +1228,49 @@ def render_html_page(
   </style>
 </head>
 <body>
-  <nav class="topbar" aria-label="Hoofdnavigatie">
+  <nav class="topbar" aria-label="Main navigation">
     <div class="topbar-inner">
-      <div class="brand">ALS-Agent-Team · Onderzoeksoverzicht</div>
-      <div class="view-switcher" role="group" aria-label="Toon sectie">
-        <button type="button" class="view-btn active" data-view="all">Alles tonen</button>
-        <button type="button" class="view-btn" data-view="causes">Alleen Oorzaken</button>
-        <button type="button" class="view-btn" data-view="reversals">Alleen Reversals</button>
+      <div class="brand">ALS-Agent-Team · Research Overview</div>
+      <div class="view-switcher" role="group" aria-label="Show section">
+        <button type="button" class="view-btn active" data-view="all">Show All</button>
+        <button type="button" class="view-btn" data-view="causes">Causes Only</button>
+        <button type="button" class="view-btn" data-view="reversals">Reversals Only</button>
       </div>
       <div class="nav-links">
-        <a href="#oorzaken">Oorzaken</a>
+        <a href="#causes">Causes</a>
         <a href="#reversals">Reversals</a>
-        <a href="#studies">Studies</a>
-        <a href="#verantwoording">Lacunes &amp; Bronnen</a>
+        <a href="#trials">Trials</a>
+        <a href="#transparency">Gaps &amp; Sources</a>
       </div>
     </div>
   </nav>
 
   <main class="container">
     <header class="hero">
-      <span class="hero-tag">Gecombineerd brongestuurd rapport · Geen extra medische claims</span>
+      <span class="hero-tag">Combined source-driven report · No extra medical claims</span>
       <h1>{_e(config.page_title)}</h1>
       <p>{_e(config.page_subtitle)}</p>
 
       <div class="kpi-grid">
         <div class="kpi-card">
-          <div class="kpi-label">Agent 1 · Mogelijke oorzaken</div>
+          <div class="kpi-label">Agent 1 · Suspected Causes</div>
           <div class="kpi-value">Top {causes_count}</div>
-          <div class="kpi-sub">{causes_sources_total} geraadpleegde bronnen</div>
+          <div class="kpi-sub">{causes_sources_total} sources consulted</div>
         </div>
         <div class="kpi-card">
-          <div class="kpi-label">Agent 2 · Bevestigde ALS-reversals</div>
+          <div class="kpi-label">Agent 2 · Confirmed ALS Reversals</div>
           <div class="kpi-value">{_e(confirmed_reversals)}</div>
-          <div class="kpi-sub">Actuele teller via alsreversals.com</div>
+          <div class="kpi-sub">Live registry counter via alsreversals.com</div>
         </div>
         <div class="kpi-card">
-          <div class="kpi-label">Casus- &amp; cohortgroepen</div>
+          <div class="kpi-label">Case &amp; Cohort Groups</div>
           <div class="kpi-value">{reversals_entries_count}</div>
-          <div class="kpi-sub">Incl. expliciet niet-publieke dossiers</div>
+          <div class="kpi-sub">Includes explicitly non-public dossiers</div>
         </div>
         <div class="kpi-card">
-          <div class="kpi-label">ClinicalTrials.gov studies</div>
+          <div class="kpi-label">ClinicalTrials.gov Studies</div>
           <div class="kpi-value">{trials_count}</div>
-          <div class="kpi-sub">ST.A.R.- &amp; R.O.A.R.-programma</div>
+          <div class="kpi-sub">ST.A.R. &amp; R.O.A.R. programs</div>
         </div>
       </div>
     </header>
@@ -1279,14 +1281,14 @@ def render_html_page(
     {transparency_html}
 
     <footer>
-      <span>Gegenereerd door <strong>agents/web_presentatie</strong> op {_e(built_at)}</span>
-      <span>Uitsluitend gebaseerd op <code>output/als_report.json</code> en <code>output/bedlack_reversals.json</code></span>
+      <span>Generated by <strong>agents/web_presentation</strong> on {_e(built_at)}</span>
+      <span>Strictly based on <code>output/als_report.json</code> and <code>output/bedlack_reversals.json</code></span>
     </footer>
   </main>
 
   <script>
     (function () {{
-      // 1. Hoofdweergave-schakelaar (Alles / Alleen Oorzaken / Alleen Reversals)
+      // 1. Main view switcher (Show All / Causes Only / Reversals Only)
       const viewButtons = document.querySelectorAll('[data-view]');
       const sections = document.querySelectorAll('[data-section]');
       viewButtons.forEach((btn) => {{
@@ -1300,7 +1302,7 @@ def render_html_page(
         }});
       }});
 
-      // 2. Oorzaken filteren op bewijsniveau + zoekterm
+      // 2. Filter causes by evidence strength + search term
       let activeCauseFilter = 'all';
       const causeButtons = document.querySelectorAll('[data-cause-filter]');
       const causeSearch = document.getElementById('cause-search');
@@ -1331,7 +1333,7 @@ def render_html_page(
       }});
       if (causeSearch) causeSearch.addEventListener('input', applyCauseFilters);
 
-      // 3. Reversals filteren op type + zoekterm
+      // 3. Filter reversals by entry type + search term
       let activeReversalFilter = 'all';
       const reversalButtons = document.querySelectorAll('[data-reversal-filter]');
       const reversalSearch = document.getElementById('reversal-search');

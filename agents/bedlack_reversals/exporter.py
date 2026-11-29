@@ -1,4 +1,4 @@
-"""Export naar JSON (voor andere agents), Markdown (voor gebruikers) en Rich-terminalweergave."""
+"""Export to JSON (for downstream agents), Markdown (for human readers), and Rich terminal summary."""
 
 from __future__ import annotations
 
@@ -14,126 +14,126 @@ from rich.text import Text
 from .models import BedlackReversalsReport
 
 ENTRY_TYPE_LABELS: dict[str, str] = {
-    "individuele_casus": "Individuele casus",
-    "geclusterd_cohort": "Geclusterd cohort",
-    "niet_publiek_dossier": "Niet-publiek dossier",
+    "individual_case": "Individual case",
+    "clustered_cohort": "Clustered cohort",
+    "non_public_dossier": "Non-public dossier",
 }
 
 
 def write_json_report(report: BedlackReversalsReport, path: Path) -> Path:
-    """Schrijf het gevalideerde Pydantic-rapport als gestructureerde JSON voor andere agents."""
+    """Write the validated Pydantic report as structured JSON for downstream agents."""
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(report.model_dump_json(indent=2), encoding="utf-8")
     return path
 
 
 def format_markdown_report(report: BedlackReversalsReport) -> str:
-    """Genereer een overzichtelijk, mensleesbaar Nederlands Markdown-rapport."""
+    """Generate a clear, human-readable English Markdown report."""
     po = report.program_overview
     confirmed_str = (
-        f"**{po.confirmed_reversals_count}** bevestigde ALS-reversals"
+        f"**{po.confirmed_reversals_count}** confirmed ALS reversals"
         if po.confirmed_reversals_count is not None
-        else "**Onbekend (live teller niet bereikbaar)**"
+        else "**Unknown (live counter unreachable)**"
     )
 
     lines: list[str] = [
         f"# {report.topic}",
         "",
-        f"- **Gegenereerd op:** {report.generated_at}",
-        f"- **Actuele officiële registratie:** {confirmed_str}"
+        f"- **Generated at:** {report.generated_at}",
+        f"- **Current official registry count:** {confirmed_str}"
         + (f" ([alsreversals.com]({po.confirmed_count_source_url}))" if po.confirmed_count_source_url else ""),
-        f"- **Aantal geraadpleegde live bronnen:** {report.total_sources_collected} "
+        f"- **Total live sources consulted:** {report.total_sources_collected} "
         f"({', '.join(f'{k}: {v}' for k, v in sorted(report.sources_by_type.items()))})",
-        f"- **Instructiebestand:** `{report.instructions_file}`",
+        f"- **Instructions file:** `{report.instructions_file}`",
         "",
-        f"> **Databeleid:** {report.data_policy}",
+        f"> **Data policy:** {report.data_policy}",
         "",
     ]
 
-    # Sectie 1: Programma-overzicht (ST.A.R. & R.O.A.R.)
-    lines.extend(["## 1. Overzicht ST.A.R.- en R.O.A.R.-programma (Duke ALS Clinic)", ""])
+    # Section 1: Program overview (ST.A.R. & R.O.A.R.)
+    lines.extend(["## 1. ST.A.R. and R.O.A.R. Program Overview (Duke ALS Clinic)", ""])
     if po.official_definition:
-        lines.extend([f"**Officiële definitie van een ALS-reversal (ST.A.R.):** {po.official_definition}", ""])
+        lines.extend([f"**Official definition of an ALS reversal (ST.A.R.):** {po.official_definition}", ""])
     if po.proposed_explanations:
-        lines.append("**Vier hoofdhypothesen volgens Dr. Richard Bedlack (`alsreversals.com`):**")
+        lines.append("**Four primary hypotheses according to Dr. Richard Bedlack (`alsreversals.com`):**")
         for exp in po.proposed_explanations:
             lines.append(f"- {exp}")
         lines.append("")
     if po.roar_trials_listed:
-        lines.append("**Genoemde R.O.A.R.-trials (Replication of ALS Reversals):**")
+        lines.append("**Listed R.O.A.R. trials (Replication of ALS Reversals):**")
         for item in po.roar_trials_listed:
             lines.append(f"- {item}")
         lines.append("")
     if po.collaborations:
-        lines.append("**Samenwerkende onderzoeksinstellingen (ST.A.R.):**")
+        lines.append("**Collaborating research institutions (ST.A.R.):**")
         for collab in po.collaborations:
             lines.append(f"- {collab}")
         lines.append("")
 
-    # Sectie 2: Overzichtstabel van casussen & geclusterde groepen
+    # Section 2: Summary table of cases & clustered cohorts
     lines.extend([
-        "## 2. Gestructureerd overzicht van gedocumenteerde ALS-reversals en geassocieerde factoren",
+        "## 2. Structured Overview of Documented ALS Reversals and Associated Factors",
         "",
-        f"> **Let op (privacy & overlappende cohorten):** {report.privacy_and_overlap_note}",
+        f"> **Note (privacy & overlapping cohorts):** {report.privacy_and_overlap_note}",
         "",
-        "| Type | Geval / Geclusterde groep | Aantal | Hoofdcategorie factor | Belangrijkste geassocieerde factoren |",
+        "| Type | Case / Clustered Group | Count | Primary Factor Category | Key Associated Factors |",
         "| --- | --- | :---: | --- | --- |",
     ])
     for entry in report.reversals_overview:
         type_label = ENTRY_TYPE_LABELS.get(entry.entry_type, entry.entry_type)
-        count_cell = str(entry.documented_cases_count) if entry.documented_cases_count is not None else "n.v.t."
+        count_cell = str(entry.documented_cases_count) if entry.documented_cases_count is not None else "n/a"
         factors_cell = "; ".join(entry.suspected_or_associated_factors[:3]).replace("|", "/")
         label_cell = entry.label.replace("|", "/")
         cat_cell = entry.primary_factor_category.replace("|", "/")
         lines.append(f"| {type_label} | {label_cell} | {count_cell} | {cat_cell} | {factors_cell} |")
     lines.append("")
 
-    # Sectie 3: Detailbeschrijving per geval / geclusterde groep
-    lines.extend(["## 3. Detailoverzicht per geval of geclusterde groep", ""])
+    # Section 3: Detailed breakdown per case / clustered group
+    lines.extend(["## 3. Detailed Breakdown per Case or Clustered Group", ""])
     for idx, entry in enumerate(report.reversals_overview, start=1):
         type_label = ENTRY_TYPE_LABELS.get(entry.entry_type, entry.entry_type)
         count_txt = (
             str(entry.documented_cases_count)
             if entry.documented_cases_count is not None
-            else "Niet afzonderlijk publiek gespecificeerd"
+            else "Not separately specified publicly"
         )
         lines.extend([
             f"### {idx}. {entry.label}",
             "",
             f"- **Type:** {type_label}",
-            f"- **Aantal gevallen:** {count_txt}",
-            f"- **Meest prominente categorie / reden:** {entry.primary_factor_category}",
-            f"- **Cohort-/casuscontext:** {entry.cohort_note}",
-            f"- **Klinische onderbouwing:** {entry.clinical_validation_status}",
+            f"- **Case count:** {count_txt}",
+            f"- **Primary factor category / reason:** {entry.primary_factor_category}",
+            f"- **Cohort / case context:** {entry.cohort_note}",
+            f"- **Clinical validation status:** {entry.clinical_validation_status}",
             "",
             f"{entry.summary}",
             "",
-            "**Gevonden geassocieerde factoren:**",
+            "**Identified associated factors:**",
         ])
         for factor in entry.suspected_or_associated_factors:
             lines.append(f"- {factor}")
         lines.append("")
 
         if entry.evidence_excerpts:
-            lines.append("**Letterlijke bewijsfragmenten uit live geraadpleegde bronnen:**")
+            lines.append("**Verbatim supporting excerpts from live sources:**")
             for exc in entry.evidence_excerpts:
-                lines.append(f"- *\"{exc}\"*")
+                lines.append(f'- *"{exc}"*')
             lines.append("")
 
         if entry.sources:
-            lines.append("**Geverifieerde bronnen:**")
+            lines.append("**Verified sources:**")
             for src in entry.sources:
                 yr = f" ({src.year})" if src.year else ""
                 ident = f" `{src.identifier}`" if src.identifier else ""
                 lines.append(f"- [{src.title}]({src.url}){yr}{ident}")
             lines.append("")
 
-    # Sectie 4: Geregistreerde ST.A.R.- en R.O.A.R.-trials op ClinicalTrials.gov
+    # Section 4: Registered ST.A.R. and R.O.A.R. trials on ClinicalTrials.gov
     if report.clinical_trials:
         lines.extend([
-            "## 4. Geregistreerde ST.A.R.- en R.O.A.R.-studies (ClinicalTrials.gov)",
+            "## 4. Registered ST.A.R. and R.O.A.R. Studies (ClinicalTrials.gov)",
             "",
-            "| NCT-ID | Status | Studietitel |",
+            "| NCT ID | Status | Study Title |",
             "| --- | --- | --- |",
         ])
         for trial in report.clinical_trials:
@@ -141,8 +141,8 @@ def format_markdown_report(report: BedlackReversalsReport) -> str:
             lines.append(f"| [{trial.nct_id}]({trial.url}) | {trial.status} | {title_safe} |")
         lines.append("")
 
-    # Sectie 5: Alle geraadpleegde bronnen
-    lines.extend(["## 5. Volledige bronnenlijst (live opgehaald)", ""])
+    # Section 5: All consulted sources
+    lines.extend(["## 5. Complete Source List (Live-Fetched)", ""])
     for src in report.all_verified_sources:
         yr = f" ({src.year})" if src.year else ""
         ident = f" — `{src.identifier}`" if src.identifier else ""
@@ -153,7 +153,7 @@ def format_markdown_report(report: BedlackReversalsReport) -> str:
 
 
 def write_markdown_report(report: BedlackReversalsReport, path: Path) -> Path:
-    """Schrijf het leesbare Markdown-rapport naar schijf."""
+    """Write the human-readable Markdown report to disk."""
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(format_markdown_report(report), encoding="utf-8")
     return path
@@ -165,38 +165,38 @@ def render_terminal_summary(
     md_path: Path,
     console: Console | None = None,
 ) -> None:
-    """Toon een heldere, compacte Rich-samenvatting in de terminal."""
+    """Display a clear, compact Rich summary in the terminal."""
     out = console or Console()
     po = report.program_overview
     confirmed_label = (
-        f"{po.confirmed_reversals_count} bevestigde ALS-reversals"
+        f"{po.confirmed_reversals_count} confirmed ALS reversals"
         if po.confirmed_reversals_count is not None
-        else "live teller niet uitgelezen"
+        else "live counter unavailable"
     )
 
     header = Text()
     header.append(f"{report.topic}\n", style="bold cyan")
     header.append(
-        f"Actuele registratie (alsreversals.com): {confirmed_label}  |  "
-        f"Live bronnen: {report.total_sources_collected}  |  "
+        f"Current registry (alsreversals.com): {confirmed_label}  |  "
+        f"Live sources: {report.total_sources_collected}  |  "
         f"ClinicalTrials: {len(report.clinical_trials)}",
         style="dim",
     )
     out.print()
     out.print(Panel(header, title="[bold white]Bedlack ALS Reversals Agent[/bold white]", border_style="cyan"))
 
-    # Stappen-trace
+    # Step trace
     trace = Table(
-        title="Uitgevoerde stappen",
+        title="Executed Steps",
         box=box.SIMPLE_HEAVY,
         header_style="bold magenta",
         expand=True,
     )
-    trace.add_column("Stap", style="bold", ratio=2)
+    trace.add_column("Step", style="bold", ratio=2)
     trace.add_column("Tool", style="cyan", ratio=2)
     trace.add_column("Detail", ratio=4, overflow="fold")
     trace.add_column("Items", justify="right", no_wrap=True)
-    trace.add_column("Tijd", justify="right", no_wrap=True)
+    trace.add_column("Time", justify="right", no_wrap=True)
     trace.add_column("Status", justify="center", no_wrap=True)
     styles = {"ok": "[green]OK[/green]", "warning": "[yellow]WARN[/yellow]", "error": "[red]ERR[/red]"}
     for step in report.steps:
@@ -211,21 +211,21 @@ def render_terminal_summary(
     out.print(trace)
     out.print()
 
-    # Overzichtstabel casussen & geclusterde groepen
+    # Summary table of cases & clustered cohorts
     table = Table(
-        title="Overzicht gevonden ALS-reversals & geassocieerde factoren (zonder verzonnen data)",
+        title="Overview of Documented ALS Reversals & Associated Factors (No Fabricated Data)",
         box=box.ROUNDED,
         header_style="bold green",
         expand=True,
     )
     table.add_column("Type", style="cyan", ratio=2)
-    table.add_column("Geval / Geclusterde groep", style="bold white", ratio=4)
-    table.add_column("Aantal", justify="center", no_wrap=True)
-    table.add_column("Vermoedelijke / geassocieerde factor", style="yellow", ratio=3)
+    table.add_column("Case / Clustered Group", style="bold white", ratio=4)
+    table.add_column("Count", justify="center", no_wrap=True)
+    table.add_column("Suspected / Associated Factor", style="yellow", ratio=3)
 
     for entry in report.reversals_overview:
         tlabel = ENTRY_TYPE_LABELS.get(entry.entry_type, entry.entry_type)
-        cnt = str(entry.documented_cases_count) if entry.documented_cases_count is not None else "n.v.t."
+        cnt = str(entry.documented_cases_count) if entry.documented_cases_count is not None else "n/a"
         table.add_row(
             escape(tlabel),
             escape(entry.label),
@@ -235,12 +235,12 @@ def render_terminal_summary(
     out.print(table)
     out.print()
 
-    # Uitvoerpaden
+    # Output paths
     out.print(
         Panel(
-            f"[bold green]JSON (voor andere agents):[/bold green] {escape(str(json_path))}\n"
-            f"[bold green]Markdown (om te lezen):[/bold green]   {escape(str(md_path))}",
-            title="[bold white]Opgeslagen uitvoerbestanden[/bold white]",
+            f"[bold green]JSON (for downstream agents):[/bold green] {escape(str(json_path))}\n"
+            f"[bold green]Markdown (human-readable):[/bold green]    {escape(str(md_path))}",
+            title="[bold white]Saved Output Files[/bold white]",
             border_style="green",
         )
     )

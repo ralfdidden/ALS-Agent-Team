@@ -1,4 +1,4 @@
-"""Pydantic-datamodellen voor gestructureerde onderzoeksresultaten van de ALS-agent."""
+"""Pydantic data models for structured research results of the ALS causes agent."""
 
 from __future__ import annotations
 
@@ -9,7 +9,7 @@ from pydantic import BaseModel, Field
 
 
 class SearchDocument(BaseModel):
-    """Een opgehaalde webpagina of wetenschappelijke publicatie."""
+    """A fetched web page or scientific publication."""
 
     title: str
     url: str
@@ -22,13 +22,13 @@ class SearchDocument(BaseModel):
 
     @property
     def combined_text(self) -> str:
-        """Gecombineerde tekst van titel, snippet en volledige tekst voor analyse."""
+        """Combined text of title, snippet, and full text for analysis."""
         parts = [self.title, self.snippet, self.full_text]
         return "\n".join(part for part in parts if part)
 
 
 class SourceReference(BaseModel):
-    """Geverifieerde bronverwijzing uit de live zoekresultaten."""
+    """Verified source reference from live search results."""
 
     title: str
     url: str
@@ -38,7 +38,7 @@ class SourceReference(BaseModel):
 
 
 class SuspectedCause(BaseModel):
-    """Gestructureerde weergave van een mogelijke oorzaak van ALS."""
+    """Structured representation of a suspected cause of ALS."""
 
     rank: int = Field(ge=1)
     name: str
@@ -55,7 +55,7 @@ class SuspectedCause(BaseModel):
 
 
 class AgentStepLog(BaseModel):
-    """Logregel van een uitgevoerde agentstap of tool-aanroep."""
+    """Log entry for an executed agent step or tool call."""
 
     step: str
     tool: str
@@ -66,12 +66,12 @@ class AgentStepLog(BaseModel):
 
 
 class ALSResearchReport(BaseModel):
-    """Volledig gestructureerd eindrapport van de ALS-onderzoeksagent."""
+    """Complete structured final report from the ALS research agent."""
 
     generated_at: str = Field(
         default_factory=lambda: datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S UTC")
     )
-    topic: str = "De 5 meest verdachte mogelijke oorzaken van ALS (Amyotrofische Laterale Sclerose)"
+    topic: str = "Top 5 Most Suspected Potential Causes of ALS (Amyotrophic Lateral Sclerosis)"
     queries_executed: list[str] = Field(default_factory=list)
     total_web_sources: int = 0
     total_scientific_sources: int = 0
@@ -79,7 +79,7 @@ class ALSResearchReport(BaseModel):
     top_causes: list[SuspectedCause] = Field(default_factory=list)
     steps: list[AgentStepLog] = Field(default_factory=list)
     disclaimer: str = (
-        "Let op: De exacte oorzaak van de meeste (sporadische) gevallen van ALS is "
-        "wetenschappelijk nog niet definitief vastgesteld. Dit overzicht is automatisch "
-        "samengesteld uit actuele openbare web- en literatuurbronnen en vormt geen medisch advies."
+        "Note: The exact cause of most (sporadic) cases of ALS has not yet been definitively "
+        "established scientifically. This overview is automatically compiled from current public "
+        "web and literature sources and does not constitute medical advice."
     )

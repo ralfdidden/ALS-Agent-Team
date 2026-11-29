@@ -1,4 +1,4 @@
-"""Pydantic v2 datamodellen voor gestructureerde JSON- en Markdown-uitvoer van de Bedlack-agent."""
+"""Pydantic v2 data models for structured JSON and Markdown output of the Bedlack agent."""
 
 from __future__ import annotations
 
@@ -9,7 +9,7 @@ from pydantic import BaseModel, Field
 
 
 class SourceDocument(BaseModel):
-    """Intern opgehaald brondocument uit het web, PubMed of ClinicalTrials.gov."""
+    """Internally fetched source document from the web, PubMed, or ClinicalTrials.gov."""
 
     title: str
     url: str
@@ -29,7 +29,7 @@ class SourceDocument(BaseModel):
 
 
 class SourceReference(BaseModel):
-    """Geverifieerde bronverwijzing voor eindgebruikers en andere agents."""
+    """Verified source reference for end users and downstream agents."""
 
     title: str
     url: str
@@ -40,7 +40,7 @@ class SourceReference(BaseModel):
 
 
 class ClinicalTrialInfo(BaseModel):
-    """Geregistreerde ST.A.R.- of R.O.A.R.-studie op ClinicalTrials.gov."""
+    """Registered ST.A.R. or R.O.A.R. clinical study on ClinicalTrials.gov."""
 
     nct_id: str
     title: str
@@ -50,7 +50,7 @@ class ClinicalTrialInfo(BaseModel):
 
 
 class ProgramOverview(BaseModel):
-    """Live opgehaalde kerngegevens van het ST.A.R.- en R.O.A.R.-programma van Dr. Bedlack."""
+    """Live-fetched core details from Dr. Bedlack's ST.A.R. and R.O.A.R. programs."""
 
     confirmed_reversals_count: int | None = None
     confirmed_count_source_url: str | None = None
@@ -61,11 +61,11 @@ class ProgramOverview(BaseModel):
 
 
 class ReversalEntry(BaseModel):
-    """Een publiek gedocumenteerde individuele ALS-reversal of geclusterde onderzoeksgroep."""
+    """A publicly documented individual ALS reversal or clustered research cohort."""
 
     id: str
     label: str
-    entry_type: Literal["individuele_casus", "geclusterd_cohort", "niet_publiek_dossier"]
+    entry_type: Literal["individual_case", "clustered_cohort", "non_public_dossier"]
     documented_cases_count: int | None = None
     cohort_note: str = ""
     primary_factor_category: str
@@ -77,7 +77,7 @@ class ReversalEntry(BaseModel):
 
 
 class AgentStepLog(BaseModel):
-    """Logregel van een uitgevoerde stap in de Bedlack-agent."""
+    """Log entry for an executed step in the Bedlack agent."""
 
     step: str
     tool: str
@@ -88,7 +88,7 @@ class AgentStepLog(BaseModel):
 
 
 class BedlackReversalsReport(BaseModel):
-    """Volledig machine- en mensleesbaar onderzoeksrapport voor andere agents en eindgebruikers."""
+    """Complete machine- and human-readable research report for downstream agents and end users."""
 
     schema_version: str = "1.0"
     agent_name: str = "bedlack_reversals"
@@ -97,10 +97,10 @@ class BedlackReversalsReport(BaseModel):
     )
     instructions_file: str
     data_policy: str = (
-        "Geen verzonnen data. Alle aantallen, casussen, cohortgroepen, klinische trials en "
-        "factoren zijn uitsluitend gebaseerd op live opgehaalde en geverifieerde openbare bronnen."
+        "No fabricated data. All counts, individual cases, cohort groups, clinical trials, and "
+        "associated factors are strictly based on live-fetched and verified public sources."
     )
-    topic: str = "Gedocumenteerde ALS-reversals van Dr. Richard Bedlack (Duke ALS Clinic / ST.A.R. / R.O.A.R.)"
+    topic: str = "Documented ALS Reversals by Dr. Richard Bedlack (Duke ALS Clinic / ST.A.R. / R.O.A.R.)"
     program_overview: ProgramOverview = Field(default_factory=ProgramOverview)
     reversals_overview: list[ReversalEntry] = Field(default_factory=list)
     clinical_trials: list[ClinicalTrialInfo] = Field(default_factory=list)
@@ -109,13 +109,13 @@ class BedlackReversalsReport(BaseModel):
     all_verified_sources: list[SourceReference] = Field(default_factory=list)
     steps: list[AgentStepLog] = Field(default_factory=list)
     privacy_and_overlap_note: str = (
-        "Individuele patiëntdossiers uit de Duke/ST.A.R.-database zijn om medische privacyredenen "
-        "(HIPAA) grotendeels niet afzonderlijk openbaar gepubliceerd. De aantallen in ST.A.R.-deelstudies "
-        "(zoals ST.A.R.-1, ST.A.R.-2 en StARLiTE) betreffen overlappende subgroepen binnen hetzelfde "
-        "totaal aantal bevestigde reversals en mogen niet bij elkaar worden opgeteld."
+        "Individual patient records in the Duke/ST.A.R. database are largely not published "
+        "individually due to medical privacy regulations (HIPAA). Counts in ST.A.R. substudies "
+        "(such as ST.A.R.-1, ST.A.R.-2, and StARLiTE) represent overlapping subgroups within the "
+        "same total pool of confirmed reversals and must not be added together."
     )
     disclaimer: str = (
-        "Medische kanttekening: Een statistische of casuïstische associatie tussen een supplement of "
-        "behandeling en een ALS-reversal bewijst geen oorzakelijk verband of werkzaamheid. Dit rapport "
-        "is uitsluitend informatief en vormt geen medisch advies."
+        "Medical Disclaimer: A statistical or case-level association between a supplement or "
+        "intervention and an ALS reversal does not prove causality or clinical efficacy. This "
+        "report is for informational purposes only and does not constitute medical advice."
     )

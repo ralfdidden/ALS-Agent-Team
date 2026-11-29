@@ -1,4 +1,4 @@
-"""Leest presentatie-, opmaak- en padconfiguratie uit agents/web_presentatie/instructies.md."""
+"""Reads presentation, formatting, and path configuration from agents/web_presentation/instructions.md."""
 
 from __future__ import annotations
 
@@ -8,12 +8,12 @@ from pathlib import Path
 
 AGENT_DIR = Path(__file__).resolve().parent
 REPO_ROOT = AGENT_DIR.parent.parent
-DEFAULT_INSTRUCTIONS_PATH = AGENT_DIR / "instructies.md"
+DEFAULT_INSTRUCTIONS_PATH = AGENT_DIR / "instructions.md"
 
 
 @dataclass(frozen=True)
 class PresentationConfig:
-    """Geparseerde instructies en configuratie uit instructies.md."""
+    """Parsed instructions and configuration loaded from instructions.md."""
 
     instructions_path: Path
     raw_text: str
@@ -65,29 +65,29 @@ def _resolve_path(raw_path: str) -> Path:
 
 
 def load_presentation_config(path: Path = DEFAULT_INSTRUCTIONS_PATH) -> PresentationConfig:
-    """Lees en parseer instructies.md als enkele bron van waarheid voor opmaak en paden."""
+    """Read and parse instructions.md as the single source of truth for layout and paths."""
     if not path.is_file():
-        raise FileNotFoundError(f"Instructiebestand niet gevonden: {path}")
+        raise FileNotFoundError(f"Instructions file not found: {path}")
 
     raw_text = path.read_text(encoding="utf-8")
-    page_kv = _extract_key_values(raw_text, "Paginaconfiguratie")
-    paths_kv = _extract_key_values(raw_text, "Invoer- en uitvoerpaden")
-    rules = _extract_bullets(raw_text, "Strikte redactionele regels")
+    page_kv = _extract_key_values(raw_text, "Page Configuration")
+    paths_kv = _extract_key_values(raw_text, "Input and Output Paths")
+    rules = _extract_bullets(raw_text, "Strict Editorial Rules")
 
     return PresentationConfig(
         instructions_path=path,
         raw_text=raw_text,
         page_title=page_kv.get(
-            "titel",
-            "ALS Onderzoeksoverzicht — Mogelijke Oorzaken & Gedocumenteerde Reversals",
+            "title",
+            "ALS Research Overview — Suspected Causes & Documented Reversals",
         ),
         page_subtitle=page_kv.get(
-            "subtitel",
-            "Gecombineerde weergave van de uitvoer van Agent 1 en Agent 2 zonder toegevoegde claims.",
+            "subtitle",
+            "Combined view of Agent 1 and Agent 2 outputs without added claims.",
         ),
-        language=page_kv.get("taal", "nl"),
-        causes_json_path=_resolve_path(paths_kv.get("oorzaken_json", "output/als_report.json")),
+        language=page_kv.get("language", "en"),
+        causes_json_path=_resolve_path(paths_kv.get("causes_json", "output/als_report.json")),
         reversals_json_path=_resolve_path(paths_kv.get("reversals_json", "output/bedlack_reversals.json")),
-        output_html_path=_resolve_path(paths_kv.get("uitvoer_html", "output/als_overzicht.html")),
+        output_html_path=_resolve_path(paths_kv.get("output_html", "output/als_overview.html")),
         editorial_rules=rules,
     )

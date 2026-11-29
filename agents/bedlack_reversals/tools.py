@@ -1,4 +1,4 @@
-"""Zelfstandige internettools voor de Bedlack ALS Reversals onderzoeksagent."""
+"""Standalone internet tools for the Bedlack ALS Reversals research agent."""
 
 from __future__ import annotations
 
@@ -20,7 +20,7 @@ USER_AGENT = (
 
 
 def extract_domain(url: str) -> str:
-    """Extraheer domeinnaam zonder 'www.'."""
+    """Extract a clean domain name without 'www.'."""
     try:
         return urlparse(url).netloc.lower().removeprefix("www.")
     except ValueError:
@@ -28,7 +28,7 @@ def extract_domain(url: str) -> str:
 
 
 def is_preferred_domain(domain: str, preferred_domains: tuple[str, ...]) -> bool:
-    """Controleer of het domein behoort tot de voorkeursbronnen uit instructies.md."""
+    """Check whether the domain belongs to the preferred sources in instructions.md."""
     return any(domain == pref or domain.endswith(f".{pref}") for pref in preferred_domains)
 
 
@@ -37,7 +37,7 @@ def _clean_whitespace(text: str) -> str:
 
 
 class OfficialSiteTool:
-    """Leest officiële startpagina's (zoals alsreversals.com) en extraheert live programmagegevens."""
+    """Fetches official seed pages (such as alsreversals.com) and extracts live program data."""
 
     def __init__(self, timeout: float = 12.0) -> None:
         self.timeout = timeout
@@ -46,7 +46,7 @@ class OfficialSiteTool:
         self,
         urls: tuple[str, ...],
     ) -> tuple[list[SourceDocument], ProgramOverview]:
-        """Haal alle officiële start-URL's op en parseer live teller, uitleg en ROAR-trials."""
+        """Fetch all official seed URLs and parse the live counter, explanations, and ROAR trials."""
         documents: list[SourceDocument] = []
         overview = ProgramOverview()
         headers = {
@@ -66,7 +66,7 @@ class OfficialSiteTool:
                 soup = BeautifulSoup(html, "html.parser")
                 title = _clean_whitespace(soup.title.get_text(" ", strip=True)) if soup.title else url
 
-                # Live teller op alsreversals.com (bijv. <div class="clb-counter-raw-number" akhi="66">)
+                # Live counter on alsreversals.com (e.g., <div class="clb-counter-raw-number" akhi="66">)
                 if overview.confirmed_reversals_count is None:
                     counter_el = soup.find(class_=re.compile(r"clb-counter-raw-number"))
                     if counter_el is not None:
@@ -79,13 +79,13 @@ class OfficialSiteTool:
                             overview.confirmed_reversals_count = int(str(raw_val))
                             overview.confirmed_count_source_url = url
 
-                # Parseer gestructureerde secties van ST.A.R. en R.O.A.R. pagina's
+                # Parse structured sections from ST.A.R. and R.O.A.R. pages
                 if "st-a-r-program" in url.lower():
                     self._parse_star_page(soup, overview)
                 if "r-o-a-r-program" in url.lower():
                     self._parse_roar_page(soup, overview)
 
-                # Schone hoofdtekst voor analyse
+                # Clean main body text for analysis
                 for tag in soup(["script", "style", "noscript", "nav", "footer", "header", "form"]):
                     tag.decompose()
                 root = soup.find("main") or soup.find("article") or soup.body or soup
@@ -111,7 +111,7 @@ class OfficialSiteTool:
 
     @staticmethod
     def _parse_star_page(soup: BeautifulSoup, overview: ProgramOverview) -> None:
-        """Extraheer live definitie, 4 mogelijke verklaringen en samenwerkingen van de ST.A.R.-pagina."""
+        """Extract the live definition, 4 proposed explanations, and collaborations from the ST.A.R. page."""
         main_el = soup.find("main") or soup.body or soup
         current_section: str | None = None
         definition_parts: list[str] = []
@@ -133,7 +133,6 @@ class OfficialSiteTool:
                     current_section = None
                 continue
 
-            # Sla tekst over die deel is van een geneste lijst als de ouder-tag al gepakt wordt
             if current_section == "definition" and el.name in ("p", "li"):
                 if txt not in definition_parts and len(txt) >= 15:
                     definition_parts.append(txt)
@@ -149,7 +148,7 @@ class OfficialSiteTool:
 
     @staticmethod
     def _parse_roar_page(soup: BeautifulSoup, overview: ProgramOverview) -> None:
-        """Extraheer genoemde R.O.A.R.-trials rechtstreeks van de officiële R.O.A.R.-pagina."""
+        """Extract listed R.O.A.R. trials directly from the official R.O.A.R. page."""
         skip_labels = {
             "about",
             "r.o.a.r. program",
@@ -174,7 +173,7 @@ class OfficialSiteTool:
 
 
 class PubMedTool:
-    """Raadpleegt NCBI PubMed E-utilities voor peer-reviewed artikelen en volledige abstracts."""
+    """Queries NCBI PubMed E-utilities for peer-reviewed articles and full abstracts."""
 
     ESEARCH_URL = "https://eutils.ncbi.nlm.nih.gov/entrez/eutils/esearch.fcgi"
     EFETCH_URL = "https://eutils.ncbi.nlm.nih.gov/entrez/eutils/efetch.fcgi"
@@ -183,7 +182,7 @@ class PubMedTool:
         self.timeout = timeout
 
     def search(self, query: str, max_results: int = 15) -> list[SourceDocument]:
-        """Zoek PubMed-artikelen en retourneer SourceDocument-objecten met abstracts."""
+        """Search PubMed articles and return SourceDocument objects with abstracts."""
         headers = {"User-Agent": USER_AGENT}
         with httpx.Client(timeout=self.timeout, headers=headers, follow_redirects=True) as client:
             s_resp = client.get(
@@ -252,7 +251,7 @@ class PubMedTool:
 
 
 class ClinicalTrialsTool:
-    """Raadpleegt ClinicalTrials.gov REST API v2 voor ST.A.R.- en R.O.A.R.-studies."""
+    """Queries the ClinicalTrials.gov REST API v2 for ST.A.R. and R.O.A.R. studies."""
 
     ENDPOINT = "https://clinicaltrials.gov/api/v2/studies"
 
@@ -260,7 +259,7 @@ class ClinicalTrialsTool:
         self.timeout = timeout
 
     def search(self, query: str, max_results: int = 15) -> tuple[list[ClinicalTrialInfo], list[SourceDocument]]:
-        """Zoek klinische trials en retourneer gestructureerde trial-info + SourceDocuments."""
+        """Search clinical trials and return structured trial info alongside SourceDocuments."""
         headers = {"User-Agent": USER_AGENT, "Accept": "application/json"}
         with httpx.Client(timeout=self.timeout, headers=headers, follow_redirects=True) as client:
             resp = client.get(
@@ -311,13 +310,13 @@ class ClinicalTrialsTool:
 
 
 class WebSearchTool:
-    """Zoekt live op het web via DDGS met automatische backend-fallback."""
+    """Searches the live web via DDGS with automatic backend fallback."""
 
     def __init__(self, timeout: int = 12) -> None:
         self.timeout = timeout
 
     def search(self, query: str, max_results: int = 7) -> list[SourceDocument]:
-        """Voer een live webzoekopdracht uit."""
+        """Run a live web search query."""
         raw_items: list[dict[str, object]] = []
         last_exc: Exception | None = None
         for idx, backend in enumerate(("auto", "brave", "yahoo", "duckduckgo")):
@@ -364,14 +363,14 @@ class WebSearchTool:
 
 
 class PageFetcherTool:
-    """Haalt schone hoofdtekst op van geselecteerde webpagina's uit zoekresultaten."""
+    """Fetches clean main body text from selected web search results."""
 
     def __init__(self, timeout: float = 10.0, max_chars: int = 8000) -> None:
         self.timeout = timeout
         self.max_chars = max_chars
 
     def fetch_text(self, url: str) -> str:
-        """Download een HTML-pagina en extraheer leesbare paragrafen."""
+        """Download an HTML page and extract readable paragraphs."""
         if url.lower().endswith(".pdf"):
             return ""
         headers = {
