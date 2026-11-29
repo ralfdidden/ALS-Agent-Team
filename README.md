@@ -1,56 +1,43 @@
 # ALS-Agent-Team
 
-A collection of standalone Python research agents for **ALS (Amyotrophic Lateral Sclerosis)** research, organized side by side in the `agents/` directory.
+A modular **ALS (Amyotrophic Lateral Sclerosis)** research and personal assistance workspace split cleanly into two independent subprojects:
+
+1. **`central/`** — The **Central Agent Network** (UC1–UC3 research agents + HTML overview generator).
+2. **`personal_agent/`** — The **Personal pALS Environment** (local privacy-first ALS Q&A web assistant that connects to central knowledge via a privacy-minimized hook).
 
 ## Project Structure
 
 ```text
 ALS-Agent-Team/
-├── agents/
-│   ├── als_causes/             # Agent 1: Top 5 most suspected potential causes of ALS
-│   │   ├── main.py
-│   │   ├── agent.py
-│   │   ├── tools.py
-│   │   ├── synthesizer.py
-│   │   ├── models.py
-│   │   └── renderer.py
-│   ├── bedlack_reversals/      # Agent 2: Documented ALS reversals (Dr. Richard Bedlack)
-│   │   ├── instructions.md     # System instructions and preferred sources
-│   │   ├── main.py
-│   │   ├── config.py
-│   │   ├── agent.py
-│   │   ├── tools.py
-│   │   ├── extractor.py
-│   │   ├── models.py
-│   │   └── exporter.py
-│   ├── correlation_analysis/   # Agent 3: Top-10 correlation ranking (causes vs. reversals)
-│   │   ├── instructions.md     # Anti-hallucination rules and input/output paths
-│   │   ├── main.py
-│   │   ├── config.py
-│   │   ├── agent.py
-│   │   ├── analyzer.py
-│   │   ├── models.py
-│   │   └── exporter.py
-│   └── web_presentation/       # Agent 4: Self-contained HTML overview generator
-│       ├── instructions.md     # Presentation rules and input/output paths
-│       ├── main.py
-│       ├── config.py
-│       ├── agent.py
-│       ├── models.py
-│       └── renderer.py
+├── central/                            # Block 2: Central Agent Network
+│   ├── README.md
+│   ├── agents/
+│   │   ├── uc1_als_causes/             # UC1: Retrieve ALS Internet Information (Probable Causes)
+│   │   ├── uc2_als_reversals/          # UC2: Retrieve ALS Reversal Internet Information
+│   │   ├── uc3_correlation_analysis/   # UC3: Correlate ALS & Reversal Sources (Top-10 ranking)
+│   │   └── web_presentation/           # Presentation layer: self-contained HTML overview (UC1–UC3)
+│   └── output/                         # Generated JSON, Markdown, and HTML reports (gitignored)
+├── personal_agent/                     # Personal pALS Environment (standalone subproject)
+│   ├── README.md                       # Setup & usage instructions
+│   ├── ARCHITECTURE.md                 # Top-level Mermaid Use Case Diagram (UC1–UC3)
+│   ├── run_personal_agent.bat          # Windows launcher for the local ALS Q&A web UI
+│   ├── app/
+│   │   ├── knowledge_client.py         # Privacy sanitizer + Central Knowledge hook / stub
+│   │   ├── server.py                   # Zero-dependency local HTTP server (Python stdlib)
+│   │   └── static/index.html           # Lightweight ALS Q&A web interface
+│   └── data/                           # Local personal data directory (gitignored)
 ├── docs/
-│   ├── ARCHITECTURE.md         # Top-level UML use-case architecture (Mermaid)
-│   └── index.html              # Published self-contained HTML overview
-├── output/                     # Generated JSON, Markdown, and HTML reports (gitignored)
+│   ├── ARCHITECTURE.md                 # Central Agent Network UML use-case architecture (Mermaid)
+│   └── index.html                      # Published self-contained HTML overview
 ├── requirements.txt
-├── run_all.bat                 # Windows one-click runner for all four agents
-├── run_all.sh                  # Linux/macOS/Chromebook runner for all four agents
+├── run_all.bat                         # Windows one-click runner for central/ (UC1–UC3 + Web)
+├── run_all.sh                          # Linux/macOS/Chromebook runner for central/ (UC1–UC3 + Web)
 └── .venv/
 ```
 
 ## Installation
 
-The shared `.venv` virtual environment holds all required packages. Both `run_all.bat` and `run_all.sh` automatically create `.venv` and install `requirements.txt` if missing. To set it up manually:
+The shared `.venv` virtual environment holds all packages needed by `central/`. Both `run_all.bat` and `run_all.sh` automatically create `.venv` and install `requirements.txt` if missing. (`personal_agent/` uses only the Python standard library.)
 
 **Windows (PowerShell / Command Prompt):**
 ```powershell
@@ -64,7 +51,7 @@ python3 -m venv .venv
 .venv/bin/pip install -r requirements.txt
 ```
 
-## Running the Full Pipeline
+## 1. Running the Central Agent Network (`central/`)
 
 **Windows:**
 ```cmd
@@ -77,51 +64,28 @@ Pass `--no-pause` when running non-interactively from a terminal (`run_all.bat -
 ./run_all.sh
 ```
 
-## Running Individual Agents
+### Individual Central Agents
+- **UC1 — Probable Causes:** `.venv/bin/python central/agents/uc1_als_causes/main.py` → `central/output/uc1_als_causes.json`
+- **UC2 — ALS Reversals:** `.venv/bin/python central/agents/uc2_als_reversals/main.py` → `central/output/uc2_als_reversals.json` & `.md`
+- **UC3 — Correlation Analysis:** `.venv/bin/python central/agents/uc3_correlation_analysis/main.py` → `central/output/uc3_correlation_analysis.json` & `.md`
+- **Web Presentation:** `.venv/bin/python central/agents/web_presentation/main.py` → `central/output/als_overview.html` (pass `--output docs/index.html` to update the published snapshot)
 
-### 1. ALS Causes Agent (`agents/als_causes/`)
-Searches the live web and PubMed for the **5 most suspected potential causes of ALS** and displays a structured report in the terminal (and optionally exports JSON).
+## 2. Running the Personal pALS Q&A Assistant (`personal_agent/`)
 
-```bash
-# Structured terminal view
-.venv/bin/python agents/als_causes/main.py
+Start the lightweight local web interface (no extra packages needed):
 
-# Full report as JSON or saved to file
-.venv/bin/python agents/als_causes/main.py --json
-.venv/bin/python agents/als_causes/main.py --output output/als_report.json
+**Windows:**
+```cmd
+personal_agent\run_personal_agent.bat
+```
+or:
+```powershell
+.venv\Scripts\python.exe personal_agent\app\server.py
 ```
 
-### 2. Bedlack ALS Reversals Agent (`agents/bedlack_reversals/`)
-Reads its system instructions and preferred sources from `agents/bedlack_reversals/instructions.md`, searches live for documented **ALS reversals investigated by Dr. Richard Bedlack** (Duke ALS Clinic, ST.A.R., R.O.A.R., ALSUntangled, PubMed, ClinicalTrials.gov) without fabricating data, and writes both JSON and Markdown outputs.
-
+**macOS / Linux / Chromebook:**
 ```bash
-.venv/bin/python agents/bedlack_reversals/main.py
+python3 personal_agent/app/server.py
 ```
 
-Output files:
-- `output/bedlack_reversals.json` (for downstream agents)
-- `output/bedlack_reversals.md` (for human reading)
-
-### 3. Correlation Analysis Agent (`agents/correlation_analysis/`)
-Reads `output/als_report.json` and `output/bedlack_reversals.json` according to `agents/correlation_analysis/instructions.md` and produces a strictly source-backed **Top-10 correlation ranking** between suspected ALS causes and documented reversals (explicitly noting that correlation does not imply causation).
-
-```bash
-.venv/bin/python agents/correlation_analysis/main.py
-```
-
-Output files:
-- `output/correlation_recovery.json` (for downstream agents)
-- `output/correlation_recovery.md` (for human reading)
-
-### 4. Web Presentation Agent (`agents/web_presentation/`)
-Reads `output/als_report.json`, `output/bedlack_reversals.json`, and `output/correlation_recovery.json` according to `agents/web_presentation/instructions.md` and builds a self-contained, interactive HTML overview page with source provenance and explicit data-gap notices.
-
-```bash
-.venv/bin/python agents/web_presentation/main.py
-
-# Optionally publish directly to docs/index.html
-.venv/bin/python agents/web_presentation/main.py --output docs/index.html
-```
-
-Output file:
-- `output/als_overview.html`
+Then open **http://127.0.0.1:8080** in your browser. See [personal_agent/README.md](personal_agent/README.md) and [personal_agent/ARCHITECTURE.md](personal_agent/ARCHITECTURE.md) for details.

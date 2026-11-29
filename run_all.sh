@@ -23,7 +23,7 @@ run_step() {
 }
 
 echo "============================================================"
-echo " ALS-Agent-Team - Running full 4-agent pipeline"
+echo " ALS-Agent-Team (Central) - Running UC1, UC2, UC3 + Web"
 echo "============================================================"
 
 if [ ! -x "$VENV_PYTHON" ]; then
@@ -41,18 +41,18 @@ if [ ! -x "$VENV_PYTHON" ]; then
     run_step "0/4 Installing packages (requirements.txt)" "$VENV_PIP" install -r requirements.txt
 fi
 
-run_step "1/4 Agent 1 (als_causes)" "$VENV_PYTHON" agents/als_causes/main.py --output output/als_report.json
-run_step "2/4 Agent 2 (bedlack_reversals)" "$VENV_PYTHON" agents/bedlack_reversals/main.py
-run_step "3/4 Agent 3 (correlation_analysis)" "$VENV_PYTHON" agents/correlation_analysis/main.py
-run_step "4/4 Agent 4 (web_presentation)" "$VENV_PYTHON" agents/web_presentation/main.py
+run_step "1/4 UC1 (uc1_als_causes)" "$VENV_PYTHON" central/agents/uc1_als_causes/main.py --output central/output/uc1_als_causes.json
+run_step "2/4 UC2 (uc2_als_reversals)" "$VENV_PYTHON" central/agents/uc2_als_reversals/main.py
+run_step "3/4 UC3 (uc3_correlation_analysis)" "$VENV_PYTHON" central/agents/uc3_correlation_analysis/main.py
+run_step "4/4 Presentation (web_presentation)" "$VENV_PYTHON" central/agents/web_presentation/main.py
 
 echo ""
 echo "============================================================"
-echo " All steps completed without errors! Updated output files:"
-echo "   - output/als_report.json"
-echo "   - output/bedlack_reversals.json"
-echo "   - output/bedlack_reversals.md"
-echo "   - output/correlation_recovery.json"
-echo "   - output/correlation_recovery.md"
-echo "   - output/als_overview.html"
+echo " All steps completed without errors! Updated central outputs:"
+echo "   - central/output/uc1_als_causes.json"
+echo "   - central/output/uc2_als_reversals.json"
+echo "   - central/output/uc2_als_reversals.md"
+echo "   - central/output/uc3_correlation_analysis.json"
+echo "   - central/output/uc3_correlation_analysis.md"
+echo "   - central/output/als_overview.html"
 echo "============================================================"

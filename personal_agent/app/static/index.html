@@ -1,0 +1,512 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Personal pALS Environment — ALS Q&amp;A Assistant</title>
+  <style>
+    :root {
+      --bg: #f5f7fa;
+      --surface: #ffffff;
+      --surface-soft: #f8fafc;
+      --ink: #0f172a;
+      --ink-secondary: #334155;
+      --muted: #64748b;
+      --border: #e2e8f0;
+      --teal: #0f766e;
+      --teal-soft: #f0fdfa;
+      --teal-border: #99f6e4;
+      --blue: #1d4ed8;
+      --blue-soft: #eff6ff;
+      --blue-border: #bfdbfe;
+      --amber: #b45309;
+      --amber-soft: #fffbeb;
+      --amber-border: #fde68a;
+      --radius: 14px;
+      --shadow: 0 1px 3px rgba(15, 23, 42, 0.06), 0 6px 18px rgba(15, 23, 42, 0.04);
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      background: var(--bg);
+      color: var(--ink);
+      line-height: 1.6;
+    }
+
+    .container {
+      max-width: 920px;
+      margin: 0 auto;
+      padding: 1.75rem 1.25rem 3.5rem;
+    }
+
+    header.hero {
+      background: linear-gradient(135deg, #0f172a 0%, #1e3a5f 60%, #0f766e 100%);
+      color: #ffffff;
+      border-radius: 18px;
+      padding: 1.75rem 2rem;
+      box-shadow: var(--shadow);
+      margin-bottom: 1.5rem;
+    }
+    .hero-top {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+      margin-bottom: 0.6rem;
+    }
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.4rem;
+      font-size: 0.76rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      padding: 0.25rem 0.7rem;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.16);
+      color: #ffffff;
+    }
+    .status-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #4ade80;
+      display: inline-block;
+    }
+    header.hero h1 {
+      margin: 0 0 0.4rem;
+      font-size: clamp(1.4rem, 2.5vw, 1.95rem);
+      letter-spacing: -0.02em;
+    }
+    header.hero p {
+      margin: 0;
+      color: rgba(255, 255, 255, 0.86);
+      font-size: 0.94rem;
+      max-width: 72ch;
+    }
+
+    .composer {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 1.25rem;
+      box-shadow: var(--shadow);
+      margin-bottom: 1.5rem;
+    }
+    .composer label {
+      display: block;
+      font-weight: 700;
+      font-size: 0.92rem;
+      margin-bottom: 0.5rem;
+    }
+    .input-row {
+      display: flex;
+      gap: 0.65rem;
+      flex-wrap: wrap;
+    }
+    .input-row textarea {
+      flex: 1 1 360px;
+      min-height: 68px;
+      resize: vertical;
+      padding: 0.75rem 0.9rem;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      font: inherit;
+      font-size: 0.96rem;
+      color: var(--ink);
+      background: var(--surface-soft);
+    }
+    .input-row textarea:focus {
+      outline: 2px solid var(--blue-border);
+      border-color: var(--blue);
+      background: #ffffff;
+    }
+    .btn-primary {
+      align-self: flex-end;
+      background: var(--teal);
+      color: #ffffff;
+      border: none;
+      border-radius: 10px;
+      padding: 0.75rem 1.35rem;
+      font-size: 0.94rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: background 0.15s ease;
+    }
+    .btn-primary:hover { background: #115e59; }
+    .btn-primary:disabled { opacity: 0.6; cursor: wait; }
+
+    .composer-meta {
+      margin-top: 0.85rem;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+      font-size: 0.84rem;
+      color: var(--ink-secondary);
+    }
+    .toggle-label {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.45rem;
+      cursor: pointer;
+      font-weight: 500;
+    }
+
+    .examples {
+      margin-top: 0.95rem;
+      padding-top: 0.85rem;
+      border-top: 1px solid var(--border);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.45rem;
+    }
+    .examples-label {
+      font-size: 0.78rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--muted);
+      margin-right: 0.25rem;
+    }
+    .chip-btn {
+      border: 1px solid var(--border);
+      background: var(--surface-soft);
+      color: var(--ink-secondary);
+      border-radius: 999px;
+      padding: 0.32rem 0.75rem;
+      font-size: 0.82rem;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .chip-btn:hover {
+      background: var(--teal-soft);
+      border-color: var(--teal-border);
+      color: var(--teal);
+    }
+
+    .feed {
+      display: flex;
+      flex-direction: column;
+      gap: 1.15rem;
+    }
+    .empty-state {
+      text-align: center;
+      padding: 2rem 1.25rem;
+      border: 1px dashed var(--border);
+      border-radius: var(--radius);
+      background: var(--surface);
+      color: var(--muted);
+      font-size: 0.92rem;
+    }
+
+    .qa-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-top: 4px solid var(--teal);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      overflow: hidden;
+    }
+    .qa-question {
+      padding: 0.95rem 1.25rem;
+      background: var(--surface-soft);
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+    }
+    .qa-question strong { font-size: 1rem; color: var(--ink); }
+    .mode-badge {
+      font-size: 0.74rem;
+      font-weight: 700;
+      padding: 0.18rem 0.55rem;
+      border-radius: 999px;
+      background: var(--blue-soft);
+      color: var(--blue);
+      border: 1px solid var(--blue-border);
+    }
+    .mode-badge.stub {
+      background: var(--amber-soft);
+      color: var(--amber);
+      border-color: var(--amber-border);
+    }
+
+    .qa-body {
+      padding: 1.15rem 1.25rem 1.25rem;
+      display: flex;
+      flex-direction: column;
+      gap: 1rem;
+    }
+    .qa-answer { margin: 0; font-size: 0.96rem; color: var(--ink); }
+
+    .section-block h3 {
+      margin: 0 0 0.4rem;
+      font-size: 0.78rem;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--muted);
+    }
+    .bullet-list {
+      margin: 0;
+      padding-left: 1.15rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.35rem;
+      font-size: 0.9rem;
+      color: var(--ink-secondary);
+    }
+    .source-tag {
+      display: inline-block;
+      font-size: 0.7rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      background: var(--teal-soft);
+      color: var(--teal);
+      border: 1px solid var(--teal-border);
+      border-radius: 5px;
+      padding: 0.05rem 0.4rem;
+      margin-right: 0.35rem;
+    }
+    a { color: var(--blue); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+
+    .caveat-box {
+      background: var(--amber-soft);
+      border: 1px solid var(--amber-border);
+      border-radius: 10px;
+      padding: 0.8rem 1rem;
+      color: #78350f;
+      font-size: 0.87rem;
+    }
+    .caveat-box h3 { color: var(--amber); }
+    .caveat-box .bullet-list { color: #78350f; }
+
+    .uc3-trace {
+      font-size: 0.8rem;
+      color: var(--muted);
+      background: var(--surface-soft);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 0.55rem 0.8rem;
+    }
+    .uc3-trace code {
+      color: var(--ink-secondary);
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    }
+
+    footer {
+      margin-top: 2rem;
+      font-size: 0.8rem;
+      color: var(--muted);
+      text-align: center;
+    }
+  </style>
+</head>
+<body>
+  <main class="container">
+    <header class="hero">
+      <div class="hero-top">
+        <span class="pill">Personal pALS Environment · Local Q&amp;A</span>
+        <span class="pill" id="connection-pill"><span class="status-dot"></span> Checking central hook...</span>
+      </div>
+      <h1>ALS Question &amp; Answer Assistant</h1>
+      <p>
+        Ask questions about ALS, probable causes, documented reversals, or recovery correlations (UC1).
+        Every answer highlights verifiable sources and uncertainties (UC2) and strips personal details
+        before querying the Central Agent Network (UC3).
+      </p>
+    </header>
+
+    <section class="composer" aria-label="Ask an ALS question">
+      <form id="qa-form">
+        <label for="question-input">Ask a question about ALS (UC1)</label>
+        <div class="input-row">
+          <textarea
+            id="question-input"
+            placeholder="Example: What are the most suspected causes of ALS, or what is known about IGFBP7 in ALS reversals?"
+            required
+          ></textarea>
+          <button type="submit" class="btn-primary" id="ask-btn">Ask Question</button>
+        </div>
+
+        <div class="composer-meta">
+          <label class="toggle-label">
+            <input type="checkbox" id="central-toggle" checked />
+            Forward privacy-minimized query to Central Knowledge (UC3)
+          </label>
+          <span>Personal data stays local in <code>personal_agent/data/</code> (gitignored).</span>
+        </div>
+      </form>
+
+      <div class="examples">
+        <span class="examples-label">Try asking:</span>
+        <button type="button" class="chip-btn" data-q="What are the top suspected causes of ALS?">Suspected causes of ALS</button>
+        <button type="button" class="chip-btn" data-q="What is currently known about ALS reversals?">Documented ALS reversals</button>
+        <button type="button" class="chip-btn" data-q="How do ALS causes correlate with recovery in the Top-10 ranking?">Top-10 recovery correlations</button>
+        <button type="button" class="chip-btn" data-q="What did clinical trials show about Lunasin?">Lunasin trial results</button>
+        <button type="button" class="chip-btn" data-q="What is the role of IGFBP7 in ALS reversals?">IGFBP7 genetic variant</button>
+      </div>
+    </section>
+
+    <section class="feed" id="qa-feed" aria-live="polite">
+      <div class="empty-state" id="empty-state">
+        Type a question above or click one of the example prompts to start an ALS Q&amp;A session.
+      </div>
+    </section>
+
+    <footer>
+      Personal pALS Environment (<code>personal_agent/</code>) · Informational tool only — not medical advice.
+    </footer>
+  </main>
+
+  <script>
+    (function () {
+      const form = document.getElementById('qa-form');
+      const input = document.getElementById('question-input');
+      const askBtn = document.getElementById('ask-btn');
+      const centralToggle = document.getElementById('central-toggle');
+      const feed = document.getElementById('qa-feed');
+      const emptyState = document.getElementById('empty-state');
+      const connPill = document.getElementById('connection-pill');
+
+      function esc(str) {
+        return String(str || '')
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;');
+      }
+
+      async function loadHealth() {
+        try {
+          const res = await fetch('/api/health');
+          const data = await res.json();
+          const label =
+            data.mode === 'central_local_hook'
+              ? 'Central Hook: Connected (local central/output)'
+              : data.mode === 'central_http_hook'
+                ? 'Central Hook: Remote HTTP configured'
+                : 'Central Hook: Local stub mode';
+          connPill.innerHTML = '<span class="status-dot"></span> ' + esc(label);
+        } catch (_err) {
+          connPill.textContent = 'Server status unavailable';
+        }
+      }
+
+      function renderCard(data) {
+        if (emptyState) emptyState.remove();
+
+        const isStub = data.mode !== 'central_local_hook';
+        const modeLabel =
+          data.mode === 'central_local_hook'
+            ? 'UC3 · Central Local Bridge'
+            : data.mode === 'central_http_stub'
+              ? 'UC3 · Central HTTP Stub'
+              : 'Local Stub';
+
+        const highlightsHtml = (data.highlights || []).length
+          ? `<div class="section-block">
+               <h3>Key Points</h3>
+               <ul class="bullet-list">${data.highlights.map((h) => `<li>${esc(h)}</li>`).join('')}</ul>
+             </div>`
+          : '';
+
+        const sourcesHtml = (data.sources || []).length
+          ? `<div class="section-block">
+               <h3>UC2 · Source Citations</h3>
+               <ul class="bullet-list">${data.sources
+                 .map(
+                   (s) =>
+                     `<li><span class="source-tag">${esc(s.origin)}</span><a href="${esc(s.url)}" target="_blank" rel="noopener noreferrer">${esc(s.title)} ↗</a></li>`
+                 )
+                 .join('')}</ul>
+             </div>`
+          : '';
+
+        const caveatsHtml = (data.caveats || []).length
+          ? `<div class="section-block caveat-box">
+               <h3>UC2 · Nuance, Uncertainties &amp; Disclaimer</h3>
+               <ul class="bullet-list">${data.caveats.map((c) => `<li>${esc(c)}</li>`).join('')}</ul>
+             </div>`
+          : '';
+
+        const traceHtml = `<div class="uc3-trace">
+          <strong>UC3 Privacy Boundary:</strong>
+          ${data.forwarded_to_central ? 'Forwarded sanitized query' : 'Kept strictly local (not forwarded)'}:
+          <code>${esc(data.sanitized_central_query)}</code>
+        </div>`;
+
+        const card = document.createElement('article');
+        card.className = 'qa-card';
+        card.innerHTML = `
+          <div class="qa-question">
+            <strong>${esc(data.question)}</strong>
+            <span class="mode-badge ${isStub ? 'stub' : ''}">${esc(modeLabel)}</span>
+          </div>
+          <div class="qa-body">
+            <p class="qa-answer">${esc(data.answer)}</p>
+            ${highlightsHtml}
+            ${sourcesHtml}
+            ${caveatsHtml}
+            ${traceHtml}
+          </div>
+        `;
+        feed.prepend(card);
+      }
+
+      async function submitQuestion(qText) {
+        const question = (qText || input.value).trim();
+        if (!question) return;
+        askBtn.disabled = true;
+        askBtn.textContent = 'Thinking...';
+        try {
+          const res = await fetch('/api/ask', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              question: question,
+              include_central: centralToggle.checked,
+            }),
+          });
+          const data = await res.json();
+          if (!res.ok) {
+            alert(data.error || 'Request failed.');
+          } else {
+            renderCard(data);
+            input.value = '';
+          }
+        } catch (err) {
+          alert('Could not reach the local Personal Agent server: ' + err);
+        } finally {
+          askBtn.disabled = false;
+          askBtn.textContent = 'Ask Question';
+        }
+      }
+
+      form.addEventListener('submit', (e) => {
+        e.preventDefault();
+        submitQuestion();
+      });
+
+      document.querySelectorAll('[data-q]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const q = btn.getAttribute('data-q') || '';
+          input.value = q;
+          submitQuestion(q);
+        });
+      });
+
+      loadHealth();
+    })();
+  </script>
+</body>
+</html>

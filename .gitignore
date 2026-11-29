@@ -4,4 +4,7 @@ __pycache__/
 *.egg-info/
 .env
 output/
+central/output/
+personal_agent/data/*
+!personal_agent/data/.gitkeep
 *.json
