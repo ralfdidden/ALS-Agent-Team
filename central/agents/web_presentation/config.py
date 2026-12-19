@@ -80,17 +80,17 @@ def load_presentation_config(path: Path = DEFAULT_INSTRUCTIONS_PATH) -> Presenta
         raw_text=raw_text,
         page_title=page_kv.get(
             "title",
-            "ALS Research Overview — Probable Causes (UC1), ALS Reversals (UC2) & Top-10 Correlations (UC3)",
+            "ALS Research Overview — Probable Causes, ALS Reversals & Top-10 Correlations",
         ),
         page_subtitle=page_kv.get(
             "subtitle",
-            "Combined view of UC1, UC2, and UC3 outputs without added claims.",
+            "Combined view of ALS Causes, ALS Reversals, and Correlation Analysis outputs without added claims.",
         ),
         language=page_kv.get("language", "en"),
-        causes_json_path=_resolve_path(paths_kv.get("causes_json", "output/uc1_als_causes.json")),
-        reversals_json_path=_resolve_path(paths_kv.get("reversals_json", "output/uc2_als_reversals.json")),
+        causes_json_path=_resolve_path(paths_kv.get("causes_json", "output/als_causes.json")),
+        reversals_json_path=_resolve_path(paths_kv.get("reversals_json", "output/als_reversals.json")),
         correlations_json_path=_resolve_path(
-            paths_kv.get("correlations_json", "output/uc3_correlation_analysis.json")
+            paths_kv.get("correlations_json", "output/correlation_analysis.json")
         ),
         output_html_path=_resolve_path(paths_kv.get("output_html", "output/als_overview.html")),
         editorial_rules=rules,

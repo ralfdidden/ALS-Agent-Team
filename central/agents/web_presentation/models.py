@@ -1,4 +1,4 @@
-"""Standalone Pydantic models for reading the JSON outputs of UC1, UC2, and UC3."""
+"""Standalone Pydantic models for reading the JSON outputs of ALS Causes, ALS Reversals, and Correlation Analysis."""
 
 from __future__ import annotations
 
@@ -81,7 +81,7 @@ class ReversalEntryItem(BaseModel):
 
 class ReversalsReportData(BaseModel):
     schema_version: str = "1.0"
-    agent_name: str = "uc2_als_reversals"
+    agent_name: str = "als_reversals"
     generated_at: str = "Unknown"
     data_policy: str = ""
     topic: str = "Documented ALS Reversals & Case Reports"
@@ -110,8 +110,8 @@ class CorrelationRankEntry(BaseModel):
     cause_or_factor: str
     category: str = ""
     intended_effect_on_reversal: str = ""
-    linked_uc1_cause: str = ""
-    linked_uc2_reversal: str = ""
+    linked_cause: str = ""
+    linked_reversal: str = ""
     substantiation: str = ""
     evidence_certainty_level: str = ""
     certainty_tier: str = "hypothetical"
@@ -122,7 +122,7 @@ class CorrelationRankEntry(BaseModel):
 
 class CorrelationReportData(BaseModel):
     schema_version: str = "1.0"
-    agent_name: str = "uc3_correlation_analysis"
+    agent_name: str = "correlation_analysis"
     generated_at: str = "Unknown"
     instructions_file: str = ""
     source_files: dict[str, str] = Field(default_factory=dict)

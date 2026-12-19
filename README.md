@@ -1,37 +1,47 @@
 # ALS-Agent-Team
 
-A modular **ALS (Amyotrophic Lateral Sclerosis)** research and personal assistance workspace split cleanly into two independent subprojects:
+A modular **ALS (Amyotrophic Lateral Sclerosis)** research and personal assistance workspace organized into two independent, specification-driven subprojects:
 
-1. **`central/`** — The **Central Agent Network** (UC1–UC3 research agents + HTML overview generator).
-2. **`personal_agent/`** — The **Personal pALS Environment** (local privacy-first ALS Q&A web assistant that connects to central knowledge via a privacy-minimized hook).
+1. **`central/`** — The **Central Agent Network** (domain-named research agents for probable ALS causes, documented ALS reversals, correlation analysis, and self-contained HTML web presentation).
+2. **`personal_agent/`** — The **Personal pALS Environment** (local, privacy-first assistant providing interactive ALS dialogue, private multi-format file/folder investigation, and a localhost web GUI).
+
+Every architectural level includes a concise, standardized `SPEC.md` (starting at [SPEC.md](SPEC.md)).
 
 ## Project Structure
 
 ```text
 ALS-Agent-Team/
-├── central/                            # Block 2: Central Agent Network
+├── SPEC.md                             # Root system specification & cross-cutting rules
+├── central/                            # Central Agent Network
+│   ├── SPEC.md                         # Central network orchestration & output contract
 │   ├── README.md
 │   ├── agents/
-│   │   ├── uc1_als_causes/             # UC1: Retrieve ALS Internet Information (Probable Causes)
-│   │   ├── uc2_als_reversals/          # UC2: Retrieve ALS Reversal Internet Information
-│   │   ├── uc3_correlation_analysis/   # UC3: Correlate ALS & Reversal Sources (Top-10 ranking)
-│   │   └── web_presentation/           # Presentation layer: self-contained HTML overview (UC1–UC3)
+│   │   ├── als_causes/                 # Investigates probable ALS causes & mechanisms (+ SPEC.md)
+│   │   ├── als_reversals/              # Retrieves documented ALS reversals & case reports (+ SPEC.md)
+│   │   ├── correlation_analysis/       # Correlates causes & reversals into Top-10 ranking (+ SPEC.md)
+│   │   └── web_presentation/           # Generates self-contained HTML5 overview (+ SPEC.md)
 │   └── output/                         # Generated JSON, Markdown, and HTML reports (gitignored)
 ├── personal_agent/                     # Personal pALS Environment (standalone subproject)
-│   ├── README.md                       # Setup & usage instructions
-│   ├── ARCHITECTURE.md                 # Top-level Mermaid Use Case Diagram (UC1–UC3)
-│   ├── run_personal_agent.bat          # Windows launcher for the local ALS Q&A web UI
-│   ├── app/
-│   │   ├── knowledge_client.py         # Privacy sanitizer + Central Knowledge hook / stub
-│   │   ├── server.py                   # Zero-dependency local HTTP server (Python stdlib)
-│   │   └── static/index.html           # Lightweight ALS Q&A web interface
+│   ├── SPEC.md                         # Personal environment overview & privacy boundaries
+│   ├── README.md                       # Setup & local testing instructions
+│   ├── ARCHITECTURE.md                 # Component & privacy-boundary Mermaid diagram
+│   ├── run_personal_agent.bat          # Windows launcher for the local web GUI
+│   ├── dialogue/                       # Interactive pALS dialogue & PII sanitizer (+ SPEC.md)
+│   │   └── knowledge_client.py         # Privacy sanitizer + Central Knowledge bridge / stub
+│   ├── private_data/                   # Private multi-format data investigation (+ SPEC.md)
+│   │   ├── document_analyzer.py        # Local parser & central-knowledge pattern comparator
+│   │   ├── drive_client.py             # Strict read-only Google Drive v3 client (GET-only)
+│   │   └── file_rules.py               # Unified allowlist & graceful skip rules
+│   ├── app/                            # Local Web GUI & HTTP server (+ SPEC.md)
+│   │   ├── server.py                   # Zero-dependency localhost HTTP server (Python stdlib)
+│   │   └── static/index.html           # Interactive ALS dialogue & private investigation UI
 │   └── data/                           # Local personal data directory (gitignored)
 ├── docs/
-│   ├── ARCHITECTURE.md                 # Central Agent Network UML use-case architecture (Mermaid)
+│   ├── ARCHITECTURE.md                 # System-wide Mermaid architecture overview
 │   └── index.html                      # Published self-contained HTML overview
 ├── requirements.txt
-├── run_all.bat                         # Windows one-click runner for central/ (UC1–UC3 + Web)
-├── run_all.sh                          # Linux/macOS/Chromebook runner for central/ (UC1–UC3 + Web)
+├── run_all.bat                         # Windows one-click runner for central/
+├── run_all.sh                          # Linux/macOS/Chromebook runner for central/
 └── .venv/
 ```
 
@@ -65,12 +75,12 @@ Pass `--no-pause` when running non-interactively from a terminal (`run_all.bat -
 ```
 
 ### Individual Central Agents
-- **UC1 — Probable Causes:** `.venv/bin/python central/agents/uc1_als_causes/main.py` → `central/output/uc1_als_causes.json`
-- **UC2 — ALS Reversals:** `.venv/bin/python central/agents/uc2_als_reversals/main.py` → `central/output/uc2_als_reversals.json` & `.md`
-- **UC3 — Correlation Analysis:** `.venv/bin/python central/agents/uc3_correlation_analysis/main.py` → `central/output/uc3_correlation_analysis.json` & `.md`
+- **ALS Causes:** `.venv/bin/python central/agents/als_causes/main.py` → `central/output/als_causes.json`
+- **ALS Reversals:** `.venv/bin/python central/agents/als_reversals/main.py` → `central/output/als_reversals.json` & `.md`
+- **Correlation Analysis:** `.venv/bin/python central/agents/correlation_analysis/main.py` → `central/output/correlation_analysis.json` & `.md`
 - **Web Presentation:** `.venv/bin/python central/agents/web_presentation/main.py` → `central/output/als_overview.html` (pass `--output docs/index.html` to update the published snapshot)
 
-## 2. Running the Personal pALS Q&A Assistant (`personal_agent/`)
+## 2. Running the Personal pALS Environment (`personal_agent/`)
 
 Start the lightweight local web interface (no extra packages needed):
 
@@ -88,4 +98,4 @@ or:
 python3 personal_agent/app/server.py
 ```
 
-Then open **http://127.0.0.1:8080** in your browser. See [personal_agent/README.md](personal_agent/README.md) and [personal_agent/ARCHITECTURE.md](personal_agent/ARCHITECTURE.md) for details.
+Then open **http://127.0.0.1:8080** in your browser. See [personal_agent/SPEC.md](personal_agent/SPEC.md), [personal_agent/README.md](personal_agent/README.md), and [personal_agent/ARCHITECTURE.md](personal_agent/ARCHITECTURE.md) for details.

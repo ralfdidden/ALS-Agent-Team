@@ -32,7 +32,7 @@ class PresentationBuildResult:
 
 
 class WebPresentationAgent:
-    """Standalone agent that converts UC1, UC2, and UC3 outputs into one readable HTML page."""
+    """Standalone agent that converts ALS Causes, ALS Reversals, and Correlation Analysis outputs into one readable HTML page."""
 
     def __init__(
         self,
@@ -124,7 +124,7 @@ class WebPresentationAgent:
         if causes_data is None:
             gaps.append(
                 DataGapNotice(
-                    section="UC1",
+                    section="ALS Causes",
                     item="Source file missing",
                     detail=f"File not found at {config.causes_json_path}.",
                 )
@@ -134,7 +134,7 @@ class WebPresentationAgent:
                 if not cause.sources:
                     gaps.append(
                         DataGapNotice(
-                            section="UC1",
+                            section="ALS Causes",
                             item=cause.name,
                             detail="No source links included in the JSON report.",
                         )
@@ -142,7 +142,7 @@ class WebPresentationAgent:
                 if cause.web_mentions == 0:
                     gaps.append(
                         DataGapNotice(
-                            section="UC1",
+                            section="ALS Causes",
                             item=cause.name,
                             detail=(
                                 f"Based exclusively on {cause.scientific_mentions} scientific "
@@ -154,7 +154,7 @@ class WebPresentationAgent:
         if reversals_data is None:
             gaps.append(
                 DataGapNotice(
-                    section="UC2",
+                    section="ALS Reversals",
                     item="Source file missing",
                     detail=f"File not found at {config.reversals_json_path}.",
                 )
@@ -171,7 +171,7 @@ class WebPresentationAgent:
             if missing_program_fields:
                 gaps.append(
                     DataGapNotice(
-                        section="UC2",
+                        section="ALS Reversals",
                         item="ST.A.R. program_overview fields",
                         detail=(
                             f"Not parsed in the source file ({', '.join(missing_program_fields)}); "
@@ -187,7 +187,7 @@ class WebPresentationAgent:
                 ):
                     gaps.append(
                         DataGapNotice(
-                            section="UC2",
+                            section="ALS Reversals",
                             item=entry.label,
                             detail=(
                                 "Individual reasons/interventions per patient are not publicly "
@@ -198,7 +198,7 @@ class WebPresentationAgent:
                 elif entry.documented_cases_count is None:
                     gaps.append(
                         DataGapNotice(
-                            section="UC2",
+                            section="ALS Reversals",
                             item=entry.label,
                             detail="Exact case count within this subcohort is omitted in the public abstract.",
                         )
@@ -206,7 +206,7 @@ class WebPresentationAgent:
                 if not entry.sources:
                     gaps.append(
                         DataGapNotice(
-                            section="UC2",
+                            section="ALS Reversals",
                             item=entry.label,
                             detail="No source links attached in the source file.",
                         )
@@ -215,7 +215,7 @@ class WebPresentationAgent:
         if correlations_data is None:
             gaps.append(
                 DataGapNotice(
-                    section="UC3",
+                    section="Correlation Analysis",
                     item="Correlation file missing",
                     detail=f"File not found at {config.correlations_json_path}.",
                 )
@@ -225,7 +225,7 @@ class WebPresentationAgent:
                 if item.certainty_tier in ("unknown", "refuted"):
                     gaps.append(
                         DataGapNotice(
-                            section="UC3",
+                            section="Correlation Analysis",
                             item=f"Rank #{item.rank}: {item.cause_or_factor}",
                             detail=item.evidence_certainty_level,
                         )
@@ -233,7 +233,7 @@ class WebPresentationAgent:
                 if not item.sources:
                     gaps.append(
                         DataGapNotice(
-                            section="UC3",
+                            section="Correlation Analysis",
                             item=f"Rank #{item.rank}: {item.cause_or_factor}",
                             detail="No source links attached in the correlation report.",
                         )

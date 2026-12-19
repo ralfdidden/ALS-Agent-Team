@@ -26,8 +26,8 @@ from agents.web_presentation.config import DEFAULT_INSTRUCTIONS_PATH  # noqa: E4
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(
         description=(
-            "Reads the JSON output of UC1 (ALS probable causes), UC2 (ALS reversals), "
-            "and UC3 (correlation analysis) and generates a clean, self-contained HTML web page "
+            "Reads the JSON output of ALS Causes (probable causes), ALS Reversals (documented reversals), "
+            "and Correlation Analysis (Top-10 ranking) and generates a clean, self-contained HTML web page "
             "(central/output/als_overview.html)."
         )
     )
@@ -41,19 +41,19 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         "--causes-json",
         type=Path,
         default=None,
-        help="Optional override path for UC1 JSON output.",
+        help="Optional override path for ALS Causes JSON output.",
     )
     parser.add_argument(
         "--reversals-json",
         type=Path,
         default=None,
-        help="Optional override path for UC2 JSON output.",
+        help="Optional override path for ALS Reversals JSON output.",
     )
     parser.add_argument(
         "--correlations-json",
         type=Path,
         default=None,
-        help="Optional override path for UC3 JSON output.",
+        help="Optional override path for Correlation Analysis JSON output.",
     )
     parser.add_argument(
         "--output",
@@ -98,11 +98,11 @@ def main(argv: list[str] | None = None) -> int:
         summary.add_column("Status / Count", style="green", ratio=4)
 
         summary.add_row(
-            "UC1 (ALS Probable Causes)",
+            "ALS Probable Causes",
             f"Loaded ({result.causes_count} causes)" if result.causes_loaded else "[yellow]Missing[/yellow]",
         )
         summary.add_row(
-            "UC2 (ALS Reversals)",
+            "ALS Reversals",
             (
                 f"Loaded ({result.reversals_entries_count} case/cohort entries, "
                 f"{result.clinical_trials_count} ClinicalTrials)"
@@ -111,7 +111,7 @@ def main(argv: list[str] | None = None) -> int:
             ),
         )
         summary.add_row(
-            "UC3 (Correlation Analysis)",
+            "Correlation Analysis",
             (
                 f"Loaded (Top-{result.correlations_count} correlations)"
                 if result.correlations_loaded

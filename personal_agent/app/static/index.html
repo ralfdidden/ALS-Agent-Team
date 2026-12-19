@@ -469,7 +469,7 @@
     .caveat-box h3 { color: var(--amber); margin: 0 0 0.4rem; font-size: 0.82rem; text-transform: uppercase; }
     .caveat-box .bullet-list { color: #78350f; }
 
-    .uc3-trace {
+    .privacy-trace {
       font-size: 0.8rem;
       color: var(--muted);
       background: var(--surface-soft);
@@ -477,7 +477,7 @@
       border-radius: 8px;
       padding: 0.55rem 0.8rem;
     }
-    .uc3-trace code {
+    .privacy-trace code {
       color: var(--ink-secondary);
       font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
     }
@@ -517,26 +517,26 @@
       </div>
       <h1>ALS Question &amp; Personal Document Assistant</h1>
       <p>
-        Ask questions about ALS (UC1) or locally analyze personal files and folders against the Central Knowledge
-        Base (UC4). Every output highlights verifiable sources and explicit nuance (UC2) while keeping raw personal
+        Have an interactive ALS dialogue or locally investigate personal files and folders against the Central Knowledge
+        Base. Every output highlights verifiable sources and explicit nuance while keeping raw personal
         documents strictly local and outside version control.
       </p>
     </header>
 
     <div class="tabs" role="tablist" aria-label="Personal Agent Modes">
       <button type="button" class="tab-btn active" data-tab="qa" role="tab" aria-selected="true">
-        1. Ask ALS Question (UC1–UC3)
+        1. Interactive ALS Dialogue
       </button>
       <button type="button" class="tab-btn" data-tab="analyze" role="tab" aria-selected="false">
-        2. Analyze Personal Files / Folder (UC4)
+        2. Investigate Private Files / Folder
       </button>
     </div>
 
-    <!-- TAB 1: UC1-UC3 Q&A -->
+    <!-- TAB 1: Interactive ALS Dialogue -->
     <div id="tab-qa">
       <section class="panel" aria-label="Ask an ALS question">
         <form id="qa-form">
-          <label class="field-label" for="question-input">Ask a question about ALS (UC1)</label>
+          <label class="field-label" for="question-input">Ask a question about ALS</label>
           <div class="input-row">
             <textarea
               id="question-input"
@@ -549,7 +549,7 @@
           <div class="composer-meta">
             <label class="toggle-label">
               <input type="checkbox" id="central-toggle" checked />
-              Forward privacy-minimized query to Central Knowledge (UC3)
+              Forward privacy-minimized query to Central Knowledge
             </label>
             <span>Personal data stays local in <code>personal_agent/data/</code> (gitignored).</span>
           </div>
@@ -572,10 +572,10 @@
       </section>
     </div>
 
-    <!-- TAB 2: UC4 Personal Document & Folder Analysis -->
+    <!-- TAB 2: Private Data Investigation -->
     <div id="tab-analyze" hidden>
       <section class="panel" aria-label="Provide personal files or folder for local analysis">
-        <h2>UC4 · Provide and Analyze Personal Files or Local Folder</h2>
+        <h2>Investigate Private Files or Folder Locally</h2>
         <div id="stale-server-banner" class="caveat-box" style="margin-bottom:0.9rem;" hidden>
           <strong>Server restart required:</strong> The currently running <code>personal_agent</code> server does not yet
           expose <code>/api/analyze</code>. Stop the existing server window (<code>Ctrl+C</code>) and restart
@@ -679,14 +679,14 @@
               <input type="checkbox" id="save-report-toggle" />
               Save local JSON analysis copy in <code>personal_agent/data/analyses/</code> (gitignored)
             </label>
-            <button type="submit" class="btn-primary btn-violet" id="analyze-btn">Start Local Analysis (UC4)</button>
+            <button type="submit" class="btn-primary btn-violet" id="analyze-btn">Start Local Investigation</button>
           </div>
         </form>
       </section>
 
       <section class="analysis-results" id="analysis-results" aria-live="polite">
         <div class="empty-state">
-          Add one or more files, a local folder path, or personal notes above and click <strong>Start Local Analysis (UC4)</strong>
+          Add one or more files, a local folder path, or personal notes above and click <strong>Start Local Investigation</strong>
           to view probable cause hypotheses, discussion options to slow ALS, central citations, and explicit caveats.
         </div>
       </section>
@@ -767,7 +767,7 @@
         }
       }
 
-      // --- UC1-UC3 Q&A ---
+      // --- Interactive ALS Dialogue ---
       const form = document.getElementById('qa-form');
       const input = document.getElementById('question-input');
       const askBtn = document.getElementById('ask-btn');
@@ -780,9 +780,9 @@
         const isStub = data.mode !== 'central_local_hook';
         const modeLabel =
           data.mode === 'central_local_hook'
-            ? 'UC3 · Central Local Bridge'
+            ? 'Central Local Bridge'
             : data.mode === 'central_http_stub'
-              ? 'UC3 · Central HTTP Stub'
+              ? 'Central HTTP Stub'
               : 'Local Stub';
 
         const highlightsHtml = (data.highlights || []).length
@@ -794,7 +794,7 @@
 
         const sourcesHtml = (data.sources || []).length
           ? `<div class="section-block">
-               <h3>UC2 · Source Citations</h3>
+               <h3>Source Citations</h3>
                <ul class="bullet-list">${data.sources
                  .map(
                    (s) =>
@@ -806,7 +806,7 @@
 
         const caveatsHtml = (data.caveats || []).length
           ? `<div class="caveat-box">
-               <h3>UC2 · Nuance, Uncertainties &amp; Disclaimer</h3>
+               <h3>Nuance, Uncertainties &amp; Disclaimer</h3>
                <ul class="bullet-list">${data.caveats.map((c) => `<li>${esc(c)}</li>`).join('')}</ul>
              </div>`
           : '';
@@ -823,8 +823,8 @@
             ${highlightsHtml}
             ${sourcesHtml}
             ${caveatsHtml}
-            <div class="uc3-trace">
-              <strong>UC3 Privacy Boundary:</strong>
+            <div class="privacy-trace">
+              <strong>Privacy Boundary:</strong>
               ${data.forwarded_to_central ? 'Forwarded sanitized query' : 'Kept strictly local (not forwarded)'}:
               <code>${esc(data.sanitized_central_query)}</code>
             </div>
@@ -871,7 +871,7 @@
         });
       });
 
-      // --- UC4 Document & Folder Analysis ---
+      // --- Private Data & Folder Investigation ---
       const fileInput = document.getElementById('file-input');
       const folderPickerInput = document.getElementById('folder-picker-input');
       const pickFilesBtn = document.getElementById('pick-files-btn');
@@ -1223,7 +1223,7 @@
           .join('');
 
         const savedNotice = r.saved_report_path
-          ? `<div class="uc3-trace"><strong>Local report saved (gitignored):</strong> <code>${esc(r.saved_report_path)}</code></div>`
+          ? `<div class="privacy-trace"><strong>Local report saved (gitignored):</strong> <code>${esc(r.saved_report_path)}</code></div>`
           : '';
 
         // 4. Nuance & Caveats
@@ -1252,7 +1252,7 @@
 
           <article class="result-section result-sources">
             <div class="card-head">
-              <h3>3. Source Citations &amp; Central Knowledge Comparison (UC2 / UC3)</h3>
+              <h3>3. Source Citations &amp; Central Knowledge Comparison</h3>
               <div style="display:flex;flex-wrap:wrap;gap:0.4rem;">
                 <span class="badge badge-teal">Included: ${esc(includedDocs.length)}</span>
                 <span class="badge ${skippedDocs.length ? 'badge-amber' : ''}">Skipped: ${esc(skippedDocs.length)}</span>
@@ -1262,8 +1262,8 @@
               </div>
             </div>
             <div class="card-body">
-              <div class="uc3-trace">
-                <strong>UC3 Privacy-Minimized Topic Query:</strong> <code>${esc(r.anonymized_topic_query)}</code>
+              <div class="privacy-trace">
+                <strong>Privacy-Minimized Topic Query:</strong> <code>${esc(r.anonymized_topic_query)}</code>
                 ${r.loaded_central_reports && r.loaded_central_reports.length
                   ? `<br /><strong>Loaded central reports:</strong> ${r.loaded_central_reports.map((p) => `<code>${esc(p)}</code>`).join(', ')}`
                   : ''}
@@ -1304,7 +1304,7 @@
 
           <article class="result-section result-caveats">
             <div class="card-head">
-              <h3>4. Nuance, Uncertainties &amp; Medical Disclaimer (UC2)</h3>
+              <h3>4. Nuance, Uncertainties &amp; Medical Disclaimer</h3>
               <span class="badge badge-amber">Correlation ≠ Causation</span>
             </div>
             <div class="card-body">
@@ -1416,7 +1416,7 @@
           alert('Could not run local document analysis: ' + err);
         } finally {
           analyzeBtn.disabled = false;
-          analyzeBtn.textContent = 'Start Local Analysis (UC4)';
+          analyzeBtn.textContent = 'Start Local Investigation';
         }
       });
 

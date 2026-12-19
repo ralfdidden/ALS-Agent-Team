@@ -68,13 +68,13 @@ def _render_causes_section(causes_data: CausesReportData | None) -> str:
         return """
         <section id="causes" class="domain-section domain-causes" data-section="causes">
           <div class="section-banner causes-banner">
-            <span class="section-kicker">UC1 · Probable Causes &amp; Risk Factors</span>
+            <span class="section-kicker">ALS Causes · Probable Causes &amp; Risk Factors</span>
             <h2>Suspected Causes and Risk Factors of ALS</h2>
           </div>
           <div class="callout callout-warn">
-            <strong>Source file unavailable:</strong> The output file from UC1 could not be loaded.
-            First run <code>.venv/bin/python central/agents/uc1_als_causes/main.py</code>
-            (or on Windows: <code>.venv\\Scripts\\python.exe central\\agents\\uc1_als_causes\\main.py</code>).
+            <strong>Source file unavailable:</strong> The output file from the ALS Causes agent could not be loaded.
+            First run <code>.venv/bin/python central/agents/als_causes/main.py</code>
+            (or on Windows: <code>.venv\\Scripts\\python.exe central\\agents\\als_causes\\main.py</code>).
           </div>
         </section>
         """
@@ -133,7 +133,7 @@ def _render_causes_section(causes_data: CausesReportData | None) -> str:
     <section id="causes" class="domain-section domain-causes" data-section="causes">
       <div class="section-banner causes-banner">
         <div>
-          <span class="section-kicker">UC1 · Probable Causes &amp; Risk Factors</span>
+          <span class="section-kicker">ALS Causes · Probable Causes &amp; Risk Factors</span>
           <h2>{_e(causes_data.topic)}</h2>
           <p class="section-meta">
             Report generated: <strong>{_e(causes_data.generated_at)}</strong> ·
@@ -261,13 +261,13 @@ def _render_reversals_section(reversals_data: ReversalsReportData | None) -> str
         return """
         <section id="reversals" class="domain-section domain-reversals" data-section="reversals">
           <div class="section-banner reversals-banner">
-            <span class="section-kicker">UC2 · ALS Reversals &amp; Case Reports</span>
+            <span class="section-kicker">ALS Reversals · Case Reports &amp; Cohorts</span>
             <h2>Documented ALS Reversals</h2>
           </div>
           <div class="callout callout-warn">
-            <strong>Source file unavailable:</strong> The output file from UC2 could not be loaded.
-            First run <code>.venv/bin/python central/agents/uc2_als_reversals/main.py</code>
-            (or on Windows: <code>.venv\\Scripts\\python.exe central\\agents\\uc2_als_reversals\\main.py</code>).
+            <strong>Source file unavailable:</strong> The output file from the ALS Reversals agent could not be loaded.
+            First run <code>.venv/bin/python central/agents/als_reversals/main.py</code>
+            (or on Windows: <code>.venv\\Scripts\\python.exe central\\agents\\als_reversals\\main.py</code>).
           </div>
         </section>
         """
@@ -359,7 +359,7 @@ def _render_reversals_section(reversals_data: ReversalsReportData | None) -> str
     <section id="reversals" class="domain-section domain-reversals" data-section="reversals">
       <div class="section-banner reversals-banner">
         <div>
-          <span class="section-kicker">UC2 · ALS Reversals &amp; Case Reports</span>
+          <span class="section-kicker">ALS Reversals · Case Reports &amp; Cohorts</span>
           <h2>{_e(reversals_data.topic)}</h2>
           <p class="section-meta">
             Report generated: <strong>{_e(reversals_data.generated_at)}</strong> ·
@@ -510,13 +510,13 @@ def _render_correlations_section(correlations_data: CorrelationReportData | None
         return """
         <section id="correlations" class="domain-section domain-correlations" data-section="correlations">
           <div class="section-banner correlations-banner">
-            <span class="section-kicker">UC3 · Correlation Analysis (Causes ↔ Recovery)</span>
+            <span class="section-kicker">Correlation Analysis · Causes ↔ Recovery</span>
             <h2>Top-10 Correlations for Recovery (Reversal)</h2>
           </div>
           <div class="callout callout-warn">
-            <strong>Source file unavailable:</strong> The output file from UC3 could not be loaded.
-            First run <code>.venv/bin/python central/agents/uc3_correlation_analysis/main.py</code>
-            (or on Windows: <code>.venv\\Scripts\\python.exe central\\agents\\uc3_correlation_analysis\\main.py</code>).
+            <strong>Source file unavailable:</strong> The output file from the Correlation Analysis agent could not be loaded.
+            First run <code>.venv/bin/python central/agents/correlation_analysis/main.py</code>
+            (or on Windows: <code>.venv\\Scripts\\python.exe central\\agents\\correlation_analysis\\main.py</code>).
           </div>
         </section>
         """
@@ -550,8 +550,8 @@ def _render_correlations_section(correlations_data: CorrelationReportData | None
                 item.cause_or_factor,
                 item.category,
                 item.intended_effect_on_reversal,
-                item.linked_uc1_cause,
-                item.linked_uc2_reversal,
+                item.linked_cause,
+                item.linked_reversal,
                 item.substantiation,
                 item.evidence_certainty_level,
                 *item.missing_or_hypothetical_notes,
@@ -592,12 +592,12 @@ def _render_correlations_section(correlations_data: CorrelationReportData | None
     <section id="correlations" class="domain-section domain-correlations" data-section="correlations">
       <div class="section-banner correlations-banner">
         <div>
-          <span class="section-kicker">UC3 · Correlation Analysis (Causes ↔ Recovery)</span>
+          <span class="section-kicker">Correlation Analysis · Causes ↔ Recovery</span>
           <h2>Top-{len(items)} Links Between ALS Causes and Documented Reversals</h2>
           <p class="section-meta">
             Report generated: <strong>{_e(correlations_data.generated_at)}</strong> ·
             Ranked by plausibility (1 to {len(items)}) ·
-            Sources: <strong>uc1_als_causes.json</strong> &amp; <strong>uc2_als_reversals.json</strong>
+            Sources: <strong>als_causes.json</strong> &amp; <strong>als_reversals.json</strong>
           </p>
         </div>
       </div>
@@ -666,9 +666,9 @@ def _render_correlation_card(
     if item.sources:
         src_items = []
         for src in item.sources:
-            is_uc1 = src.origin_agent in ("uc1_als_causes", "agent1_causes")
-            origin_label = "UC1" if is_uc1 else "UC2"
-            origin_cls = "src-tag-teal" if is_uc1 else "src-tag-blue"
+            is_causes = src.origin_agent == "als_causes"
+            origin_label = "ALS Causes" if is_causes else "ALS Reversals"
+            origin_cls = "src-tag-teal" if is_causes else "src-tag-blue"
             yr = f" ({src.year})" if src.year else ""
             ident = f' <code class="id-code">{_e(src.identifier)}</code>' if src.identifier else ""
             src_items.append(
@@ -698,12 +698,12 @@ def _render_correlation_card(
       <div class="card-body">
         <div class="two-col">
           <div class="card-block">
-            <h4>Linked UC1 Cause</h4>
-            <p>{_e(item.linked_uc1_cause) or '<span class="muted">Not linked.</span>'}</p>
+            <h4>Linked ALS Cause</h4>
+            <p>{_e(item.linked_cause) or '<span class="muted">Not linked.</span>'}</p>
           </div>
           <div class="card-block">
-            <h4>Linked UC2 Reversal</h4>
-            <p>{_e(item.linked_uc2_reversal) or '<span class="muted">Not linked.</span>'}</p>
+            <h4>Linked ALS Reversal</h4>
+            <p>{_e(item.linked_reversal) or '<span class="muted">Not linked.</span>'}</p>
           </div>
         </div>
 
@@ -757,7 +757,7 @@ def _render_trials_section(trials: list[ClinicalTrialItem]) -> str:
     <section id="trials" class="domain-section domain-trials" data-section="reversals">
       <div class="section-banner trials-banner">
         <div>
-          <span class="section-kicker">UC2 · ClinicalTrials.gov</span>
+          <span class="section-kicker">ALS Reversals · ClinicalTrials.gov</span>
           <h2>Registered ALS Reversal Studies</h2>
           <p class="section-meta">Directly from the reversals source file ({len(trials)} registered studies)</p>
         </div>
@@ -799,22 +799,22 @@ def _render_transparency_section(
 
     disclaimers: list[str] = []
     if reversals_data and reversals_data.data_policy:
-        disclaimers.append(f"<p><strong>Data Policy (UC2):</strong> {_e(reversals_data.data_policy)}</p>")
+        disclaimers.append(f"<p><strong>Data Policy (ALS Reversals):</strong> {_e(reversals_data.data_policy)}</p>")
     if correlations_data and correlations_data.data_policy:
-        disclaimers.append(f"<p><strong>Data Policy (UC3):</strong> {_e(correlations_data.data_policy)}</p>")
+        disclaimers.append(f"<p><strong>Data Policy (Correlation Analysis):</strong> {_e(correlations_data.data_policy)}</p>")
     if causes_data and causes_data.disclaimer:
-        disclaimers.append(f"<p><strong>UC1 Disclaimer:</strong> {_e(causes_data.disclaimer)}</p>")
+        disclaimers.append(f"<p><strong>ALS Causes Disclaimer:</strong> {_e(causes_data.disclaimer)}</p>")
     if reversals_data and reversals_data.disclaimer:
-        disclaimers.append(f"<p><strong>UC2 Disclaimer:</strong> {_e(reversals_data.disclaimer)}</p>")
+        disclaimers.append(f"<p><strong>ALS Reversals Disclaimer:</strong> {_e(reversals_data.disclaimer)}</p>")
     if correlations_data and correlations_data.disclaimer:
-        disclaimers.append(f"<p><strong>UC3 Disclaimer:</strong> {_e(correlations_data.disclaimer)}</p>")
+        disclaimers.append(f"<p><strong>Correlation Analysis Disclaimer:</strong> {_e(correlations_data.disclaimer)}</p>")
 
     limitations_html = ""
     if correlations_data and correlations_data.global_limitations:
         lim_items = "".join(f"<li>{_e(lim)}</li>" for lim in correlations_data.global_limitations)
         limitations_html = f"""
         <div class="info-card" style="margin-top: 1.1rem;">
-          <h3>Overarching Limitations from Correlation Analysis (UC3)</h3>
+          <h3>Overarching Limitations from Correlation Analysis</h3>
           <ul class="gap-list">{lim_items}</ul>
         </div>
         """
@@ -832,7 +832,7 @@ def _render_transparency_section(
             )
         all_sources_details = f"""
         <details class="sources-accordion">
-          <summary>View complete UC2 source list ({len(reversals_data.all_verified_sources)} sources)</summary>
+          <summary>View complete ALS Reversals source list ({len(reversals_data.all_verified_sources)} sources)</summary>
           <ul class="source-list">{''.join(items)}</ul>
         </details>
         """
@@ -844,7 +844,7 @@ def _render_transparency_section(
           <span class="section-kicker">Transparency &amp; Source Provenance</span>
           <h2>Data Gaps, Limitations, and Medical Disclaimer</h2>
           <p class="section-meta">
-            This page adds no extra medical claims beyond the verified outputs of UC1, UC2, and UC3.
+            This page adds no extra medical claims beyond the verified outputs of ALS Causes, ALS Reversals, and Correlation Analysis.
           </p>
         </div>
       </div>
@@ -860,9 +860,9 @@ def _render_transparency_section(
           {''.join(disclaimers) or '<p class="muted">No additional disclaimer recorded in the source files.</p>'}
           <div class="provenance-box">
             <div><strong>Instructions file:</strong> <code>{_e(config.instructions_path.name)}</code></div>
-            <div><strong>UC1 input:</strong> <code>{_e(config.causes_json_path.name)}</code> ({'loaded' if causes_data else 'missing'})</div>
-            <div><strong>UC2 input:</strong> <code>{_e(config.reversals_json_path.name)}</code> ({'loaded' if reversals_data else 'missing'})</div>
-            <div><strong>UC3 input:</strong> <code>{_e(config.correlations_json_path.name)}</code> ({'loaded' if correlations_data else 'missing'})</div>
+            <div><strong>ALS Causes input:</strong> <code>{_e(config.causes_json_path.name)}</code> ({'loaded' if causes_data else 'missing'})</div>
+            <div><strong>ALS Reversals input:</strong> <code>{_e(config.reversals_json_path.name)}</code> ({'loaded' if reversals_data else 'missing'})</div>
+            <div><strong>Correlation Analysis input:</strong> <code>{_e(config.correlations_json_path.name)}</code> ({'loaded' if correlations_data else 'missing'})</div>
           </div>
         </div>
       </div>
@@ -1554,12 +1554,12 @@ def render_html_page(
 
       <div class="kpi-grid">
         <div class="kpi-card">
-          <div class="kpi-label">UC1 · Probable Causes</div>
+          <div class="kpi-label">Probable Causes</div>
           <div class="kpi-value">Top {causes_count}</div>
           <div class="kpi-sub">{causes_sources_total} sources consulted</div>
         </div>
         <div class="kpi-card">
-          <div class="kpi-label">UC2 · Confirmed ALS Reversals</div>
+          <div class="kpi-label">Confirmed ALS Reversals</div>
           <div class="kpi-value">{_e(confirmed_reversals)}</div>
           <div class="kpi-sub">Primary registry via alsreversals.com</div>
         </div>
@@ -1569,7 +1569,7 @@ def render_html_page(
           <div class="kpi-sub">Includes explicitly non-public dossiers</div>
         </div>
         <div class="kpi-card">
-          <div class="kpi-label">UC3 · Recovery Correlations</div>
+          <div class="kpi-label">Recovery Correlations</div>
           <div class="kpi-value">Top {correlations_count}</div>
           <div class="kpi-sub">Ranked by plausibility</div>
         </div>
@@ -1589,7 +1589,7 @@ def render_html_page(
 
     <footer>
       <span>Generated by <strong>central/agents/web_presentation</strong> on {_e(built_at)}</span>
-      <span>Strictly based on <code>central/output/uc1_als_causes.json</code>, <code>central/output/uc2_als_reversals.json</code>, and <code>central/output/uc3_correlation_analysis.json</code></span>
+      <span>Strictly based on <code>central/output/als_causes.json</code>, <code>central/output/als_reversals.json</code>, and <code>central/output/correlation_analysis.json</code></span>
     </footer>
   </main>
 

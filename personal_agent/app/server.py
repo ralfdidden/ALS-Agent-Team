@@ -17,15 +17,15 @@ PERSONAL_ROOT = APP_DIR.parent
 if str(PERSONAL_ROOT) not in sys.path:
     sys.path.insert(0, str(PERSONAL_ROOT))
 
-from app.document_analyzer import PersonalDocumentAnalyzer, SUPPORTED_EXTENSIONS  # noqa: E402
-from app.drive_client import (  # noqa: E402
+from dialogue.knowledge_client import CentralKnowledgeClient, DEFAULT_CENTRAL_OUTPUT_DIR  # noqa: E402
+from private_data.document_analyzer import PersonalDocumentAnalyzer, SUPPORTED_EXTENSIONS  # noqa: E402
+from private_data.drive_client import (  # noqa: E402
     DriveConfigurationError,
     DriveReadOnlyViolationError,
     GoogleDriveReadOnlyClient,
     READONLY_SCOPE,
     load_drive_config,
 )
-from app.knowledge_client import CentralKnowledgeClient, DEFAULT_CENTRAL_OUTPUT_DIR  # noqa: E402
 
 MAX_REQUEST_BYTES = 25 * 1024 * 1024  # 25 MB request cap for multi-file uploads
 API_ENDPOINTS: tuple[str, ...] = (
@@ -288,7 +288,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument(
         "--central-url",
         default=None,
-        help="Optional future HTTP base URL for the Central Agent Network UC6 interface.",
+        help="Optional future HTTP base URL for the Central Agent Network knowledge query interface.",
     )
     return parser.parse_args(argv)
 

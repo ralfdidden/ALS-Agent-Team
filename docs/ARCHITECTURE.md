@@ -1,97 +1,112 @@
 # Architecture Overview — ALS-Agent-Team
 
-This document defines the top-level functional architecture of **Block 2: Central Agent Network** within the ALS-Agent-Team ecosystem. It establishes the system boundary, interacting actors, external information streams, and core use cases.
+This document defines the top-level system architecture of **ALS-Agent-Team**, showing the separation between the **Central Agent Network (`central/`)** and the **Personal pALS Environment (`personal_agent/`)**, their domain-named agents and components, external public information streams, and privacy boundaries.
 
-## Top-Level Use Case Diagram: Central Agent Network
+For detailed per-layer contracts, see [../SPEC.md](../SPEC.md), [../central/SPEC.md](../central/SPEC.md), and [../personal_agent/SPEC.md](../personal_agent/SPEC.md).
+
+## System Architecture Diagram
 
 ```mermaid
 flowchart LR
-    %% Primary human and system actors (outside the system boundary)
-    ActorAdmin["Administrator"]
-    ActorDoctor["Experienced Medical Doctor"]
-    ActorPALS["Personal pALS Environment"]
+    %% Human roles
+    Admin["Administrator"]
+    Doctor["Experienced Medical Doctor"]
+    PALS["pALS (Person Living with ALS)"]
 
-    %% System boundary: 2. Central Agent Network
-    subgraph CentralAgentNetwork["2. Central Agent Network"]
-        UC4(["UC4: Perform Administrator Tasks"])
-        UC5(["UC5: Perform Medical Doctor Tasks"])
-        UC6(["UC6: Connect Personal pALS Environment"])
+    %% Zone 1: Central Agent Network
+    subgraph Central["central/ — Central Agent Network"]
+        Causes["agents/als_causes\nProbable ALS Causes"]
+        Reversals["agents/als_reversals\nALS Reversals & Case Reports"]
+        Correl["agents/correlation_analysis\nTop-10 Correlation Analysis"]
+        WebPres["agents/web_presentation\nSelf-Contained HTML Overview"]
+        Out[("central/output/\nals_causes.json\nals_reversals.json/.md\ncorrelation_analysis.json/.md\nals_overview.html")]
 
-        UC3(["UC3: Correlate ALS and Reversal Sources"])
-        UC1(["UC1: Retrieve ALS Internet Information - Probable Causes"])
-        UC2(["UC2: Retrieve ALS Reversal Internet Information"])
-
-        UC4 -. "manages" .-> UC1
-        UC4 -. "manages" .-> UC2
-        UC4 -. "manages" .-> UC3
-        UC5 -. "reviews" .-> UC3
-        UC6 -. "queries" .-> UC3
-        UC3 -. "include" .-> UC1
-        UC3 -. "include" .-> UC2
+        Causes --> Out
+        Reversals --> Out
+        Out --> Correl --> Out
+        Out --> WebPres --> Out
     end
 
-    %% Secondary external actors / source signals (outside the system boundary)
-    subgraph ExternalSources["External Sources and Signals"]
-        SrcResearch["Research and publications: PubMed, systematic reviews"]
-        SrcClinical["Clinical expertise: ALS Centre Netherlands, guidelines"]
-        SrcTrials["Trials and treatments: ClinicalTrials.gov, trial results"]
-        SrcSupplements["Supplements and safety: Efficacy, interactions, side effects"]
-        SrcReversals["ALS reversals and case reports: Claims, case reports, ALS Untangled"]
-        SrcRegistries["Experiences and registries: pALS experiences, outcome data"]
+    %% External public scientific & clinical sources
+    subgraph Sources["External Public Sources & Signals"]
+        PubMed["Research & Publications\nPubMed, Europe PMC, systematic reviews"]
+        Clinical["Clinical Expertise\nALS Centre Netherlands, neurology guidelines"]
+        Trials["Trials & Treatments\nClinicalTrials.gov, ST.A.R. & R.O.A.R. trials"]
+        Supplements["Supplements & Safety\nEfficacy, interactions, side effects"]
+        ReversalReg["ALS Reversals & Case Reports\nalsreversals.com, ALSUntangled, case reports"]
+        Registries["Experiences & Registries\nPRO-ACT, National ALS Registry"]
     end
 
-    %% Actor-to-Use-Case associations
-    ActorAdmin --> UC4
-    ActorDoctor --> UC5
-    ActorPALS --> UC6
+    %% Zone 2: Personal pALS Environment
+    subgraph Personal["personal_agent/ — Personal pALS Environment (Local Only)"]
+        AppUI["app/\nWeb GUI & Local HTTP Server"]
+        Dialogue["dialogue/\nInteractive Dialogue & PII Sanitizer"]
+        PrivData["private_data/\nMulti-Format Analyzer & Read-Only Drive"]
+        LocalStore[("data/ (gitignored)\nPrivate Files, Cache & Saved Analyses")]
 
-    %% Use-Case-to-External-Source associations
-    UC1 --> SrcResearch
-    UC1 --> SrcClinical
-    UC1 --> SrcTrials
-    UC1 --> SrcSupplements
-    UC1 --> SrcRegistries
+        AppUI --> Dialogue
+        AppUI --> PrivData
+        PrivData --> LocalStore
+    end
 
-    UC2 --> SrcReversals
-    UC2 --> SrcTrials
-    UC2 --> SrcSupplements
-    UC2 --> SrcRegistries
+    %% Role & cross-zone interactions
+    Admin -. "orchestrates & configures" .-> Central
+    Doctor -. "reviews evidence & caveats" .-> Out
+    PALS --> AppUI
+
+    Causes --> PubMed & Clinical & Trials & Supplements & Registries
+    Reversals --> ReversalReg & Trials & Supplements & Registries
+
+    Dialogue -. "privacy-minimized lookup" .-> Out
+    PrivData -. "local comparison" .-> Out
 
     %% Accessible styling for light and dark themes
-    classDef actor fill:#e2e8f0,stroke:#334155,color:#0f172a,stroke-width:1.5px;
-    classDef usecase fill:#eff6ff,stroke:#1d4ed8,color:#0f172a,stroke-width:1.5px;
+    classDef role fill:#e2e8f0,stroke:#334155,color:#0f172a,stroke-width:1.5px;
+    classDef centralAgent fill:#eff6ff,stroke:#1d4ed8,color:#0f172a,stroke-width:1.5px;
+    classDef personalComp fill:#f5f3ff,stroke:#6d28d9,color:#0f172a,stroke-width:1.5px;
+    classDef store fill:#fffbeb,stroke:#b45309,color:#0f172a,stroke-width:1.5px;
     classDef source fill:#f0fdfa,stroke:#0f766e,color:#0f172a,stroke-width:1.5px;
 
-    class ActorAdmin,ActorDoctor,ActorPALS actor;
-    class UC1,UC2,UC3,UC4,UC5,UC6 usecase;
-    class SrcResearch,SrcClinical,SrcTrials,SrcSupplements,SrcReversals,SrcRegistries source;
+    class Admin,Doctor,PALS role;
+    class Causes,Reversals,Correl,WebPres centralAgent;
+    class AppUI,Dialogue,PrivData personalComp;
+    class Out,LocalStore store;
+    class PubMed,Clinical,Trials,Supplements,ReversalReg,Registries source;
 ```
 
-## Use Case Summary
+## Domain Agents & Components
 
-| ID | Name | Primary Actor | Involved Sources / Components | Brief Description |
+### Central Agent Network (`central/`)
+
+| Folder | Agent / Module | Specification | Primary Outputs | Responsibility |
 | --- | --- | --- | --- | --- |
-| **UC1** | Retrieve ALS Internet Information (Probable Causes) | Central Agent Network (triggered via UC3 / UC4) | Research & publications, Clinical expertise, Trials & treatments, Supplements & safety, Experiences & registries (`central/agents/uc1_als_causes/`) | Retrieves live web and literature information on ALS with a specific focus on suspected / probable causes, biological mechanisms, and risk factors. |
-| **UC2** | Retrieve ALS Reversal Internet Information | Central Agent Network (triggered via UC3 / UC4) | ALS reversals & case reports (general peer-reviewed case reports, ALS Untangled, and Dr. Bedlack / ST.A.R. & R.O.A.R. as primary registry), Trials & treatments, Supplements & safety, Experiences & registries (`central/agents/uc2_als_reversals/`) | Retrieves live documented ALS reversal claims, case reports, cohort studies, and clinical trials while preserving privacy boundaries and anti-hallucination rules. |
-| **UC3** | Correlate ALS & Reversal Sources | Central Agent Network (consumed by UC5 / UC6) | UC1 & UC2 structured outputs (`central/agents/uc3_correlation_analysis/`), HTML presentation layer (`central/agents/web_presentation/`) | Correlates findings across both ALS cause and ALS reversal streams to surface patterns and hypotheses, with the explicit scientific caveat that **correlation does not imply causation**. |
-| **UC4** | Perform Administrator Tasks | Administrator | Source registry, agent workflows, policy/guardrail rules, audit logs, system configuration | Provides an administrative interface to configure approved sources, orchestrate workflows, manage policies and logging, and maintain system operations. |
-| **UC5** | Perform Medical Doctor Tasks | Experienced Medical Doctor | UC3 correlated outputs, UC1/UC2 evidence dossiers, human-in-the-loop review interface | Provides a clinical review interface for scientific and medical interpretation, evidence grading, safety/interaction assessment, and expert human oversight. |
-| **UC6** | Connect Personal pALS Environment | Personal pALS Environment (Personal Agent) | Secure API / agent interface (`personal_agent/`, see [../personal_agent/ARCHITECTURE.md](../personal_agent/ARCHITECTURE.md)), UC3 correlated knowledge base, privacy boundary | Enables a person living with ALS (via their Personal Agent) to securely connect, exchange targeted privacy-minimized questions, and receive vetted, source-backed information. |
+| `central/agents/als_causes/` | `ALSCausesAgent` | [SPEC.md](../central/agents/als_causes/SPEC.md) | `central/output/als_causes.json` | Retrieves live web and PubMed/Europe PMC literature on suspected ALS causes, biological mechanisms, and risk factors. |
+| `central/agents/als_reversals/` | `ALSReversalsAgent` | [SPEC.md](../central/agents/als_reversals/SPEC.md) | `central/output/als_reversals.json`, `.md` | Retrieves live documented ALS reversals, ST.A.R./R.O.A.R. cohorts, ALSUntangled & peer-reviewed case reports, and ClinicalTrials.gov studies. |
+| `central/agents/correlation_analysis/` | `CorrelationAnalysisAgent` | [SPEC.md](../central/agents/correlation_analysis/SPEC.md) | `central/output/correlation_analysis.json`, `.md` | Cross-references `als_causes.json` and `als_reversals.json` into a strictly source-backed Top-10 plausibility ranking. |
+| `central/agents/web_presentation/` | `WebPresentationAgent` | [SPEC.md](../central/agents/web_presentation/SPEC.md) | `central/output/als_overview.html` (and `docs/index.html`) | Combines all three JSON outputs, audits data gaps, and renders a self-contained offline-capable HTML5 overview. |
+
+### Personal pALS Environment (`personal_agent/`)
+
+| Folder | Component | Specification | Responsibility |
+| --- | --- | --- | --- |
+| `personal_agent/dialogue/` | `CentralKnowledgeClient` & PII Sanitizer | [SPEC.md](../personal_agent/dialogue/SPEC.md) | Handles interactive ALS Q&A prompts, strips common personal identifiers, bridges to `central/output/`, and provides an offline local stub fallback. |
+| `personal_agent/private_data/` | `PersonalDocumentAnalyzer`, `GoogleDriveReadOnlyClient`, `file_rules` | [SPEC.md](../personal_agent/private_data/SPEC.md) | Parses private multi-format files/folders locally (PDF, Word, Excel, OpenDocument, Google Workspace exports, strictly read-only Google Drive folders) and compares detected themes against Central Knowledge. |
+| `personal_agent/app/` | Local HTTP Server & Web GUI (`server.py`, `static/index.html`) | [SPEC.md](../personal_agent/app/SPEC.md) | Serves the zero-dependency localhost web UI (`127.0.0.1:8080`) and JSON API endpoints (`/api/health`, `/api/ask`, `/api/analyze`, `/api/drive/config`, `/api/drive/list`). |
 
 ## External Sources & Signals
 
-The Central Agent Network grounds all retrieval and synthesis strictly in six external source categories:
+The Central Agent Network grounds all retrieval and synthesis strictly in six external public source categories:
 
-1. **Research & publications**: Peer-reviewed biomedical literature via PubMed, Europe PMC, and systematic reviews.
-2. **Clinical expertise**: Authoritative clinical centers and consensus guidelines, including ALS Centre Netherlands and international neurology guidelines.
-3. **Trials & treatments**: Registered clinical studies and published trial results via ClinicalTrials.gov (including ST.A.R. and R.O.A.R. studies).
-4. **Supplements & safety**: Evidence regarding efficacy, pharmacological interactions, contraindications, and side effects of supplements and off-label compounds.
-5. **ALS reversals & case reports**: Documented reversal registries (e.g., Duke ALS Clinic / `alsreversals.com`), individual case reports, claims, and independent ALSUntangled reviews.
-6. **Experiences & registries**: Patient-reported pALS experiences, longitudinal outcome data, and national/international ALS registries (e.g., PRO-ACT, National ALS Registry).
+1. **Research & publications:** Peer-reviewed biomedical literature via PubMed, Europe PMC, and systematic reviews.
+2. **Clinical expertise:** Authoritative clinical centers and consensus guidelines, including ALS Centre Netherlands and international neurology guidelines.
+3. **Trials & treatments:** Registered clinical studies and published trial results via ClinicalTrials.gov (including ST.A.R. and R.O.A.R. studies).
+4. **Supplements & safety:** Evidence regarding efficacy, pharmacological interactions, contraindications, and side effects of supplements and off-label compounds.
+5. **ALS reversals & case reports:** Documented reversal registries (e.g., Duke ALS Clinic / `alsreversals.com`), individual case reports, claims, and independent ALSUntangled reviews.
+6. **Experiences & registries:** Patient-reported pALS experiences, longitudinal outcome data, and national/international ALS registries (e.g., PRO-ACT, National ALS Registry).
 
 ## Architectural Guardrails
 
-- **Correlation is not causation**: Patterns identified in **UC3** between probable causes, interventions, and documented ALS reversals are treated strictly as research hypotheses rather than proven causal mechanisms or treatment recommendations.
-- **No fabricated data**: Every claim surfaced through **UC1–UC3** must trace back to verifiable live sources; non-public patient dossiers (HIPAA) are explicitly labeled as `Not publicly specified`.
-- **Human-in-the-loop oversight**: **UC5** ensures experienced medical professionals can review, annotate, and validate evidence strength and safety considerations before findings inform **UC6**.
-- **Privacy boundary**: **UC6** isolates personal pALS context inside the Personal pALS Environment so sensitive individual health data is never exposed to public registries or mixed into global source outputs.
+- **Correlation is not causation:** Patterns surfaced by `correlation_analysis` and `private_data` between probable causes, interventions, and documented ALS reversals are treated strictly as research hypotheses—never proven causal mechanisms or medical prescriptions.
+- **No fabricated data:** Every claim surfaced across `central/` must trace back to verifiable live sources; non-public patient dossiers (HIPAA) are explicitly labeled as `Not publicly specified`, and overlapping subcohorts are never summed.
+- **Human-in-the-loop oversight:** Experienced medical professionals and treating neurologists review evidence strength, caveats, and clinical safety before findings guide patient care.
+- **Strict local privacy boundary:** `personal_agent/` isolates personal pALS documents, notes, Drive tokens, and saved reports strictly inside local gitignored storage so individual health data never enters `central/` or version control.

@@ -1,1 +1,1 @@
-"""Personal pALS Environment — lightweight local ALS Q&A web application."""
+"""Personal pALS Environment — local web GUI and HTTP server."""
