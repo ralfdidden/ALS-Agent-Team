@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Personal pALS Environment — ALS Q&amp;A Assistant</title>
+  <title>Personal pALS Environment — ALS Q&amp;A &amp; Document Analysis</title>
   <style>
     :root {
       --bg: #f5f7fa;
@@ -19,9 +19,15 @@
       --blue: #1d4ed8;
       --blue-soft: #eff6ff;
       --blue-border: #bfdbfe;
+      --violet: #6d28d9;
+      --violet-soft: #f5f3ff;
+      --violet-border: #ddd6fe;
       --amber: #b45309;
       --amber-soft: #fffbeb;
       --amber-border: #fde68a;
+      --rose: #be123c;
+      --rose-soft: #fff1f2;
+      --rose-border: #fecdd3;
       --radius: 14px;
       --shadow: 0 1px 3px rgba(15, 23, 42, 0.06), 0 6px 18px rgba(15, 23, 42, 0.04);
     }
@@ -36,7 +42,7 @@
     }
 
     .container {
-      max-width: 920px;
+      max-width: 980px;
       margin: 0 auto;
       padding: 1.75rem 1.25rem 3.5rem;
     }
@@ -47,7 +53,7 @@
       border-radius: 18px;
       padding: 1.75rem 2rem;
       box-shadow: var(--shadow);
-      margin-bottom: 1.5rem;
+      margin-bottom: 1.25rem;
     }
     .hero-top {
       display: flex;
@@ -86,45 +92,192 @@
       margin: 0;
       color: rgba(255, 255, 255, 0.86);
       font-size: 0.94rem;
-      max-width: 72ch;
+      max-width: 78ch;
     }
 
-    .composer {
+    .tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+      margin-bottom: 1.25rem;
+    }
+    .tab-btn {
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--ink-secondary);
+      padding: 0.6rem 1.15rem;
+      border-radius: 999px;
+      font-size: 0.9rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .tab-btn:hover { background: var(--surface-soft); }
+    .tab-btn.active {
+      background: var(--ink);
+      color: #ffffff;
+      border-color: var(--ink);
+    }
+
+    .panel {
       background: var(--surface);
       border: 1px solid var(--border);
       border-radius: var(--radius);
-      padding: 1.25rem;
+      padding: 1.35rem;
       box-shadow: var(--shadow);
-      margin-bottom: 1.5rem;
+      margin-bottom: 1.4rem;
     }
-    .composer label {
+    .panel h2 {
+      margin: 0 0 0.35rem;
+      font-size: 1.18rem;
+      letter-spacing: -0.01em;
+    }
+    .panel-sub {
+      margin: 0 0 1rem;
+      color: var(--ink-secondary);
+      font-size: 0.9rem;
+    }
+
+    label.field-label {
       display: block;
       font-weight: 700;
-      font-size: 0.92rem;
-      margin-bottom: 0.5rem;
+      font-size: 0.88rem;
+      margin-bottom: 0.35rem;
+      color: var(--ink);
     }
+    .field-group { margin-bottom: 1rem; }
+    .field-hint {
+      font-size: 0.8rem;
+      color: var(--muted);
+      margin-top: 0.25rem;
+    }
+
     .input-row {
       display: flex;
       gap: 0.65rem;
       flex-wrap: wrap;
     }
-    .input-row textarea {
-      flex: 1 1 360px;
-      min-height: 68px;
-      resize: vertical;
-      padding: 0.75rem 0.9rem;
+    textarea, input[type="text"] {
+      width: 100%;
+      padding: 0.7rem 0.9rem;
       border: 1px solid var(--border);
       border-radius: 10px;
       font: inherit;
-      font-size: 0.96rem;
+      font-size: 0.94rem;
       color: var(--ink);
       background: var(--surface-soft);
     }
-    .input-row textarea:focus {
+    textarea { min-height: 70px; resize: vertical; }
+    .input-row textarea { flex: 1 1 360px; width: auto; }
+    textarea:focus, input[type="text"]:focus {
       outline: 2px solid var(--blue-border);
       border-color: var(--blue);
       background: #ffffff;
     }
+
+    .file-drop {
+      border: 2px dashed var(--teal-border);
+      background: var(--teal-soft);
+      border-radius: 12px;
+      padding: 1rem 1.15rem;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+    }
+    .drive-box {
+      border: 1px solid var(--blue-border);
+      background: var(--blue-soft);
+      border-radius: 12px;
+      padding: 1rem 1.15rem;
+    }
+    .drive-head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+      margin-bottom: 0.55rem;
+    }
+    .readonly-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.35rem;
+      font-size: 0.74rem;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      background: #ecfdf5;
+      color: #047857;
+      border: 1px solid #a7f3d0;
+      padding: 0.2rem 0.65rem;
+      border-radius: 999px;
+    }
+    .drive-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+      align-items: center;
+    }
+    .drive-row input[type="text"] {
+      flex: 1 1 280px;
+      width: auto;
+      background: #ffffff;
+    }
+    .drive-preview {
+      margin-top: 0.65rem;
+      font-size: 0.84rem;
+      color: var(--ink-secondary);
+    }
+    .file-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+    }
+    .btn-secondary {
+      border: 1px solid var(--teal-border);
+      background: #ffffff;
+      color: var(--teal);
+      border-radius: 8px;
+      padding: 0.5rem 0.9rem;
+      font-size: 0.86rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .btn-secondary:hover { background: #ccfbf1; }
+    .selected-files {
+      margin-top: 0.6rem;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.4rem;
+    }
+    .file-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.4rem;
+      font-size: 0.8rem;
+      background: var(--surface-soft);
+      border: 1px solid var(--border);
+      padding: 0.22rem 0.6rem;
+      border-radius: 999px;
+      color: var(--ink-secondary);
+    }
+    .file-chip button {
+      border: none;
+      background: none;
+      color: var(--muted);
+      cursor: pointer;
+      font-weight: 700;
+      padding: 0;
+    }
+
+    .two-col {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
+      gap: 1rem;
+    }
+
     .btn-primary {
       align-self: flex-end;
       background: var(--teal);
@@ -139,6 +292,8 @@
     }
     .btn-primary:hover { background: #115e59; }
     .btn-primary:disabled { opacity: 0.6; cursor: wait; }
+    .btn-violet { background: var(--violet); }
+    .btn-violet:hover { background: #5b21b6; }
 
     .composer-meta {
       margin-top: 0.85rem;
@@ -191,7 +346,7 @@
       color: var(--teal);
     }
 
-    .feed {
+    .feed, .analysis-results {
       display: flex;
       flex-direction: column;
       gap: 1.15rem;
@@ -206,7 +361,7 @@
       font-size: 0.92rem;
     }
 
-    .qa-card {
+    .qa-card, .result-section {
       background: var(--surface);
       border: 1px solid var(--border);
       border-top: 4px solid var(--teal);
@@ -214,7 +369,12 @@
       box-shadow: var(--shadow);
       overflow: hidden;
     }
-    .qa-question {
+    .result-causes { border-top-color: var(--teal); }
+    .result-suggestions { border-top-color: var(--violet); }
+    .result-sources { border-top-color: var(--blue); }
+    .result-caveats { border-top-color: var(--amber); background: #fffefa; }
+
+    .card-head {
       padding: 0.95rem 1.25rem;
       background: var(--surface-soft);
       border-bottom: 1px solid var(--border);
@@ -224,29 +384,48 @@
       justify-content: space-between;
       gap: 0.5rem;
     }
-    .qa-question strong { font-size: 1rem; color: var(--ink); }
-    .mode-badge {
-      font-size: 0.74rem;
-      font-weight: 700;
-      padding: 0.18rem 0.55rem;
-      border-radius: 999px;
-      background: var(--blue-soft);
-      color: var(--blue);
-      border: 1px solid var(--blue-border);
-    }
-    .mode-badge.stub {
-      background: var(--amber-soft);
-      color: var(--amber);
-      border-color: var(--amber-border);
-    }
-
-    .qa-body {
+    .card-head h3 { margin: 0; font-size: 1.02rem; }
+    .card-body {
       padding: 1.15rem 1.25rem 1.25rem;
       display: flex;
       flex-direction: column;
-      gap: 1rem;
+      gap: 0.95rem;
     }
-    .qa-answer { margin: 0; font-size: 0.96rem; color: var(--ink); }
+
+    .badge {
+      display: inline-block;
+      font-size: 0.74rem;
+      font-weight: 700;
+      padding: 0.18rem 0.58rem;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--surface-soft);
+      color: var(--ink-secondary);
+    }
+    .badge-teal { background: var(--teal-soft); color: var(--teal); border-color: var(--teal-border); }
+    .badge-blue { background: var(--blue-soft); color: var(--blue); border-color: var(--blue-border); }
+    .badge-violet { background: var(--violet-soft); color: var(--violet); border-color: var(--violet-border); }
+    .badge-amber { background: var(--amber-soft); color: var(--amber); border-color: var(--amber-border); }
+    .badge-rose { background: var(--rose-soft); color: var(--rose); border-color: var(--rose-border); }
+
+    .item-box {
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 0.9rem 1rem;
+      background: var(--surface-soft);
+    }
+    .item-box.highlight { background: var(--teal-soft); border-color: var(--teal-border); }
+    .item-box h4 {
+      margin: 0 0 0.35rem;
+      font-size: 0.96rem;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.45rem;
+    }
+    .item-box p { margin: 0.3rem 0; font-size: 0.9rem; color: var(--ink-secondary); }
+    .item-caveat { font-size: 0.83rem !important; color: var(--amber) !important; font-weight: 500; }
+    .item-prompt { font-size: 0.86rem !important; color: var(--blue) !important; }
 
     .section-block h3 {
       margin: 0 0 0.4rem;
@@ -283,11 +462,11 @@
       background: var(--amber-soft);
       border: 1px solid var(--amber-border);
       border-radius: 10px;
-      padding: 0.8rem 1rem;
+      padding: 0.85rem 1rem;
       color: #78350f;
-      font-size: 0.87rem;
+      font-size: 0.88rem;
     }
-    .caveat-box h3 { color: var(--amber); }
+    .caveat-box h3 { color: var(--amber); margin: 0 0 0.4rem; font-size: 0.82rem; text-transform: uppercase; }
     .caveat-box .bullet-list { color: #78350f; }
 
     .uc3-trace {
@@ -303,6 +482,24 @@
       font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
     }
 
+    table.doc-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.84rem;
+    }
+    table.doc-table th, table.doc-table td {
+      text-align: left;
+      padding: 0.5rem 0.65rem;
+      border-bottom: 1px solid var(--border);
+      vertical-align: top;
+    }
+    table.doc-table th {
+      font-size: 0.74rem;
+      text-transform: uppercase;
+      color: var(--muted);
+      background: var(--surface-soft);
+    }
+
     footer {
       margin-top: 2rem;
       font-size: 0.8rem;
@@ -315,69 +512,212 @@
   <main class="container">
     <header class="hero">
       <div class="hero-top">
-        <span class="pill">Personal pALS Environment · Local Q&amp;A</span>
+        <span class="pill">Personal pALS Environment · Local Assistant</span>
         <span class="pill" id="connection-pill"><span class="status-dot"></span> Checking central hook...</span>
       </div>
-      <h1>ALS Question &amp; Answer Assistant</h1>
+      <h1>ALS Question &amp; Personal Document Assistant</h1>
       <p>
-        Ask questions about ALS, probable causes, documented reversals, or recovery correlations (UC1).
-        Every answer highlights verifiable sources and uncertainties (UC2) and strips personal details
-        before querying the Central Agent Network (UC3).
+        Ask questions about ALS (UC1) or locally analyze personal files and folders against the Central Knowledge
+        Base (UC4). Every output highlights verifiable sources and explicit nuance (UC2) while keeping raw personal
+        documents strictly local and outside version control.
       </p>
     </header>
 
-    <section class="composer" aria-label="Ask an ALS question">
-      <form id="qa-form">
-        <label for="question-input">Ask a question about ALS (UC1)</label>
-        <div class="input-row">
-          <textarea
-            id="question-input"
-            placeholder="Example: What are the most suspected causes of ALS, or what is known about IGFBP7 in ALS reversals?"
-            required
-          ></textarea>
-          <button type="submit" class="btn-primary" id="ask-btn">Ask Question</button>
+    <div class="tabs" role="tablist" aria-label="Personal Agent Modes">
+      <button type="button" class="tab-btn active" data-tab="qa" role="tab" aria-selected="true">
+        1. Ask ALS Question (UC1–UC3)
+      </button>
+      <button type="button" class="tab-btn" data-tab="analyze" role="tab" aria-selected="false">
+        2. Analyze Personal Files / Folder (UC4)
+      </button>
+    </div>
+
+    <!-- TAB 1: UC1-UC3 Q&A -->
+    <div id="tab-qa">
+      <section class="panel" aria-label="Ask an ALS question">
+        <form id="qa-form">
+          <label class="field-label" for="question-input">Ask a question about ALS (UC1)</label>
+          <div class="input-row">
+            <textarea
+              id="question-input"
+              placeholder="Example: What are the most suspected causes of ALS, or what is known about IGFBP7 in ALS reversals?"
+              required
+            ></textarea>
+            <button type="submit" class="btn-primary" id="ask-btn">Ask Question</button>
+          </div>
+
+          <div class="composer-meta">
+            <label class="toggle-label">
+              <input type="checkbox" id="central-toggle" checked />
+              Forward privacy-minimized query to Central Knowledge (UC3)
+            </label>
+            <span>Personal data stays local in <code>personal_agent/data/</code> (gitignored).</span>
+          </div>
+        </form>
+
+        <div class="examples">
+          <span class="examples-label">Try asking:</span>
+          <button type="button" class="chip-btn" data-q="What are the top suspected causes of ALS?">Suspected causes of ALS</button>
+          <button type="button" class="chip-btn" data-q="What is currently known about ALS reversals?">Documented ALS reversals</button>
+          <button type="button" class="chip-btn" data-q="How do ALS causes correlate with recovery in the Top-10 ranking?">Top-10 recovery correlations</button>
+          <button type="button" class="chip-btn" data-q="What did clinical trials show about Lunasin?">Lunasin trial results</button>
+          <button type="button" class="chip-btn" data-q="What is the role of IGFBP7 in ALS reversals?">IGFBP7 genetic variant</button>
         </div>
+      </section>
 
-        <div class="composer-meta">
-          <label class="toggle-label">
-            <input type="checkbox" id="central-toggle" checked />
-            Forward privacy-minimized query to Central Knowledge (UC3)
-          </label>
-          <span>Personal data stays local in <code>personal_agent/data/</code> (gitignored).</span>
+      <section class="feed" id="qa-feed" aria-live="polite">
+        <div class="empty-state" id="empty-state">
+          Type a question above or click one of the example prompts to start an ALS Q&amp;A session.
         </div>
-      </form>
+      </section>
+    </div>
 
-      <div class="examples">
-        <span class="examples-label">Try asking:</span>
-        <button type="button" class="chip-btn" data-q="What are the top suspected causes of ALS?">Suspected causes of ALS</button>
-        <button type="button" class="chip-btn" data-q="What is currently known about ALS reversals?">Documented ALS reversals</button>
-        <button type="button" class="chip-btn" data-q="How do ALS causes correlate with recovery in the Top-10 ranking?">Top-10 recovery correlations</button>
-        <button type="button" class="chip-btn" data-q="What did clinical trials show about Lunasin?">Lunasin trial results</button>
-        <button type="button" class="chip-btn" data-q="What is the role of IGFBP7 in ALS reversals?">IGFBP7 genetic variant</button>
-      </div>
-    </section>
+    <!-- TAB 2: UC4 Personal Document & Folder Analysis -->
+    <div id="tab-analyze" hidden>
+      <section class="panel" aria-label="Provide personal files or folder for local analysis">
+        <h2>UC4 · Provide and Analyze Personal Files or Local Folder</h2>
+        <div id="stale-server-banner" class="caveat-box" style="margin-bottom:0.9rem;" hidden>
+          <strong>Server restart required:</strong> The currently running <code>personal_agent</code> server does not yet
+          expose <code>/api/analyze</code>. Stop the existing server window (<code>Ctrl+C</code>) and restart
+          <code>personal_agent\run_personal_agent.bat</code> (or <code>.venv\Scripts\python.exe personal_agent\app\server.py</code>).
+        </div>
+        <p class="panel-sub">
+          Supported allowlist: <strong>PDF</strong> (<code>.pdf</code>), <strong>Excel</strong> (<code>.xlsx</code>/<code>.xls</code>),
+          <strong>Word</strong> (<code>.docx</code>/<code>.doc</code>), and <strong>Google Docs / Sheets / Slides</strong>
+          formats &amp; exports (<code>.gdoc</code>/<code>.gsheet</code>/<code>.gslides</code>/<code>.pptx</code>/<code>.odt</code>/<code>.ods</code>/<code>.odp</code>).
+          Temporary files (<code>~$...</code>), hidden/system files (<code>.DS_Store</code>, <code>Thumbs.db</code>),
+          unsupported extensions, and unreadable files are skipped cleanly without stopping the analysis.
+        </p>
 
-    <section class="feed" id="qa-feed" aria-live="polite">
-      <div class="empty-state" id="empty-state">
-        Type a question above or click one of the example prompts to start an ALS Q&amp;A session.
-      </div>
-    </section>
+        <form id="analyze-form">
+          <div class="field-group">
+            <label class="toggle-label" style="background:var(--surface-soft);border:1px solid var(--border);border-radius:10px;padding:0.6rem 0.85rem;width:100%;">
+              <input type="checkbox" id="include-subfolders-toggle" checked />
+              <span>
+                <strong>Include subfolders</strong> (recursive scan enabled by default for local folders and Google Drive folders, with paginated Drive listing)
+              </span>
+            </label>
+          </div>
+
+          <div class="field-group">
+            <label class="field-label">1. Select personal files or a folder from your computer</label>
+            <div class="file-drop">
+              <div>
+                <strong>Local file / folder upload</strong>
+                <div class="field-hint">Allowed: PDF (.pdf), Excel (.xlsx/.xls), Word (.docx/.doc), Google Docs/Sheets/Slides formats/exports (.pptx, .odt, .ods, .odp, .gdoc, .gsheet, .gslides). Other or temporary files are skipped automatically.</div>
+              </div>
+              <div class="file-actions">
+                <input
+                  type="file"
+                  id="file-input"
+                  multiple
+                  hidden
+                />
+                <input type="file" id="folder-picker-input" webkitdirectory multiple hidden />
+                <button type="button" class="btn-secondary" id="pick-files-btn">Choose Files</button>
+                <button type="button" class="btn-secondary" id="pick-folder-btn">Choose Folder</button>
+              </div>
+            </div>
+            <div class="selected-files" id="selected-files"></div>
+          </div>
+
+          <div class="field-group">
+            <label class="field-label">2. Or choose a Google Drive folder (strictly read-only)</label>
+            <div class="drive-box">
+              <div class="drive-head">
+                <strong>Google Drive Folder Selector</strong>
+                <span class="readonly-pill" title="Only https://www.googleapis.com/auth/drive.readonly is allowed; all write requests are blocked in backend.">
+                  Read-Only Enforced · drive.readonly
+                </span>
+              </div>
+              <div class="drive-row">
+                <input
+                  type="text"
+                  id="drive-folder-input"
+                  placeholder="Paste Google Drive folder URL (https://drive.google.com/drive/folders/...) or Folder ID"
+                />
+                <button type="button" class="btn-secondary" id="drive-picker-btn">Pick Drive Folder</button>
+                <button type="button" class="btn-secondary" id="drive-preview-btn">Preview Files (Read-Only)</button>
+              </div>
+              <div class="field-hint" id="drive-status-hint">
+                Strict read-only scope (<code>https://www.googleapis.com/auth/drive.readonly</code>): files (PDF, Word, Excel, Google Docs/Sheets/Slides) are only read locally for analysis; no writes or edits to Google Drive are permitted. Configure via <code>personal_agent/.env</code> (see <code>.env.example</code>).
+              </div>
+              <div class="drive-preview" id="drive-preview" hidden></div>
+            </div>
+          </div>
+
+          <div class="two-col">
+            <div class="field-group">
+              <label class="field-label" for="folder-path-input">3. Or enter a local folder path (optional)</label>
+              <input
+                type="text"
+                id="folder-path-input"
+                placeholder="e.g. personal_agent/data/my_records or C:\Users\...\ALS_Notes"
+              />
+              <div class="field-hint">Read locally by the Python server; files in <code>personal_agent/data/</code> are excluded from Git.</div>
+            </div>
+
+            <div class="field-group">
+              <label class="field-label" for="google-links-input">4. Individual Google Docs / Sheets / Slides links (optional)</label>
+              <textarea
+                id="google-links-input"
+                placeholder="Paste one Google Doc/Sheet/Slide link per line (metadata only; use the Drive folder selector above or export as PDF/DOCX/XLSX for full local text reading)"
+              ></textarea>
+            </div>
+          </div>
+
+          <div class="field-group">
+            <label class="field-label" for="notes-input">5. Additional personal notes or copied excerpts (optional)</label>
+            <textarea
+              id="notes-input"
+              placeholder="Optional: paste lab notes, genetic panel terms, supplement lists, or clinical questions to include in the local comparison..."
+            ></textarea>
+          </div>
+
+          <div class="composer-meta">
+            <label class="toggle-label">
+              <input type="checkbox" id="save-report-toggle" />
+              Save local JSON analysis copy in <code>personal_agent/data/analyses/</code> (gitignored)
+            </label>
+            <button type="submit" class="btn-primary btn-violet" id="analyze-btn">Start Local Analysis (UC4)</button>
+          </div>
+        </form>
+      </section>
+
+      <section class="analysis-results" id="analysis-results" aria-live="polite">
+        <div class="empty-state">
+          Add one or more files, a local folder path, or personal notes above and click <strong>Start Local Analysis (UC4)</strong>
+          to view probable cause hypotheses, discussion options to slow ALS, central citations, and explicit caveats.
+        </div>
+      </section>
+    </div>
 
     <footer>
-      Personal pALS Environment (<code>personal_agent/</code>) · Informational tool only — not medical advice.
+      Personal pALS Environment (<code>personal_agent/</code>) · Strictly local personal processing · Informational only — not medical advice or diagnosis.
     </footer>
   </main>
 
   <script>
     (function () {
-      const form = document.getElementById('qa-form');
-      const input = document.getElementById('question-input');
-      const askBtn = document.getElementById('ask-btn');
-      const centralToggle = document.getElementById('central-toggle');
-      const feed = document.getElementById('qa-feed');
-      const emptyState = document.getElementById('empty-state');
-      const connPill = document.getElementById('connection-pill');
+      // Tab switching
+      const tabButtons = document.querySelectorAll('[data-tab]');
+      const tabQa = document.getElementById('tab-qa');
+      const tabAnalyze = document.getElementById('tab-analyze');
+      tabButtons.forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const target = btn.getAttribute('data-tab');
+          tabButtons.forEach((b) => {
+            const active = b === btn;
+            b.classList.toggle('active', active);
+            b.setAttribute('aria-selected', String(active));
+          });
+          tabQa.hidden = target !== 'qa';
+          tabAnalyze.hidden = target !== 'analyze';
+        });
+      });
 
+      const connPill = document.getElementById('connection-pill');
+      const staleServerBanner = document.getElementById('stale-server-banner');
       function esc(str) {
         return String(str || '')
           .replace(/&/g, '&amp;')
@@ -386,10 +726,31 @@
           .replace(/"/g, '&quot;');
       }
 
+      async function parseApiJson(res, endpoint) {
+        const rawText = await res.text();
+        const contentType = (res.headers.get('content-type') || '').toLowerCase();
+        if (!contentType.includes('application/json')) {
+          const looksHtml = rawText.trim().startsWith('<');
+          const hint = looksHtml
+            ? `The running server returned HTML (HTTP ${res.status}) instead of JSON for ${endpoint}. Please restart personal_agent/app/server.py so the latest API routes are active.`
+            : `Unexpected non-JSON response (HTTP ${res.status}) from ${endpoint}: ${rawText.slice(0, 180)}`;
+          return { _nonJsonError: hint };
+        }
+        try {
+          return JSON.parse(rawText || '{}');
+        } catch (err) {
+          return { _nonJsonError: `Invalid JSON returned from ${endpoint} (HTTP ${res.status}): ${err}` };
+        }
+      }
+
       async function loadHealth() {
         try {
           const res = await fetch('/api/health');
-          const data = await res.json();
+          const data = await parseApiJson(res, '/api/health');
+          if (data._nonJsonError) {
+            connPill.textContent = 'Server returned non-JSON health response';
+            return;
+          }
           const label =
             data.mode === 'central_local_hook'
               ? 'Central Hook: Connected (local central/output)'
@@ -397,14 +758,25 @@
                 ? 'Central Hook: Remote HTTP configured'
                 : 'Central Hook: Local stub mode';
           connPill.innerHTML = '<span class="status-dot"></span> ' + esc(label);
+          const endpoints = Array.isArray(data.api_endpoints) ? data.api_endpoints : [];
+          if (staleServerBanner) {
+            staleServerBanner.hidden = endpoints.includes('/api/analyze');
+          }
         } catch (_err) {
           connPill.textContent = 'Server status unavailable';
         }
       }
 
-      function renderCard(data) {
-        if (emptyState) emptyState.remove();
+      // --- UC1-UC3 Q&A ---
+      const form = document.getElementById('qa-form');
+      const input = document.getElementById('question-input');
+      const askBtn = document.getElementById('ask-btn');
+      const centralToggle = document.getElementById('central-toggle');
+      const feed = document.getElementById('qa-feed');
+      const emptyState = document.getElementById('empty-state');
 
+      function renderQaCard(data) {
+        if (emptyState) emptyState.remove();
         const isStub = data.mode !== 'central_local_hook';
         const modeLabel =
           data.mode === 'central_local_hook'
@@ -433,31 +805,29 @@
           : '';
 
         const caveatsHtml = (data.caveats || []).length
-          ? `<div class="section-block caveat-box">
+          ? `<div class="caveat-box">
                <h3>UC2 · Nuance, Uncertainties &amp; Disclaimer</h3>
                <ul class="bullet-list">${data.caveats.map((c) => `<li>${esc(c)}</li>`).join('')}</ul>
              </div>`
           : '';
 
-        const traceHtml = `<div class="uc3-trace">
-          <strong>UC3 Privacy Boundary:</strong>
-          ${data.forwarded_to_central ? 'Forwarded sanitized query' : 'Kept strictly local (not forwarded)'}:
-          <code>${esc(data.sanitized_central_query)}</code>
-        </div>`;
-
         const card = document.createElement('article');
         card.className = 'qa-card';
         card.innerHTML = `
-          <div class="qa-question">
-            <strong>${esc(data.question)}</strong>
-            <span class="mode-badge ${isStub ? 'stub' : ''}">${esc(modeLabel)}</span>
+          <div class="card-head">
+            <h3>${esc(data.question)}</h3>
+            <span class="badge ${isStub ? 'badge-amber' : 'badge-blue'}">${esc(modeLabel)}</span>
           </div>
-          <div class="qa-body">
-            <p class="qa-answer">${esc(data.answer)}</p>
+          <div class="card-body">
+            <p style="margin:0;">${esc(data.answer)}</p>
             ${highlightsHtml}
             ${sourcesHtml}
             ${caveatsHtml}
-            ${traceHtml}
+            <div class="uc3-trace">
+              <strong>UC3 Privacy Boundary:</strong>
+              ${data.forwarded_to_central ? 'Forwarded sanitized query' : 'Kept strictly local (not forwarded)'}:
+              <code>${esc(data.sanitized_central_query)}</code>
+            </div>
           </div>
         `;
         feed.prepend(card);
@@ -472,16 +842,13 @@
           const res = await fetch('/api/ask', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              question: question,
-              include_central: centralToggle.checked,
-            }),
+            body: JSON.stringify({ question, include_central: centralToggle.checked }),
           });
-          const data = await res.json();
-          if (!res.ok) {
-            alert(data.error || 'Request failed.');
-          } else {
-            renderCard(data);
+          const data = await parseApiJson(res, '/api/ask');
+          if (data._nonJsonError) alert(data._nonJsonError);
+          else if (!res.ok) alert(data.error || 'Request failed.');
+          else {
+            renderQaCard(data);
             input.value = '';
           }
         } catch (err) {
@@ -496,7 +863,6 @@
         e.preventDefault();
         submitQuestion();
       });
-
       document.querySelectorAll('[data-q]').forEach((btn) => {
         btn.addEventListener('click', () => {
           const q = btn.getAttribute('data-q') || '';
@@ -505,7 +871,557 @@
         });
       });
 
+      // --- UC4 Document & Folder Analysis ---
+      const fileInput = document.getElementById('file-input');
+      const folderPickerInput = document.getElementById('folder-picker-input');
+      const pickFilesBtn = document.getElementById('pick-files-btn');
+      const pickFolderBtn = document.getElementById('pick-folder-btn');
+      const selectedFilesEl = document.getElementById('selected-files');
+      const folderPathInput = document.getElementById('folder-path-input');
+      const driveFolderInput = document.getElementById('drive-folder-input');
+      const drivePickerBtn = document.getElementById('drive-picker-btn');
+      const drivePreviewBtn = document.getElementById('drive-preview-btn');
+      const driveStatusHint = document.getElementById('drive-status-hint');
+      const drivePreviewEl = document.getElementById('drive-preview');
+      const googleLinksInput = document.getElementById('google-links-input');
+      const notesInput = document.getElementById('notes-input');
+      const includeSubfoldersToggle = document.getElementById('include-subfolders-toggle');
+      const saveReportToggle = document.getElementById('save-report-toggle');
+      const analyzeForm = document.getElementById('analyze-form');
+      const analyzeBtn = document.getElementById('analyze-btn');
+      const resultsEl = document.getElementById('analysis-results');
+
+      // Each entry: { file: File, fromFolder: boolean }
+      let queuedFiles = [];
+      let driveConfig = null;
+      let sessionDriveToken = '';
+
+      async function loadDriveConfig() {
+        try {
+          const res = await fetch('/api/drive/config');
+          if (!res.ok) return;
+          driveConfig = await res.json();
+          if (driveConfig.default_folder && !driveFolderInput.value) {
+            driveFolderInput.value = driveConfig.default_folder;
+          }
+          const parts = ['Strict read-only scope (<code>' + esc(driveConfig.scope) + '</code>) enforced in backend.'];
+          if (driveConfig.backend_token_configured) {
+            parts.push('Local backend read-only token detected via <code>personal_agent/.env</code>.');
+          }
+          if (driveConfig.picker_configured) {
+            parts.push('Browser Google Picker configured.');
+          } else if (!driveConfig.backend_token_configured) {
+            parts.push('Copy <code>personal_agent/.env.example</code> to <code>personal_agent/.env</code> to enable Drive API access.');
+          }
+          driveStatusHint.innerHTML = parts.join(' ');
+        } catch (_err) {
+          // Keep default hint
+        }
+      }
+
+      function loadScriptOnce(src) {
+        return new Promise((resolve, reject) => {
+          if (document.querySelector(`script[src="${src}"]`)) {
+            resolve();
+            return;
+          }
+          const s = document.createElement('script');
+          s.src = src;
+          s.async = true;
+          s.onload = () => resolve();
+          s.onerror = () => reject(new Error('Failed to load ' + src));
+          document.head.appendChild(s);
+        });
+      }
+
+      drivePickerBtn.addEventListener('click', async () => {
+        if (!driveConfig || !driveConfig.picker_configured) {
+          alert(
+            'Google Picker requires GOOGLE_DRIVE_API_KEY and GOOGLE_DRIVE_CLIENT_ID in personal_agent/.env ' +
+            '(see personal_agent/.env.example). You can also paste a Google Drive folder URL or Folder ID directly.'
+          );
+          return;
+        }
+        try {
+          await loadScriptOnce('https://apis.google.com/js/api.js');
+          await loadScriptOnce('https://accounts.google.com/gsi/client');
+          await new Promise((resolve) => window.gapi.load('picker', resolve));
+
+          const tokenClient = window.google.accounts.oauth2.initTokenClient({
+            client_id: driveConfig.client_id,
+            scope: 'https://www.googleapis.com/auth/drive.readonly',
+            callback: (tokenResp) => {
+              if (!tokenResp || !tokenResp.access_token) return;
+              sessionDriveToken = tokenResp.access_token;
+              const docsView = new window.google.picker.DocsView(window.google.picker.ViewId.FOLDERS)
+                .setIncludeFolders(true)
+                .setSelectFolderEnabled(true);
+              const builder = new window.google.picker.PickerBuilder()
+                .addView(docsView)
+                .setOAuthToken(sessionDriveToken)
+                .setDeveloperKey(driveConfig.api_key)
+                .setTitle('Select a Google Drive Folder (Read-Only)')
+                .setCallback((pickData) => {
+                  if (pickData.action === window.google.picker.Action.PICKED && pickData.docs && pickData.docs.length) {
+                    const folder = pickData.docs[0];
+                    driveFolderInput.value = folder.id;
+                    drivePreviewEl.hidden = false;
+                    drivePreviewEl.innerHTML =
+                      `Selected read-only Drive folder: <strong>${esc(folder.name)}</strong> (<code>${esc(folder.id)}</code>). Click <em>Preview Files</em> or <em>Start Local Analysis</em>.`;
+                  }
+                });
+              if (driveConfig.app_id) builder.setAppId(driveConfig.app_id);
+              builder.build().setVisible(true);
+            },
+          });
+          tokenClient.requestAccessToken({ prompt: '' });
+        } catch (err) {
+          alert('Could not open Google Picker: ' + err);
+        }
+      });
+
+      drivePreviewBtn.addEventListener('click', async () => {
+        const driveFolder = driveFolderInput.value.trim();
+        if (!driveFolder) {
+          alert('Please enter a Google Drive folder URL or Folder ID first.');
+          return;
+        }
+        drivePreviewBtn.disabled = true;
+        drivePreviewBtn.textContent = 'Reading folder...';
+        drivePreviewEl.hidden = false;
+        drivePreviewEl.textContent = 'Listing files via read-only Google Drive API...';
+        try {
+          const includeSubfolders = includeSubfoldersToggle.checked;
+          const res = await fetch('/api/drive/list', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              drive_folder: driveFolder,
+              drive_access_token: sessionDriveToken || undefined,
+              include_subfolders: includeSubfolders,
+            }),
+          });
+          const data = await parseApiJson(res, '/api/drive/list');
+          if (data._nonJsonError || !res.ok) {
+            drivePreviewEl.innerHTML = `<span style="color:var(--rose);"><strong>Read-only Drive check:</strong> ${esc(data._nonJsonError || data.error || 'Could not list folder.')}</span>`;
+          } else {
+            const listItems = (data.files || [])
+              .map((f) => {
+                const badge = f.supported
+                  ? `<span class="badge badge-teal">${esc(f.export_extension ? 'Included · Export ' + f.export_extension : 'Included')}</span>`
+                  : `<span class="badge badge-amber">Skipped</span> <span style="font-size:0.82rem;color:var(--muted);">${esc(f.skip_reason || 'Unsupported format')}</span>`;
+                const displayPath = f.relative_path || f.name;
+                return `<li>${esc(displayPath)} ${badge}</li>`;
+              })
+              .join('');
+            const warningsHtml = (data.warnings || []).length
+              ? `<div style="margin-top:0.4rem;color:var(--amber);font-size:0.82rem;">${data.warnings.map((w) => esc(w)).join(' ')}</div>`
+              : '';
+            const modeText = data.include_subfolders ? 'subfolders included' : 'top-level only';
+            const foldersScanned = data.folders_scanned || 1;
+            const pagesFetched = data.pages_fetched || 1;
+            const incCount = data.included_count != null ? data.included_count : (data.files || []).filter((f) => f.supported).length;
+            const skipCount = data.skipped_count != null ? data.skipped_count : (data.files || []).length - incCount;
+            drivePreviewEl.innerHTML =
+              `<strong>Folder <code>${esc(data.folder_id)}</code></strong> ` +
+              `(Included: <strong>${esc(incCount)}</strong>, Skipped: <strong>${esc(skipCount)}</strong>, ${esc(foldersScanned)} folder(s), ${esc(pagesFetched)} API page(s), ${esc(modeText)}, scope <code>${esc(data.scope)}</code>):` +
+              warningsHtml +
+              (listItems ? `<ul class="bullet-list" style="margin-top:0.35rem;">${listItems}</ul>` : ' <em>No files found.</em>');
+          }
+        } catch (err) {
+          drivePreviewEl.textContent = 'Request failed: ' + err;
+        } finally {
+          drivePreviewBtn.disabled = false;
+          drivePreviewBtn.textContent = 'Preview Files (Read-Only)';
+        }
+      });
+
+      function isNestedFolderFile(entry) {
+        if (!entry.fromFolder) return false;
+        const rel = String(entry.file.webkitRelativePath || '').replace(/\\/g, '/');
+        return rel.split('/').filter(Boolean).length > 2;
+      }
+
+      function getActiveQueuedEntries() {
+        const includeSub = includeSubfoldersToggle.checked;
+        return queuedFiles.filter((entry) => includeSub || !isNestedFolderFile(entry));
+      }
+
+      function renderFileChips() {
+        selectedFilesEl.innerHTML = '';
+        const activeEntries = getActiveQueuedEntries();
+        const excludedCount = queuedFiles.length - activeEntries.length;
+
+        activeEntries.forEach((entry) => {
+          const chip = document.createElement('span');
+          chip.className = 'file-chip';
+          const label = entry.file.webkitRelativePath || entry.file.name;
+          chip.innerHTML = `${esc(label)} <button type="button" aria-label="Remove">&times;</button>`;
+          chip.querySelector('button').addEventListener('click', () => {
+            const idx = queuedFiles.indexOf(entry);
+            if (idx >= 0) queuedFiles.splice(idx, 1);
+            renderFileChips();
+          });
+          selectedFilesEl.appendChild(chip);
+        });
+
+        if (excludedCount > 0) {
+          const note = document.createElement('span');
+          note.className = 'badge badge-amber';
+          note.textContent = `${excludedCount} subfolder file(s) excluded while "Include subfolders" is off`;
+          selectedFilesEl.appendChild(note);
+        }
+      }
+
+      function addFiles(fileList, fromFolder) {
+        const existingKeys = new Set(
+          queuedFiles.map((entry) => `${entry.file.webkitRelativePath || entry.file.name}:${entry.file.size}`)
+        );
+        Array.from(fileList || []).forEach((f) => {
+          const key = `${f.webkitRelativePath || f.name}:${f.size}`;
+          if (!existingKeys.has(key)) {
+            queuedFiles.push({ file: f, fromFolder: Boolean(fromFolder) });
+            existingKeys.add(key);
+          }
+        });
+        renderFileChips();
+      }
+
+      includeSubfoldersToggle.addEventListener('change', () => {
+        renderFileChips();
+      });
+
+      pickFilesBtn.addEventListener('click', () => fileInput.click());
+      pickFolderBtn.addEventListener('click', () => folderPickerInput.click());
+      fileInput.addEventListener('change', () => {
+        addFiles(fileInput.files, false);
+        fileInput.value = '';
+      });
+      folderPickerInput.addEventListener('change', () => {
+        addFiles(folderPickerInput.files, true);
+        folderPickerInput.value = '';
+      });
+
+      function fileToBase64(file) {
+        return new Promise((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onload = () => {
+            const result = String(reader.result || '');
+            const commaIdx = result.indexOf(',');
+            resolve(commaIdx >= 0 ? result.slice(commaIdx + 1) : '');
+          };
+          reader.onerror = () => reject(reader.error || new Error('File read error'));
+          reader.readAsDataURL(file);
+        });
+      }
+
+      function renderAnalysisReport(r) {
+        const isLocalCentral = r.central_mode === 'central_local_hook';
+
+        // 1. Probable causes / patterns
+        const causesHtml = (r.probable_causes || [])
+          .map((c) => {
+            const hasOverlap = (c.matched_terms || []).length > 0;
+            const termsHtml = hasOverlap
+              ? `<p><strong>Matched terms in your documents:</strong> ${c.matched_terms.map((t) => `<span class="badge badge-teal">${esc(t)}</span>`).join(' ')}</p>`
+              : '';
+            const scoreBadge = c.central_score != null ? `<span class="badge">Central score ${esc(c.central_score)}</span>` : '';
+            return `
+              <div class="item-box ${hasOverlap ? 'highlight' : ''}">
+                <h4>
+                  <span class="badge ${hasOverlap ? 'badge-teal' : ''}">#${esc(c.rank)}</span>
+                  ${esc(c.cause_name)}
+                  <span class="badge ${hasOverlap ? 'badge-teal' : 'badge-amber'}">${esc(c.match_level)}</span>
+                  ${scoreBadge}
+                </h4>
+                ${termsHtml}
+                <p>${esc(c.hypothesis_summary)}</p>
+                <p class="item-caveat">Caveat: ${esc(c.caveat)}</p>
+              </div>
+            `;
+          })
+          .join('');
+
+        // 2. Suggestions to potentially slow ALS
+        const suggestionsHtml = (r.slowing_suggestions || [])
+          .map((s) => {
+            const isRefuted = String(s.evidence_tier || '').toLowerCase().includes('refuted');
+            return `
+              <div class="item-box">
+                <h4>
+                  ${esc(s.title)}
+                  <span class="badge ${isRefuted ? 'badge-rose' : 'badge-violet'}">${esc(s.evidence_tier)}</span>
+                  <span class="badge">${esc(s.category)}</span>
+                </h4>
+                <p>${esc(s.rationale)}</p>
+                <p class="item-prompt"><strong>Discuss with your care team:</strong> ${esc(s.discussion_prompt)}</p>
+                <p class="item-caveat">Caution: ${esc(s.caution)}</p>
+              </div>
+            `;
+          })
+          .join('');
+
+        // 3. Sources & central comparison + separate Included & Skipped file tables
+        const includedDocs = r.documents_processed || [];
+        const skippedDocs = r.skipped_files || [];
+
+        const originLabel = (origin) => {
+          if (origin === 'google_drive_readonly') return 'Google Drive (read-only)';
+          if (origin === 'local_folder') return 'Local folder';
+          if (origin === 'upload') return 'Upload / folder picker';
+          if (origin === 'google_link') return 'Google link';
+          if (origin === 'pasted_note') return 'Pasted notes';
+          return origin || 'Local';
+        };
+
+        const skipCategoryLabel = (cat) => {
+          if (cat === 'temporary_file') return { label: 'Temporary file', cls: 'badge-amber' };
+          if (cat === 'hidden_or_system_file') return { label: 'Hidden / system', cls: 'badge-amber' };
+          if (cat === 'unsupported_format') return { label: 'Unsupported format', cls: 'badge-amber' };
+          if (cat === 'file_too_large') return { label: 'File too large', cls: 'badge-amber' };
+          if (cat === 'read_or_parse_error') return { label: 'Read / parse error', cls: 'badge-rose' };
+          return { label: cat || 'Skipped', cls: 'badge-amber' };
+        };
+
+        const docRows = includedDocs
+          .map((d) => {
+            const cls =
+              d.status === 'parsed' ? 'badge-teal' : d.status === 'partial' ? 'badge-blue' : 'badge-amber';
+            return `
+              <tr>
+                <td><strong>${esc(d.name)}</strong></td>
+                <td>${esc(originLabel(d.origin))}</td>
+                <td><code>${esc(d.file_format)}</code></td>
+                <td><span class="badge ${cls}">${esc(d.status)}</span></td>
+                <td>${esc(d.char_count)}</td>
+                <td>${esc(d.note)}</td>
+              </tr>
+            `;
+          })
+          .join('');
+
+        const skippedRows = skippedDocs
+          .map((sf) => {
+            const meta = skipCategoryLabel(sf.reason_category);
+            return `
+              <tr>
+                <td><strong>${esc(sf.name)}</strong></td>
+                <td>${esc(originLabel(sf.origin))}</td>
+                <td><code>${esc(sf.file_format || '-')}</code></td>
+                <td><span class="badge ${meta.cls}">${esc(meta.label)}</span></td>
+                <td>${esc(sf.reason)}</td>
+              </tr>
+            `;
+          })
+          .join('');
+
+        const sourcesList = (r.sources || [])
+          .map(
+            (s) =>
+              `<li><span class="source-tag">${esc(s.origin)}</span><a href="${esc(s.url)}" target="_blank" rel="noopener noreferrer">${esc(s.title)} ↗</a></li>`
+          )
+          .join('');
+
+        const savedNotice = r.saved_report_path
+          ? `<div class="uc3-trace"><strong>Local report saved (gitignored):</strong> <code>${esc(r.saved_report_path)}</code></div>`
+          : '';
+
+        // 4. Nuance & Caveats
+        const caveatsList = (r.caveats_and_nuance || []).map((c) => `<li>${esc(c)}</li>`).join('');
+
+        resultsEl.innerHTML = `
+          <article class="result-section result-causes">
+            <div class="card-head">
+              <h3>1. Most Probable Cause / Pattern Comparison (Hypothesis Only)</h3>
+              <span class="badge badge-teal">Not a medical diagnosis</span>
+            </div>
+            <div class="card-body">
+              ${causesHtml || '<p>No probable cause hypotheses returned.</p>'}
+            </div>
+          </article>
+
+          <article class="result-section result-suggestions">
+            <div class="card-head">
+              <h3>2. Suggestions to Potentially Slow ALS (Care-Team Discussion Options)</h3>
+              <span class="badge badge-violet">Not an autonomous prescription</span>
+            </div>
+            <div class="card-body">
+              ${suggestionsHtml || '<p>No suggestions returned.</p>'}
+            </div>
+          </article>
+
+          <article class="result-section result-sources">
+            <div class="card-head">
+              <h3>3. Source Citations &amp; Central Knowledge Comparison (UC2 / UC3)</h3>
+              <div style="display:flex;flex-wrap:wrap;gap:0.4rem;">
+                <span class="badge badge-teal">Included: ${esc(includedDocs.length)}</span>
+                <span class="badge ${skippedDocs.length ? 'badge-amber' : ''}">Skipped: ${esc(skippedDocs.length)}</span>
+                <span class="badge ${isLocalCentral ? 'badge-blue' : 'badge-amber'}">
+                  ${isLocalCentral ? 'Connected to central/output/ snapshots' : 'Local stub fallback'}
+                </span>
+              </div>
+            </div>
+            <div class="card-body">
+              <div class="uc3-trace">
+                <strong>UC3 Privacy-Minimized Topic Query:</strong> <code>${esc(r.anonymized_topic_query)}</code>
+                ${r.loaded_central_reports && r.loaded_central_reports.length
+                  ? `<br /><strong>Loaded central reports:</strong> ${r.loaded_central_reports.map((p) => `<code>${esc(p)}</code>`).join(', ')}`
+                  : ''}
+              </div>
+              ${savedNotice}
+              <div class="section-block">
+                <h3>Included Files / Inputs (${esc(includedDocs.length)})</h3>
+                <div style="overflow-x:auto;">
+                  <table class="doc-table">
+                    <thead>
+                      <tr><th>Source</th><th>Origin</th><th>Format</th><th>Status</th><th>Chars</th><th>Extraction Note</th></tr>
+                    </thead>
+                    <tbody>${docRows || '<tr><td colspan="6">No supported files were included in this run.</td></tr>'}</tbody>
+                  </table>
+                </div>
+              </div>
+              <div class="section-block">
+                <h3>Skipped Files (${esc(skippedDocs.length)})</h3>
+                ${
+                  skippedDocs.length
+                    ? `<div style="overflow-x:auto;">
+                         <table class="doc-table">
+                           <thead>
+                             <tr><th>File / Folder</th><th>Origin</th><th>Format</th><th>Category</th><th>Skip Reason</th></tr>
+                           </thead>
+                           <tbody>${skippedRows}</tbody>
+                         </table>
+                       </div>`
+                    : '<p style="margin:0;font-size:0.86rem;color:var(--muted);">No files were skipped.</p>'
+                }
+              </div>
+              <div class="section-block">
+                <h3>Verified Central Reference Sources</h3>
+                <ul class="bullet-list">${sourcesList || '<li>No external sources attached.</li>'}</ul>
+              </div>
+            </div>
+          </article>
+
+          <article class="result-section result-caveats">
+            <div class="card-head">
+              <h3>4. Nuance, Uncertainties &amp; Medical Disclaimer (UC2)</h3>
+              <span class="badge badge-amber">Correlation ≠ Causation</span>
+            </div>
+            <div class="card-body">
+              <div class="caveat-box">
+                <ul class="bullet-list">${caveatsList}</ul>
+              </div>
+            </div>
+          </article>
+        `;
+      }
+
+      const ALLOWED_CLIENT_EXTS = new Set([
+        '.pdf', '.xlsx', '.xls', '.docx', '.doc', '.pptx',
+        '.odt', '.ods', '.odp', '.gdoc', '.gsheet', '.gslides',
+      ]);
+      const SYSTEM_CLIENT_NAMES = new Set(['.ds_store', 'thumbs.db', 'ehthumbs.db', 'desktop.ini', '__macosx']);
+      const MAX_CLIENT_FILE_BYTES = 12 * 1024 * 1024;
+
+      function shouldUploadBytes(file) {
+        const rel = String(file.webkitRelativePath || file.name).replace(/\\/g, '/');
+        const parts = rel.split('/').filter(Boolean);
+        const base = parts[parts.length - 1] || file.name;
+        const lower = base.toLowerCase();
+        if (base.startsWith('~$') || lower.startsWith('.~lock.') || base.startsWith('~WRL') || base.endsWith('~')) return false;
+        if (base.startsWith('.') || SYSTEM_CLIENT_NAMES.has(lower)) return false;
+        if (parts.slice(0, -1).some((p) => p.startsWith('.') || SYSTEM_CLIENT_NAMES.has(p.toLowerCase()))) return false;
+        const dotIdx = lower.lastIndexOf('.');
+        const ext = dotIdx >= 0 ? lower.slice(dotIdx) : '';
+        if (!ALLOWED_CLIENT_EXTS.has(ext)) return false;
+        if (file.size > MAX_CLIENT_FILE_BYTES) return false;
+        return true;
+      }
+
+      analyzeForm.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const folderPath = folderPathInput.value.trim();
+        const driveFolder = driveFolderInput.value.trim();
+        const includeSubfolders = includeSubfoldersToggle.checked;
+        const activeQueued = getActiveQueuedEntries();
+        const googleLinks = googleLinksInput.value
+          .split(/\r?\n/)
+          .map((s) => s.trim())
+          .filter(Boolean);
+        const pastedNotes = notesInput.value.trim();
+
+        if (!activeQueued.length && !folderPath && !driveFolder && !googleLinks.length && !pastedNotes) {
+          alert('Please select files, choose a Google Drive folder, enter a local folder path, paste a Google link, or add notes.');
+          return;
+        }
+
+        analyzeBtn.disabled = true;
+        analyzeBtn.textContent = 'Analyzing locally...';
+        try {
+          const encodedFiles = [];
+          for (const entry of activeQueued) {
+            const fname = entry.file.webkitRelativePath || entry.file.name;
+            if (!shouldUploadBytes(entry.file)) {
+              // Send metadata only so the backend skips & reports it without transferring unsupported/temp payloads
+              encodedFiles.push({
+                name: fname,
+                from_folder: entry.fromFolder,
+                size_bytes: entry.file.size,
+                content_base64: '',
+              });
+              continue;
+            }
+            try {
+              const b64 = await fileToBase64(entry.file);
+              encodedFiles.push({
+                name: fname,
+                from_folder: entry.fromFolder,
+                size_bytes: entry.file.size,
+                content_base64: b64,
+              });
+            } catch (readErr) {
+              encodedFiles.push({
+                name: fname,
+                from_folder: entry.fromFolder,
+                size_bytes: entry.file.size,
+                client_read_error: String(readErr),
+                content_base64: '',
+              });
+            }
+          }
+
+          const res = await fetch('/api/analyze', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              files: encodedFiles,
+              folder_path: folderPath,
+              drive_folder: driveFolder,
+              drive_access_token: sessionDriveToken || undefined,
+              include_subfolders: includeSubfolders,
+              google_links: googleLinks,
+              pasted_notes: pastedNotes,
+              save_local_report: saveReportToggle.checked,
+            }),
+          });
+          const data = await parseApiJson(res, '/api/analyze');
+          if (data._nonJsonError) {
+            alert(data._nonJsonError);
+          } else if (!res.ok) {
+            alert(data.error || 'Analysis failed.');
+          } else {
+            renderAnalysisReport(data);
+          }
+        } catch (err) {
+          alert('Could not run local document analysis: ' + err);
+        } finally {
+          analyzeBtn.disabled = false;
+          analyzeBtn.textContent = 'Start Local Analysis (UC4)';
+        }
+      });
+
       loadHealth();
+      loadDriveConfig();
     })();
   </script>
 </body>

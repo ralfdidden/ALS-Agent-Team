@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
-"""Lightweight local HTTP server for the Personal pALS Environment ALS Q&A web UI."""
+"""Lightweight local HTTP server for the Personal pALS Environment ALS Q&A & Document Analysis UI."""
 
 from __future__ import annotations
 
 import argparse
 import json
 import sys
+import urllib.parse
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -16,24 +17,81 @@ PERSONAL_ROOT = APP_DIR.parent
 if str(PERSONAL_ROOT) not in sys.path:
     sys.path.insert(0, str(PERSONAL_ROOT))
 
+from app.document_analyzer import PersonalDocumentAnalyzer, SUPPORTED_EXTENSIONS  # noqa: E402
+from app.drive_client import (  # noqa: E402
+    DriveConfigurationError,
+    DriveReadOnlyViolationError,
+    GoogleDriveReadOnlyClient,
+    READONLY_SCOPE,
+    load_drive_config,
+)
 from app.knowledge_client import CentralKnowledgeClient, DEFAULT_CENTRAL_OUTPUT_DIR  # noqa: E402
 
+MAX_REQUEST_BYTES = 25 * 1024 * 1024  # 25 MB request cap for multi-file uploads
+API_ENDPOINTS: tuple[str, ...] = (
+    "/api/health",
+    "/api/ask",
+    "/api/analyze",
+    "/api/drive/config",
+    "/api/drive/list",
+)
 
-def make_handler(client: CentralKnowledgeClient) -> type[BaseHTTPRequestHandler]:
-    """Create a request handler bound to the configured CentralKnowledgeClient."""
+
+def make_handler(
+    client: CentralKnowledgeClient,
+    analyzer: PersonalDocumentAnalyzer | None = None,
+    drive_client: GoogleDriveReadOnlyClient | None = None,
+) -> type[BaseHTTPRequestHandler]:
+    """Create a request handler bound to the configured CentralKnowledgeClient, DocumentAnalyzer, and DriveClient."""
+    readonly_drive = drive_client
+    doc_analyzer = analyzer or PersonalDocumentAnalyzer(
+        central_output_dir=client.central_output_dir,
+        drive_client=readonly_drive,
+    )
+
+    def _get_drive_client() -> GoogleDriveReadOnlyClient:
+        return readonly_drive or GoogleDriveReadOnlyClient(config=load_drive_config())
 
     class PersonalAgentHandler(BaseHTTPRequestHandler):
         def log_message(self, format: str, *args: object) -> None:  # noqa: A002
             print(f"[personal_agent] {self.address_string()} - {format % args}")
 
-        def _send_json(self, payload: dict[str, object], status: HTTPStatus = HTTPStatus.OK) -> None:
+        def _normalized_path(self) -> str:
+            raw_path = urllib.parse.urlsplit(getattr(self, "path", "/") or "/").path or "/"
+            return raw_path.rstrip("/") or "/"
+
+        def _is_api_path(self, path: str | None = None) -> bool:
+            target = path if path is not None else self._normalized_path()
+            return target == "/api" or target.startswith("/api/")
+
+        def _send_json(self, payload: dict[str, object], status: HTTPStatus | int = HTTPStatus.OK) -> None:
             body = json.dumps(payload, ensure_ascii=False, indent=2).encode("utf-8")
-            self.send_response(status)
+            self.send_response(int(status))
             self.send_header("Content-Type", "application/json; charset=utf-8")
             self.send_header("Content-Length", str(len(body)))
             self.send_header("Cache-Control", "no-store")
             self.end_headers()
             self.wfile.write(body)
+
+        def send_error(self, code: int, message: str | None = None, explain: str | None = None) -> None:
+            """Always return JSON for /api/* routes instead of BaseHTTPRequestHandler's default HTML page."""
+            path = self._normalized_path()
+            if self._is_api_path(path):
+                try:
+                    default_msg = HTTPStatus(code).phrase
+                except ValueError:
+                    default_msg = "HTTP Error"
+                self._send_json(
+                    {
+                        "error": message or default_msg,
+                        "status": int(code),
+                        "path": path,
+                        "available_endpoints": list(API_ENDPOINTS),
+                    },
+                    status=code,
+                )
+                return
+            super().send_error(code, message, explain)
 
         def _send_html(self, html_path: Path) -> None:
             if not html_path.is_file():
@@ -46,43 +104,178 @@ def make_handler(client: CentralKnowledgeClient) -> type[BaseHTTPRequestHandler]
             self.end_headers()
             self.wfile.write(body)
 
-        def do_GET(self) -> None:  # noqa: N802
-            if self.path in ("/", "/index.html"):
-                self._send_html(STATIC_DIR / "index.html")
-                return
-            if self.path == "/api/health":
-                self._send_json({"status": "ok", **client.get_status()})
-                return
-            self.send_error(HTTPStatus.NOT_FOUND, "Endpoint not found")
-
-        def do_POST(self) -> None:  # noqa: N802
-            if self.path != "/api/ask":
-                self.send_error(HTTPStatus.NOT_FOUND, "Endpoint not found")
-                return
-
+        def _read_json_body(self) -> dict[str, object] | None:
             try:
                 content_length = int(self.headers.get("Content-Length", "0"))
+            except ValueError:
+                self._send_json({"error": "Invalid Content-Length header."}, status=HTTPStatus.BAD_REQUEST)
+                return None
+            if content_length > MAX_REQUEST_BYTES:
+                self._send_json(
+                    {"error": f"Request exceeds maximum allowed size ({MAX_REQUEST_BYTES // (1024 * 1024)} MB)."},
+                    status=HTTPStatus.REQUEST_ENTITY_TOO_LARGE,
+                )
+                return None
+            try:
                 raw_body = self.rfile.read(max(0, content_length))
-                data = json.loads(raw_body.decode("utf-8") or "{}")
+                parsed = json.loads(raw_body.decode("utf-8") or "{}")
+                if not isinstance(parsed, dict):
+                    raise ValueError("JSON root must be an object.")
+                return parsed
             except (ValueError, json.JSONDecodeError):
                 self._send_json({"error": "Invalid JSON body."}, status=HTTPStatus.BAD_REQUEST)
-                return
+                return None
 
-            question = str(data.get("question") or "").strip()
-            if not question:
-                self._send_json({"error": "Please enter a non-empty question."}, status=HTTPStatus.BAD_REQUEST)
-                return
+        def do_GET(self) -> None:  # noqa: N802
+            path = self._normalized_path()
+            try:
+                if path in ("/", "/index.html"):
+                    self._send_html(STATIC_DIR / "index.html")
+                    return
+                if path == "/api/health":
+                    self._send_json(
+                        {
+                            "status": "ok",
+                            "api_endpoints": list(API_ENDPOINTS),
+                            "supported_extensions": list(SUPPORTED_EXTENSIONS),
+                            "drive_readonly_scope": READONLY_SCOPE,
+                            **client.get_status(),
+                        }
+                    )
+                    return
+                if path == "/api/drive/config":
+                    try:
+                        cfg = _get_drive_client().config
+                        self._send_json(cfg.public_picker_config())
+                    except DriveReadOnlyViolationError as exc:
+                        self._send_json({"error": str(exc)}, status=HTTPStatus.FORBIDDEN)
+                    return
+                if self._is_api_path(path):
+                    self._send_json(
+                        {
+                            "error": f"API endpoint not found: {path}",
+                            "available_endpoints": list(API_ENDPOINTS),
+                        },
+                        status=HTTPStatus.NOT_FOUND,
+                    )
+                    return
+                self.send_error(HTTPStatus.NOT_FOUND, "Endpoint not found")
+            except Exception as exc:  # noqa: BLE001
+                if self._is_api_path(path):
+                    self._send_json({"error": f"Internal server error: {exc}"}, status=HTTPStatus.INTERNAL_SERVER_ERROR)
+                else:
+                    self.send_error(HTTPStatus.INTERNAL_SERVER_ERROR, str(exc))
 
-            include_central = bool(data.get("include_central", True))
-            response = client.answer_question(question=question, include_central=include_central)
-            self._send_json(response.to_dict())
+        def do_POST(self) -> None:  # noqa: N802
+            path = self._normalized_path()
+            try:
+                if path == "/api/ask":
+                    data = self._read_json_body()
+                    if data is None:
+                        return
+                    question = str(data.get("question") or "").strip()
+                    if not question:
+                        self._send_json({"error": "Please enter a non-empty question."}, status=HTTPStatus.BAD_REQUEST)
+                        return
+                    include_central = bool(data.get("include_central", True))
+                    response = client.answer_question(question=question, include_central=include_central)
+                    self._send_json(response.to_dict())
+                    return
+
+                if path == "/api/drive/list":
+                    data = self._read_json_body()
+                    if data is None:
+                        return
+                    drive_folder = str(data.get("drive_folder") or "").strip()
+                    drive_token = str(data.get("drive_access_token") or "").strip() or None
+                    include_subfolders = bool(data.get("include_subfolders", True))
+                    try:
+                        dc = _get_drive_client()
+                        listing = dc.list_folder_detailed(
+                            drive_folder,
+                            access_token_override=drive_token,
+                            include_subfolders=include_subfolders,
+                        )
+                    except DriveReadOnlyViolationError as exc:
+                        self._send_json({"error": str(exc)}, status=HTTPStatus.FORBIDDEN)
+                        return
+                    except DriveConfigurationError as exc:
+                        self._send_json({"error": str(exc)}, status=HTTPStatus.BAD_REQUEST)
+                        return
+                    included_count = sum(1 for e in listing.entries if e.supported)
+                    skipped_count = len(listing.entries) - included_count
+                    self._send_json(
+                        {
+                            "folder_id": listing.folder_id,
+                            "scope": READONLY_SCOPE,
+                            "read_only_enforced": True,
+                            "include_subfolders": listing.include_subfolders,
+                            "folders_scanned": listing.folders_scanned,
+                            "pages_fetched": listing.pages_fetched,
+                            "truncated": listing.truncated,
+                            "warnings": listing.warnings,
+                            "included_count": included_count,
+                            "skipped_count": skipped_count,
+                            "files": [e.to_dict() for e in listing.entries],
+                        }
+                    )
+                    return
+
+                if path == "/api/analyze":
+                    data = self._read_json_body()
+                    if data is None:
+                        return
+                    files_raw = data.get("files")
+                    uploaded_files = files_raw if isinstance(files_raw, list) else []
+                    folder_path = str(data.get("folder_path") or "").strip() or None
+                    drive_folder = str(data.get("drive_folder") or "").strip() or None
+                    drive_token = str(data.get("drive_access_token") or "").strip() or None
+                    links_raw = data.get("google_links")
+                    google_links = links_raw if isinstance(links_raw, list) else []
+                    pasted_notes = str(data.get("pasted_notes") or "").strip() or None
+                    save_local_report = bool(data.get("save_local_report", False))
+                    include_subfolders = bool(data.get("include_subfolders", True))
+
+                    try:
+                        report = doc_analyzer.analyze(
+                            uploaded_files=uploaded_files,
+                            folder_path=folder_path,
+                            drive_folder=drive_folder,
+                            drive_access_token=drive_token,
+                            google_links=[str(x) for x in google_links],
+                            pasted_notes=pasted_notes,
+                            save_local_report=save_local_report,
+                            include_subfolders=include_subfolders,
+                        )
+                    except DriveReadOnlyViolationError as exc:
+                        self._send_json({"error": str(exc)}, status=HTTPStatus.FORBIDDEN)
+                        return
+                    except ValueError as exc:
+                        self._send_json({"error": str(exc)}, status=HTTPStatus.BAD_REQUEST)
+                        return
+                    except Exception as exc:  # noqa: BLE001
+                        self._send_json({"error": f"Analysis error: {exc}"}, status=HTTPStatus.INTERNAL_SERVER_ERROR)
+                        return
+
+                    self._send_json(report.to_dict())
+                    return
+
+                self._send_json(
+                    {
+                        "error": f"API endpoint not found: {path}",
+                        "available_endpoints": list(API_ENDPOINTS),
+                    },
+                    status=HTTPStatus.NOT_FOUND,
+                )
+            except Exception as exc:  # noqa: BLE001
+                self._send_json({"error": f"Internal server error: {exc}"}, status=HTTPStatus.INTERNAL_SERVER_ERROR)
 
     return PersonalAgentHandler
 
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(
-        description="Start the lightweight local ALS Q&A web interface for the Personal pALS Environment."
+        description="Start the lightweight local ALS Q&A & Document Analysis UI for the Personal pALS Environment."
     )
     parser.add_argument("--host", default="127.0.0.1", help="Host address to bind (default: 127.0.0.1).")
     parser.add_argument("--port", type=int, default=8080, help="Port number to listen on (default: 8080).")
@@ -106,14 +299,16 @@ def main(argv: list[str] | None = None) -> int:
         central_output_dir=args.central_output,
         central_api_url=args.central_url,
     )
+    analyzer = PersonalDocumentAnalyzer(central_output_dir=args.central_output)
     status = client.get_status()
-    server = ThreadingHTTPServer((args.host, args.port), make_handler(client))
-    print("=" * 68)
-    print(" Personal pALS Environment — Local ALS Q&A Web UI")
-    print(f" URL:   http://{args.host}:{args.port}")
-    print(f" Mode:  {status['mode']}")
+    server = ThreadingHTTPServer((args.host, args.port), make_handler(client, analyzer))
+    print("=" * 72)
+    print(" Personal pALS Environment — Local ALS Q&A & Document Analysis UI")
+    print(f" URL:         http://{args.host}:{args.port}")
+    print(f" Mode:        {status['mode']}")
+    print(f" Drive Scope: {READONLY_SCOPE} (strict read-only enforced)")
     print(" Press Ctrl+C to stop.")
-    print("=" * 68)
+    print("=" * 72)
     try:
         server.serve_forever()
     except KeyboardInterrupt:

@@ -1,0 +1,10 @@
+# Keep all local personal files, uploads, Drive cache, analysis results, and local secrets out of version control
+data/*
+!data/.gitkeep
+.env
+.env.local
+credentials.json
+token.json
+client_secret*.json
+__pycache__/
+*.py[cod]

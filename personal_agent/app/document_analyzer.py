@@ -1,0 +1,1282 @@
+"""UC4 Local Document & Folder Analyzer for the Personal pALS Environment.
+
+Reads and normalizes local personal files (PDF, Excel, Word, Google exports/shortcuts/links,
+OpenDocument, CSV, Markdown, plain text, or a local folder) strictly on the local machine and
+compares detected patterns against the Central Agent Network knowledge base (central/output/)
+with a graceful local stub fallback.
+"""
+
+from __future__ import annotations
+
+import base64
+import io
+import json
+import re
+import xml.etree.ElementTree as ET
+import zipfile
+import zlib
+from collections import deque
+from dataclasses import asdict, dataclass, field
+from datetime import datetime, timezone
+from html.parser import HTMLParser
+from pathlib import Path, PurePosixPath
+from typing import Any
+
+from app.drive_client import (
+    DriveConfigurationError,
+    DriveReadOnlyViolationError,
+    GoogleDriveReadOnlyClient,
+    READONLY_SCOPE,
+)
+from app.file_rules import (
+    ALLOWED_EXTENSIONS,
+    MAX_FILE_BYTES,
+    SkippedFile,
+    classify_file,
+    is_hidden_or_system_dir,
+)
+from app.knowledge_client import (
+    DEFAULT_CENTRAL_OUTPUT_DIR,
+    MEDICAL_DISCLAIMER,
+    PERSONAL_ROOT,
+    SourceCitation,
+    sanitize_for_central,
+)
+
+SUPPORTED_EXTENSIONS: tuple[str, ...] = ALLOWED_EXTENSIONS
+
+MAX_FOLDER_FILES = 100
+MAX_FOLDER_DEPTH = 10
+
+
+class _HTMLTextExtractor(HTMLParser):
+    def __init__(self) -> None:
+        super().__init__()
+        self._skip = False
+        self._chunks: list[str] = []
+
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        if tag.lower() in ("script", "style", "noscript"):
+            self._skip = True
+
+    def handle_endtag(self, tag: str) -> None:
+        if tag.lower() in ("script", "style", "noscript"):
+            self._skip = False
+
+    def handle_data(self, data: str) -> None:
+        if not self._skip:
+            txt = data.strip()
+            if txt:
+                self._chunks.append(txt)
+
+    def get_text(self) -> str:
+        return " ".join(self._chunks)
+
+
+@dataclass
+class ParsedDocument:
+    name: str
+    file_format: str
+    origin: str  # "upload" | "local_folder" | "google_link" | "pasted_note"
+    status: str  # "parsed" | "partial" | "metadata_only" | "unreadable"
+    char_count: int = 0
+    note: str = ""
+    text: str = ""
+
+    def to_summary_dict(self) -> dict[str, Any]:
+        return {
+            "name": self.name,
+            "file_format": self.file_format,
+            "origin": self.origin,
+            "status": self.status,
+            "char_count": self.char_count,
+            "note": self.note,
+        }
+
+
+@dataclass
+class CauseHypothesisMatch:
+    rank: int
+    cause_name: str
+    category: str
+    evidence_strength: str
+    central_score: float | None
+    match_level: str  # "Direct document overlap" | "General central baseline (no direct document signal)"
+    matched_terms: list[str] = field(default_factory=list)
+    hypothesis_summary: str = ""
+    caveat: str = ""
+
+
+@dataclass
+class SlowingSuggestion:
+    title: str
+    category: str
+    evidence_tier: str
+    rationale: str
+    discussion_prompt: str
+    caution: str
+
+
+@dataclass
+class AnalysisReport:
+    generated_at: str
+    central_mode: str  # "central_local_hook" | "local_stub"
+    loaded_central_reports: list[str]
+    anonymized_topic_query: str
+    documents_processed: list[dict[str, Any]]
+    detected_themes: dict[str, list[str]]
+    probable_causes: list[CauseHypothesisMatch]
+    slowing_suggestions: list[SlowingSuggestion]
+    sources: list[SourceCitation]
+    caveats_and_nuance: list[str]
+    saved_report_path: str | None = None
+    include_subfolders: bool = True
+    skipped_files: list[dict[str, Any]] = field(default_factory=list)
+    file_summary: dict[str, int] = field(default_factory=dict)
+
+    def to_dict(self) -> dict[str, Any]:
+        return asdict(self)
+
+
+# --- Local format-specific text extractors (zero required third-party dependencies) ---
+
+
+def _normalize_text(raw: str) -> str:
+    return re.sub(r"\s+", " ", raw).strip()
+
+
+def _extract_xml_text(xml_bytes: bytes) -> str:
+    try:
+        root = ET.fromstring(xml_bytes)
+    except ET.ParseError:
+        return ""
+    parts = [t.strip() for t in root.itertext() if t and t.strip()]
+    return _normalize_text(" ".join(parts))
+
+
+def _extract_docx(raw: bytes) -> tuple[str, str, str]:
+    try:
+        with zipfile.ZipFile(io.BytesIO(raw)) as zf:
+            xml_names = [
+                n for n in zf.namelist()
+                if n.startswith("word/") and n.endswith(".xml")
+                and any(tok in n for tok in ("document.xml", "header", "footer", "footnotes"))
+            ]
+            if not xml_names:
+                return "", "unreadable", "No Word XML body found inside .docx archive."
+            chunks = [_extract_xml_text(zf.read(n)) for n in sorted(xml_names)]
+            text = _normalize_text(" ".join(c for c in chunks if c))
+            return (text, "parsed", "Extracted text locally from Word (.docx) XML.") if text else (
+                "",
+                "unreadable",
+                "Word (.docx) contained no readable text nodes.",
+            )
+    except zipfile.BadZipFile:
+        return "", "unreadable", "File is not a valid .docx ZIP archive."
+
+
+def _extract_xlsx(raw: bytes) -> tuple[str, str, str]:
+    try:
+        with zipfile.ZipFile(io.BytesIO(raw)) as zf:
+            shared_strings: list[str] = []
+            if "xl/sharedStrings.xml" in zf.namelist():
+                try:
+                    ss_root = ET.fromstring(zf.read("xl/sharedStrings.xml"))
+                    for si in ss_root.iter():
+                        if si.tag.endswith("}si") or si.tag == "si":
+                            shared_strings.append(_normalize_text(" ".join(si.itertext())))
+                except ET.ParseError:
+                    pass
+
+            sheet_names = sorted(
+                n for n in zf.namelist() if n.startswith("xl/worksheets/sheet") and n.endswith(".xml")
+            )
+            values: list[str] = []
+            for sname in sheet_names:
+                try:
+                    s_root = ET.fromstring(zf.read(sname))
+                except ET.ParseError:
+                    continue
+                for cell in s_root.iter():
+                    if not (cell.tag.endswith("}c") or cell.tag == "c"):
+                        continue
+                    ctype = cell.attrib.get("t", "")
+                    val_text = ""
+                    for child in cell:
+                        if child.tag.endswith("}v") or child.tag == "v":
+                            val_text = (child.text or "").strip()
+                        elif child.tag.endswith("}is") or child.tag == "is":
+                            val_text = _normalize_text(" ".join(child.itertext()))
+                    if not val_text:
+                        continue
+                    if ctype == "s" and val_text.isdigit():
+                        idx = int(val_text)
+                        if 0 <= idx < len(shared_strings):
+                            values.append(shared_strings[idx])
+                    else:
+                        values.append(val_text)
+
+            text = _normalize_text(" ".join(values))
+            if text:
+                return text, "parsed", f"Extracted cell text locally from {len(sheet_names)} Excel worksheet(s)."
+            return "", "unreadable", "Excel (.xlsx) contained no readable cell text."
+    except zipfile.BadZipFile:
+        return "", "unreadable", "File is not a valid .xlsx ZIP archive."
+
+
+def _extract_pptx(raw: bytes) -> tuple[str, str, str]:
+    try:
+        with zipfile.ZipFile(io.BytesIO(raw)) as zf:
+            slide_names = sorted(
+                n for n in zf.namelist() if n.startswith("ppt/slides/slide") and n.endswith(".xml")
+            )
+            chunks = [_extract_xml_text(zf.read(n)) for n in slide_names]
+            text = _normalize_text(" ".join(c for c in chunks if c))
+            if text:
+                return text, "parsed", f"Extracted text locally from {len(slide_names)} slide(s)."
+            return "", "unreadable", "Presentation (.pptx) contained no readable text."
+    except zipfile.BadZipFile:
+        return "", "unreadable", "File is not a valid .pptx ZIP archive."
+
+
+def _extract_opendocument(raw: bytes, ext: str) -> tuple[str, str, str]:
+    try:
+        with zipfile.ZipFile(io.BytesIO(raw)) as zf:
+            if "content.xml" not in zf.namelist():
+                return "", "unreadable", f"OpenDocument ({ext}) archive missing content.xml."
+            text = _extract_xml_text(zf.read("content.xml"))
+            if text:
+                return text, "parsed", f"Extracted text locally from OpenDocument / Google export ({ext})."
+            return "", "unreadable", f"OpenDocument ({ext}) contained no readable text."
+    except zipfile.BadZipFile:
+        return "", "unreadable", f"File is not a valid {ext} ZIP archive."
+
+
+def _unescape_pdf_literal(token: str) -> str:
+    token = token.replace(r"\(", "(").replace(r"\)", ")").replace(r"\\", "\\")
+    token = token.replace(r"\n", " ").replace(r"\r", " ").replace(r"\t", " ")
+    return token
+
+
+def _extract_pdf_text_from_stream(stream_text: str) -> list[str]:
+    found: list[str] = []
+    # Match (text) Tj
+    for m in re.finditer(r"\(((?:\\.|[^\\()])+)\)\s*Tj", stream_text):
+        cleaned = _unescape_pdf_literal(m.group(1)).strip()
+        if cleaned:
+            found.append(cleaned)
+    # Match [(text) -120 (text)] TJ
+    for arr in re.finditer(r"\[(.*?)\]\s*TJ", stream_text, re.DOTALL):
+        pieces = [_unescape_pdf_literal(p) for p in re.findall(r"\(((?:\\.|[^\\()])+)\)", arr.group(1))]
+        joined = "".join(pieces).strip()
+        if joined:
+            found.append(joined)
+    return found
+
+
+def _extract_pdf(raw: bytes) -> tuple[str, str, str]:
+    # Optional fast path if pypdf is available in the user's environment
+    try:
+        import pypdf  # type: ignore[import-not-found]
+
+        reader = pypdf.PdfReader(io.BytesIO(raw))
+        pages = [page.extract_text() or "" for page in reader.pages]
+        text = _normalize_text(" ".join(pages))
+        if text:
+            return text, "parsed", f"Extracted text from {len(reader.pages)} PDF page(s) via pypdf."
+    except Exception:  # noqa: BLE001
+        pass
+
+    # Zero-dependency stdlib PDF text extractor (supports uncompressed & FlateDecode streams)
+    extracted: list[str] = []
+    for match in re.finditer(rb"stream(?:\r\n|\n|\r)(.*?)endstream", raw, re.DOTALL):
+        blob = match.group(1)
+        candidates = [blob]
+        for wbits in (zlib.MAX_WBITS, -zlib.MAX_WBITS):
+            try:
+                candidates.append(zlib.decompress(blob, wbits))
+                break
+            except zlib.error:
+                continue
+        for cand in candidates:
+            decoded = cand.decode("latin-1", errors="ignore")
+            if "Tj" in decoded or "TJ" in decoded:
+                extracted.extend(_extract_pdf_text_from_stream(decoded))
+
+    # Fallback on raw PDF body for simple uncompressed PDFs without stream boundaries
+    if not extracted:
+        decoded_raw = raw.decode("latin-1", errors="ignore")
+        extracted.extend(_extract_pdf_text_from_stream(decoded_raw))
+
+    text = _normalize_text(" ".join(extracted))
+    if len(text) >= 15:
+        return text, "parsed", "Extracted text locally from PDF content streams."
+    return (
+        "",
+        "unreadable",
+        "No embedded text found in PDF (it may be a scanned image, custom-encoded font, or encrypted PDF). "
+        "Export as searchable text/DOCX or paste key excerpts to include it.",
+    )
+
+
+def _extract_legacy_binary_office(raw: bytes, ext: str) -> tuple[str, str, str]:
+    # Best-effort extraction of printable UTF-16LE and ASCII text runs from legacy .doc / .xls
+    utf16_runs = re.findall(rb"(?:[\x20-\x7e]\x00){5,}", raw)
+    ascii_runs = re.findall(rb"[\x20-\x7e]{6,}", raw)
+    parts = [r.decode("utf-16le", errors="ignore") for r in utf16_runs]
+    if len(parts) < 5:
+        parts.extend(r.decode("ascii", errors="ignore") for r in ascii_runs)
+    text = _normalize_text(" ".join(parts))[:40000]
+    if len(text) >= 30:
+        return (
+            text,
+            "partial",
+            f"Best-effort text extraction from legacy binary {ext}. Saving as .docx/.xlsx or .pdf improves accuracy.",
+        )
+    return (
+        "",
+        "unreadable",
+        f"Could not extract clean text from legacy binary {ext}. Please save as .docx/.xlsx or .pdf.",
+    )
+
+
+def _extract_google_shortcut(raw: bytes, ext: str) -> tuple[str, str, str]:
+    try:
+        data = json.loads(raw.decode("utf-8", errors="replace"))
+        url = str(data.get("url") or "")
+        doc_id = str(data.get("doc_id") or "")
+        info = _normalize_text(f"Google shortcut ({ext}) {url} {doc_id}")
+        return (
+            info,
+            "metadata_only",
+            f"Google Drive desktop shortcut ({ext}) only contains a cloud link, not document text. "
+            "Export the Google Doc/Sheet/Slide to .pdf, .docx, or .xlsx for full local analysis.",
+        )
+    except json.JSONDecodeError:
+        return (
+            raw.decode("utf-8", errors="ignore")[:2000],
+            "metadata_only",
+            f"Google shortcut file ({ext}) could not be parsed as JSON; export to .pdf/.docx/.xlsx for full analysis.",
+        )
+
+
+def extract_document_bytes(name: str, raw: bytes, origin: str = "upload") -> ParsedDocument:
+    """Parse a single allowed file's raw bytes locally into a normalized ParsedDocument.
+
+    Never raises on malformed or corrupt file content; parse failures return `status='unreadable'`.
+    """
+    ext = Path(name).suffix.lower() or "(no extension)"
+    if len(raw) > MAX_FILE_BYTES:
+        return ParsedDocument(
+            name=name,
+            file_format=ext,
+            origin=origin,
+            status="unreadable",
+            note=f"File exceeds {MAX_FILE_BYTES // (1024 * 1024)} MB safety limit and was skipped.",
+        )
+
+    try:
+        if ext == ".docx":
+            text, status, note = _extract_docx(raw)
+        elif ext == ".xlsx":
+            text, status, note = _extract_xlsx(raw)
+        elif ext == ".pptx":
+            text, status, note = _extract_pptx(raw)
+        elif ext in (".odt", ".ods", ".odp"):
+            text, status, note = _extract_opendocument(raw, ext)
+        elif ext == ".pdf":
+            text, status, note = _extract_pdf(raw)
+        elif ext in (".doc", ".xls"):
+            text, status, note = _extract_legacy_binary_office(raw, ext)
+        elif ext in (".gdoc", ".gsheet", ".gslides"):
+            text, status, note = _extract_google_shortcut(raw, ext)
+        else:
+            return ParsedDocument(
+                name=name,
+                file_format=ext,
+                origin=origin,
+                status="unreadable",
+                note=f"Unsupported file format '{ext}'. Allowed: {', '.join(SUPPORTED_EXTENSIONS)}.",
+            )
+    except Exception as exc:  # noqa: BLE001
+        return ParsedDocument(
+            name=name,
+            file_format=ext,
+            origin=origin,
+            status="unreadable",
+            note=f"Failed to parse {ext} file safely: {exc}",
+        )
+
+    return ParsedDocument(
+        name=name,
+        file_format=ext,
+        origin=origin,
+        status=status,
+        char_count=len(text),
+        note=note,
+        text=text[:60000],
+    )
+
+
+# --- Domain signal patterns (inspectable, source-grounded, never fabricated) ---
+
+SIGNAL_CATALOG: dict[str, tuple[tuple[str, re.Pattern[str]], ...]] = {
+    "genetic": (
+        ("C9orf72", re.compile(r"\bc9orf72\b", re.I)),
+        ("SOD1", re.compile(r"\bsod1\b", re.I)),
+        ("TARDBP", re.compile(r"\btardbp\b", re.I)),
+        ("FUS", re.compile(r"\bfus\b", re.I)),
+        ("TBK1 / NEK1 / OPTN", re.compile(r"\b(?:tbk1|nek1|optn)\b", re.I)),
+        ("IGFBP7 / rs4242007", re.compile(r"\b(?:igfbp7|rs4242007)\b", re.I)),
+        ("Familial / hereditary history", re.compile(r"\b(?:familial|hereditary|family\s+history\s+of\s+als|genetic\s+mutation|whole[- ]genome)\b", re.I)),
+    ),
+    "environmental": (
+        ("Pesticides / herbicides", re.compile(r"\b(?:pesticid\w*|herbicid\w*|agricultural\s+chemical\w*)\b", re.I)),
+        ("Heavy metals (lead / mercury)", re.compile(r"\b(?:heavy\s+metal\w*|\blead\s+exposure|mercury|arsenic)\b", re.I)),
+        ("Solvents / industrial chemicals", re.compile(r"\b(?:solvents?|benzene|formaldehyde|chemical\s+exposure)\b", re.I)),
+        ("Smoking history", re.compile(r"\b(?:smoking|smoker|cigarette\w*)\b", re.I)),
+        ("Military service", re.compile(r"\b(?:military|veteran\w*|deployment)\b", re.I)),
+        ("BMAA / cyanobacteria", re.compile(r"\b(?:bmaa|cyanobacteri\w*|algal\s+bloom)\b", re.I)),
+        ("Head trauma / concussions", re.compile(r"\b(?:head\s+trauma|concussion\w*|traumatic\s+brain\s+injur\w*)\b", re.I)),
+    ),
+    "oxidative": (
+        ("Oxidative stress", re.compile(r"\boxidative\s+stress\b", re.I)),
+        ("Mitochondrial dysfunction", re.compile(r"\bmitochondri\w*\b", re.I)),
+        ("Free radicals / ROS", re.compile(r"\b(?:free\s+radical\w*|reactive\s+oxygen\s+species)\b", re.I)),
+        ("Edaravone / Radicava", re.compile(r"\b(?:edaravone|radicava)\b", re.I)),
+    ),
+    "glutamate": (
+        ("Glutamate / excitotoxicity", re.compile(r"\b(?:glutamat\w*|excitotox\w*|eaat2)\b", re.I)),
+        ("Riluzole", re.compile(r"\briluzol\w*\b", re.I)),
+        ("Cortical hyperexcitability", re.compile(r"\b(?:hyperexcitab\w*|fasciculation\w*)\b", re.I)),
+    ),
+    "protein": (
+        ("TDP-43 pathology", re.compile(r"\btdp-?43\b", re.I)),
+        ("Protein aggregation / misfolding", re.compile(r"\b(?:protein\s+aggregat\w*|misfolded\s+protein\w*|autophag\w*|proteostasis)\b", re.I)),
+        ("Neurofilament light (NfL)", re.compile(r"\b(?:neurofilament|\bnfl\b)\b", re.I)),
+    ),
+    "immune_mimicker": (
+        ("Myasthenia gravis (MG)", re.compile(r"\bmyasthenia\s+gravis\b", re.I)),
+        ("Purely lower motor neuron (LMN) / EMG", re.compile(r"\b(?:lower\s+motor\s+neuron|\blmn\b|multifocal\s+motor\s+neuropathy|\bmmn\b)\b", re.I)),
+        ("Autoimmune / antibody panel", re.compile(r"\b(?:autoimmun\w*|antibody|anti-?gm1|azathioprine|ivig|mimicker)\b", re.I)),
+    ),
+    "supplements_lifestyle": (
+        ("Curcumin / Theracurmin", re.compile(r"\b(?:curcumin|theracurmin)\b", re.I)),
+        ("Luteolin", re.compile(r"\bluteolin\b", re.I)),
+        ("Cannabidiol (CBD)", re.compile(r"\b(?:cannabidiol|\bcbd\b)\b", re.I)),
+        ("Glutathione", re.compile(r"\bglutathione\b", re.I)),
+        ("Vitamin D / Fish oil / Copper", re.compile(r"\b(?:vitamin\s*d|fish\s*oil|omega-?3|copper\s+supplement)\b", re.I)),
+        ("HMB (beta-hydroxy-beta-methylbutyrate)", re.compile(r"\b(?:hmb|methylbutyrate)\b", re.I)),
+        ("Lunasin", re.compile(r"\blunasin\b", re.I)),
+        ("Astaxanthin / Ozone therapy", re.compile(r"\b(?:astaxanthin|ozone\s+therap\w*)\b", re.I)),
+        ("Multidisciplinary care (nutrition / NIV / PT)", re.compile(r"\b(?:nutrition\w*|caloric|non-?invasive\s+ventilation|\bniv\b|fvc|physical\s+therap\w*|speech\s+therap\w*)\b", re.I)),
+    ),
+}
+
+
+class PersonalDocumentAnalyzer:
+    """Local UC4 analysis agent comparing personal documents against the Central Knowledge Base."""
+
+    def __init__(
+        self,
+        central_output_dir: Path = DEFAULT_CENTRAL_OUTPUT_DIR,
+        drive_client: GoogleDriveReadOnlyClient | None = None,
+    ) -> None:
+        self.central_output_dir = central_output_dir
+        self.drive_client = drive_client
+
+    def analyze(
+        self,
+        uploaded_files: list[dict[str, Any]] | None = None,
+        folder_path: str | None = None,
+        drive_folder: str | None = None,
+        drive_access_token: str | None = None,
+        google_links: list[str] | None = None,
+        pasted_notes: str | None = None,
+        save_local_report: bool = False,
+        include_subfolders: bool = True,
+    ) -> AnalysisReport:
+        """Ingest personal files/folder/Drive folder locally and compare against central UC1–UC3 knowledge."""
+        docs: list[ParsedDocument] = []
+        skipped: list[SkippedFile] = []
+        drive_warnings: list[str] = []
+        drive_used = False
+
+        def _ingest_bytes(fname: str, raw: bytes, origin: str, note_prefix: str = "") -> bool:
+            """Validate, parse, and route one file into `docs` (included) or `skipped` without crashing."""
+            ext_label = Path(fname).suffix.lower() or "(no extension)"
+            allowed, skip_cat, skip_reason = classify_file(fname, size_bytes=len(raw))
+            if not allowed:
+                skipped.append(
+                    SkippedFile(
+                        name=fname,
+                        origin=origin,
+                        reason_category=skip_cat or "unsupported_format",
+                        reason=skip_reason or "File skipped by allowlist rules.",
+                        file_format=ext_label,
+                    )
+                )
+                return False
+            try:
+                parsed_doc = extract_document_bytes(fname, raw, origin=origin)
+            except Exception as exc:  # noqa: BLE001
+                skipped.append(
+                    SkippedFile(
+                        name=fname,
+                        origin=origin,
+                        reason_category="read_or_parse_error",
+                        reason=f"Parse error: {exc}",
+                        file_format=ext_label,
+                    )
+                )
+                return False
+
+            if parsed_doc.status == "unreadable":
+                skipped.append(
+                    SkippedFile(
+                        name=fname,
+                        origin=origin,
+                        reason_category="read_or_parse_error",
+                        reason=f"{note_prefix}{parsed_doc.note}",
+                        file_format=parsed_doc.file_format,
+                    )
+                )
+                return False
+
+            if note_prefix:
+                parsed_doc.note = f"{note_prefix}{parsed_doc.note}"
+            docs.append(parsed_doc)
+            return True
+
+        # 1. Uploaded files from browser (base64 encoded)
+        for item in uploaded_files or []:
+            fname = str(item.get("name") or "uploaded_file").strip()
+            ext_label = Path(fname).suffix.lower() or "(no extension)"
+            from_folder = bool(item.get("from_folder", False))
+            if not include_subfolders and from_folder:
+                rel_parts = PurePosixPath(fname.replace("\\", "/")).parts
+                if len(rel_parts) > 2:
+                    continue
+
+            client_read_error = str(item.get("client_read_error") or "").strip()
+            if client_read_error:
+                skipped.append(
+                    SkippedFile(
+                        name=fname,
+                        origin="upload",
+                        reason_category="read_or_parse_error",
+                        reason=f"Browser could not read file: {client_read_error}",
+                        file_format=ext_label,
+                    )
+                )
+                continue
+
+            raw_size = item.get("size_bytes")
+            declared_size = int(raw_size) if isinstance(raw_size, int) or (isinstance(raw_size, str) and raw_size.isdigit()) else None
+            allowed, skip_cat, skip_reason = classify_file(fname, size_bytes=declared_size)
+            if not allowed:
+                skipped.append(
+                    SkippedFile(
+                        name=fname,
+                        origin="upload",
+                        reason_category=skip_cat or "unsupported_format",
+                        reason=skip_reason or "File skipped by allowlist rules.",
+                        file_format=ext_label,
+                    )
+                )
+                continue
+
+            b64 = str(item.get("content_base64") or "")
+            if not b64:
+                skipped.append(
+                    SkippedFile(
+                        name=fname,
+                        origin="upload",
+                        reason_category="read_or_parse_error",
+                        reason="File content was empty or could not be read.",
+                        file_format=ext_label,
+                    )
+                )
+                continue
+            try:
+                raw = base64.b64decode(b64, validate=False)
+            except Exception as exc:  # noqa: BLE001
+                skipped.append(
+                    SkippedFile(
+                        name=fname,
+                        origin="upload",
+                        reason_category="read_or_parse_error",
+                        reason=f"Could not decode uploaded file bytes: {exc}",
+                        file_format=ext_label,
+                    )
+                )
+                continue
+            _ingest_bytes(fname, raw, origin="upload")
+
+        # 2. Local folder path scan (strictly local read-only; recursive subfolders on by default)
+        folder_warning: str | None = None
+        if folder_path and folder_path.strip():
+            target_dir = Path(folder_path.strip()).expanduser()
+            if not target_dir.is_absolute():
+                target_dir = (PERSONAL_ROOT.parent / target_dir).resolve()
+            if not target_dir.exists():
+                folder_warning = f"Local folder not found: {target_dir}"
+            elif target_dir.is_file():
+                ext_label = target_dir.suffix.lower() or "(no extension)"
+                try:
+                    file_size = target_dir.stat().st_size
+                except OSError as exc:
+                    skipped.append(
+                        SkippedFile(
+                            name=target_dir.name,
+                            origin="local_folder",
+                            reason_category="read_or_parse_error",
+                            reason=f"Could not inspect local file: {exc}",
+                            file_format=ext_label,
+                        )
+                    )
+                    file_size = None
+                if file_size is not None:
+                    allowed, skip_cat, skip_reason = classify_file(target_dir.name, size_bytes=file_size)
+                    if not allowed:
+                        skipped.append(
+                            SkippedFile(
+                                name=target_dir.name,
+                                origin="local_folder",
+                                reason_category=skip_cat or "unsupported_format",
+                                reason=skip_reason or "File skipped by allowlist rules.",
+                                file_format=ext_label,
+                            )
+                        )
+                    else:
+                        try:
+                            raw_bytes = target_dir.read_bytes()
+                        except OSError as exc:
+                            skipped.append(
+                                SkippedFile(
+                                    name=target_dir.name,
+                                    origin="local_folder",
+                                    reason_category="read_or_parse_error",
+                                    reason=f"Could not read local file: {exc}",
+                                    file_format=ext_label,
+                                )
+                            )
+                        else:
+                            _ingest_bytes(target_dir.name, raw_bytes, origin="local_folder")
+            else:
+                count = 0
+                depth_capped = False
+                queue: deque[tuple[Path, int]] = deque([(target_dir, 0)])
+                while queue:
+                    current_dir, depth = queue.popleft()
+                    try:
+                        children = sorted(current_dir.iterdir(), key=lambda p: p.name.lower())
+                    except OSError as exc:
+                        rel_dir = current_dir.relative_to(target_dir).as_posix() if current_dir != target_dir else "."
+                        skipped.append(
+                            SkippedFile(
+                                name=f"{rel_dir}/",
+                                origin="local_folder",
+                                reason_category="read_or_parse_error",
+                                reason=f"Could not list directory: {exc}",
+                                file_format="folder",
+                            )
+                        )
+                        continue
+                    for child in children:
+                        rel_name = child.relative_to(target_dir).as_posix()
+                        if child.is_dir():
+                            if is_hidden_or_system_dir(child.name):
+                                skipped.append(
+                                    SkippedFile(
+                                        name=f"{rel_name}/",
+                                        origin="local_folder",
+                                        reason_category="hidden_or_system_file",
+                                        reason=f"Hidden/system folder ('{child.name}') skipped.",
+                                        file_format="folder",
+                                    )
+                                )
+                                continue
+                            if include_subfolders and not child.is_symlink():
+                                if depth + 1 <= MAX_FOLDER_DEPTH:
+                                    queue.append((child, depth + 1))
+                                else:
+                                    depth_capped = True
+                            continue
+                        if not child.is_file():
+                            continue
+
+                        ext_label = child.suffix.lower() or "(no extension)"
+                        try:
+                            file_size = child.stat().st_size
+                        except OSError as exc:
+                            skipped.append(
+                                SkippedFile(
+                                    name=rel_name,
+                                    origin="local_folder",
+                                    reason_category="read_or_parse_error",
+                                    reason=f"Could not inspect local file: {exc}",
+                                    file_format=ext_label,
+                                )
+                            )
+                            continue
+
+                        allowed, skip_cat, skip_reason = classify_file(rel_name, size_bytes=file_size)
+                        if not allowed:
+                            skipped.append(
+                                SkippedFile(
+                                    name=rel_name,
+                                    origin="local_folder",
+                                    reason_category=skip_cat or "unsupported_format",
+                                    reason=skip_reason or "File skipped by allowlist rules.",
+                                    file_format=ext_label,
+                                )
+                            )
+                            continue
+
+                        if count >= MAX_FOLDER_FILES:
+                            folder_warning = f"Folder scan capped at {MAX_FOLDER_FILES} supported files."
+                            queue.clear()
+                            break
+
+                        try:
+                            raw_bytes = child.read_bytes()
+                        except OSError as exc:
+                            skipped.append(
+                                SkippedFile(
+                                    name=rel_name,
+                                    origin="local_folder",
+                                    reason_category="read_or_parse_error",
+                                    reason=f"Could not read local file: {exc}",
+                                    file_format=ext_label,
+                                )
+                            )
+                            continue
+
+                        if _ingest_bytes(rel_name, raw_bytes, origin="local_folder"):
+                            count += 1
+                if depth_capped and not folder_warning:
+                    folder_warning = f"Local subfolder recursion capped at depth {MAX_FOLDER_DEPTH}."
+                if count == 0 and not folder_warning:
+                    scope_note = " (including subfolders)" if include_subfolders else " (top-level folder only)"
+                    folder_warning = (
+                        f"No supported readable files ({', '.join(SUPPORTED_EXTENSIONS)}) found in {target_dir}{scope_note}."
+                    )
+
+        # 2b. Google Drive folder (strictly read-only via drive.readonly scope; recursive subfolders on by default)
+        if drive_folder and drive_folder.strip():
+            drive_used = True
+            client = self.drive_client or GoogleDriveReadOnlyClient()
+            try:
+                fetch_res = client.fetch_folder_detailed(
+                    drive_folder.strip(),
+                    access_token_override=drive_access_token,
+                    include_subfolders=include_subfolders,
+                )
+                drive_warnings.extend(fetch_res.warnings)
+                skipped.extend(fetch_res.skipped)
+                prefix = f"[Google Drive read-only folder {fetch_res.folder_id}] "
+                for fname, raw_bytes in fetch_res.files:
+                    _ingest_bytes(
+                        fname,
+                        raw_bytes,
+                        origin="google_drive_readonly",
+                        note_prefix=prefix,
+                    )
+            except DriveReadOnlyViolationError:
+                raise
+            except DriveConfigurationError as exc:
+                drive_warnings.append(str(exc))
+                skipped.append(
+                    SkippedFile(
+                        name=f"Google Drive folder ({drive_folder.strip()[:60]})",
+                        origin="google_drive_readonly",
+                        reason_category="read_or_parse_error",
+                        reason=str(exc),
+                        file_format="Google Drive (read-only)",
+                    )
+                )
+
+        # 3. Google Docs / Sheets / Slides links (metadata only — never fetched externally for privacy)
+        for raw_link in google_links or []:
+            link = raw_link.strip()
+            if not link:
+                continue
+            gtype = "Google Workspace link"
+            if "docs.google.com/document" in link:
+                gtype = "Google Doc link"
+            elif "docs.google.com/spreadsheets" in link:
+                gtype = "Google Sheet link"
+            elif "docs.google.com/presentation" in link:
+                gtype = "Google Slides link"
+            docs.append(
+                ParsedDocument(
+                    name=link[:90] + ("..." if len(link) > 90 else ""),
+                    file_format=gtype,
+                    origin="google_link",
+                    status="metadata_only",
+                    char_count=0,
+                    note=(
+                        "Cloud links are intentionally not fetched over the internet to protect privacy. "
+                        "Export the Google file as .pdf, .docx, or .xlsx and upload it, or paste relevant text below."
+                    ),
+                )
+            )
+
+        # 4. Optional pasted notes / excerpts
+        if pasted_notes and pasted_notes.strip():
+            cleaned_notes = _normalize_text(pasted_notes)
+            docs.append(
+                ParsedDocument(
+                    name="Pasted personal notes / excerpts",
+                    file_format="text",
+                    origin="pasted_note",
+                    status="parsed",
+                    char_count=len(cleaned_notes),
+                    note="Normalized locally in memory.",
+                    text=cleaned_notes[:60000],
+                )
+            )
+
+        if not docs and not skipped and not folder_warning and not drive_warnings:
+            raise ValueError(
+                "Please provide at least one file, a local folder path, a Google Drive folder, a Google link, or pasted notes to analyze."
+            )
+
+        # Extract signals strictly from parsed local text
+        combined_text = "\n".join(d.text for d in docs if d.text)
+        detected_themes: dict[str, list[str]] = {}
+        for theme, patterns in SIGNAL_CATALOG.items():
+            matched = [label for label, pat in patterns if pat.search(combined_text)]
+            if matched:
+                detected_themes[theme] = matched
+
+        # Build privacy-minimized topic query for UC3 logging (zero raw document text!)
+        theme_names = ", ".join(sorted(detected_themes.keys())) or "general ALS overview"
+        anonymized_query = sanitize_for_central(
+            f"Compare ALS probable causes, reversals, and recovery correlations for themes: {theme_names}"
+        )
+
+        # Load Central Knowledge Base (central/output/) with clean local stub fallback
+        uc1 = self._load_central_json("uc1_als_causes.json")
+        uc2 = self._load_central_json("uc2_als_reversals.json")
+        uc3 = self._load_central_json("uc3_correlation_analysis.json")
+        loaded_reports: list[str] = []
+        if uc1:
+            loaded_reports.append("central/output/uc1_als_causes.json")
+        if uc2:
+            loaded_reports.append("central/output/uc2_als_reversals.json")
+        if uc3:
+            loaded_reports.append("central/output/uc3_correlation_analysis.json")
+        central_mode = "central_local_hook" if loaded_reports else "local_stub"
+
+        probable_causes = self._build_probable_causes(detected_themes, uc1)
+        slowing_suggestions = self._build_slowing_suggestions(detected_themes, uc2, uc3)
+        sources = self._collect_sources(uc1, uc2, uc3)
+
+        caveats: list[str] = [
+            "Hypothesis & pattern comparison only: overlapping terms between your personal files and scientific literature do NOT prove what caused ALS and do NOT replace a neurologist's clinical diagnosis.",
+            "Not a medical prescription: suggestions to slow ALS progression are research-grounded discussion topics to review with your treating neurologist or multidisciplinary ALS clinic—never start, stop, or alter medications or supplements independently.",
+            "Correlation does not imply causation: statistical associations in ST.A.R. cohorts or single N=1 reversal cases do not establish clinical efficacy.",
+        ]
+        if not loaded_reports:
+            caveats.append(
+                "Local stub mode active: no central/output/*.json reports were found locally. "
+                "Run run_all.bat (Windows) or ./run_all.sh (Linux/macOS) to populate live PubMed, ClinicalTrials.gov, and registry data."
+            )
+        if folder_warning:
+            caveats.append(f"Folder scan notice: {folder_warning}")
+        if drive_used:
+            subfolder_mode = "recursive subfolders included" if include_subfolders else "top-level folder only"
+            caveats.append(
+                f"Google Drive read-only safeguard active (scope: {READONLY_SCOPE}; {subfolder_mode}): "
+                "files were read strictly via paginated GET requests for local analysis; no changes were written to Google Drive."
+            )
+        for dw in drive_warnings:
+            caveats.append(f"Google Drive notice: {dw}")
+        if skipped:
+            caveats.append(
+                f"Skipped {len(skipped)} file(s)/folder(s) without interrupting the analysis "
+                "(temporary/hidden/system files, unsupported formats, or unreadable/corrupt files). "
+                "See the Skipped Files table for per-item reasons."
+            )
+        unreadable = [d.name for d in docs if d.status in ("unreadable", "metadata_only")]
+        if unreadable:
+            caveats.append(
+                f"Metadata-only Google shortcut/link items ({len(unreadable)}: {', '.join(unreadable[:4])}): "
+                "export as .pdf, .docx, or .xlsx (or use the Read-Only Google Drive folder selector) for full text extraction."
+            )
+        if uc2 and uc2.get("privacy_and_overlap_note"):
+            caveats.append(str(uc2["privacy_and_overlap_note"]))
+        caveats.append(MEDICAL_DISCLAIMER)
+
+        file_summary = {
+            "included_count": len(docs),
+            "skipped_count": len(skipped),
+            "total_seen": len(docs) + len(skipped),
+        }
+
+        report = AnalysisReport(
+            generated_at=datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S UTC"),
+            central_mode=central_mode,
+            loaded_central_reports=loaded_reports,
+            anonymized_topic_query=anonymized_query,
+            documents_processed=[d.to_summary_dict() for d in docs],
+            detected_themes=detected_themes,
+            probable_causes=probable_causes,
+            slowing_suggestions=slowing_suggestions,
+            sources=sources,
+            caveats_and_nuance=caveats,
+            include_subfolders=include_subfolders,
+            skipped_files=[sf.to_dict() for sf in skipped],
+            file_summary=file_summary,
+        )
+
+        # Optionally save a local JSON report ONLY inside gitignored personal_agent/data/analyses/
+        if save_local_report:
+            analyses_dir = PERSONAL_ROOT / "data" / "analyses"
+            analyses_dir.mkdir(parents=True, exist_ok=True)
+            stamp = datetime.now(timezone.utc).strftime("%Y%m%d_%H%M%S")
+            out_path = analyses_dir / f"analysis_{stamp}.json"
+            out_path.write_text(json.dumps(report.to_dict(), indent=2, ensure_ascii=False), encoding="utf-8")
+            report.saved_report_path = str(out_path.relative_to(PERSONAL_ROOT.parent))
+
+        return report
+
+    def _load_central_json(self, filename: str) -> dict[str, Any] | None:
+        path = self.central_output_dir / filename
+        if not path.is_file():
+            return None
+        try:
+            return json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError):
+            return None
+
+    @staticmethod
+    def _theme_for_cause_name(name: str) -> str:
+        low = name.lower()
+        if any(k in low for k in ("genetic", "hereditary")):
+            return "genetic"
+        if any(k in low for k in ("environmental", "toxic")):
+            return "environmental"
+        if any(k in low for k in ("oxidative", "mitochondri")):
+            return "oxidative"
+        if any(k in low for k in ("glutamate", "excitotox")):
+            return "glutamate"
+        if any(k in low for k in ("protein", "tdp-43")):
+            return "protein"
+        return "other"
+
+    def _build_probable_causes(
+        self,
+        detected_themes: dict[str, list[str]],
+        uc1: dict[str, Any] | None,
+    ) -> list[CauseHypothesisMatch]:
+        central_causes = uc1.get("top_causes", []) if uc1 else [
+            {
+                "rank": 1,
+                "name": "Genetic Mutations and Hereditary Predisposition",
+                "category": "Genetic",
+                "evidence_strength": "Strongly supported (stub baseline)",
+                "evidence_score": None,
+                "summary": "Gene variants (such as C9orf72, SOD1, TARDBP, FUS) directly drive familial ALS (~5-10%) and may contribute to sporadic susceptibility.",
+            },
+            {
+                "rank": 2,
+                "name": "Environmental Factors and Toxic Exposures",
+                "category": "Environmental",
+                "evidence_strength": "Strongly supported (stub baseline)",
+                "evidence_score": None,
+                "summary": "Pesticides, heavy metals, solvents, smoking, military service, or cyanotoxins (BMAA) are investigated as triggers in susceptible individuals.",
+            },
+            {
+                "rank": 3,
+                "name": "Oxidative Stress and Mitochondrial Dysfunction",
+                "category": "Metabolic / Cellular",
+                "evidence_strength": "Strongly supported (stub baseline)",
+                "evidence_score": None,
+                "summary": "Impaired mitochondrial energy production and reactive oxygen species injure high-demand motor neurons.",
+            },
+            {
+                "rank": 4,
+                "name": "Glutamate Excitotoxicity (Neuronal Overstimulation)",
+                "category": "Neurochemical",
+                "evidence_strength": "Moderate to strong (stub baseline)",
+                "evidence_score": None,
+                "summary": "Excess synaptic glutamate causes sustained neuronal overstimulation and calcium-mediated toxicity.",
+            },
+            {
+                "rank": 5,
+                "name": "Protein Aggregation and Impaired Protein Clearance (e.g., TDP-43)",
+                "category": "Cellular / Molecular",
+                "evidence_strength": "Moderate to strong (stub baseline)",
+                "evidence_score": None,
+                "summary": "Cytoplasmic aggregation of misfolded proteins—particularly TDP-43—is observed in the vast majority of ALS cases.",
+            },
+        ]
+
+        scored: list[tuple[int, float, CauseHypothesisMatch]] = []
+        for c in central_causes:
+            theme = self._theme_for_cause_name(c.get("name", ""))
+            matched_terms = detected_themes.get(theme, [])
+            score = c.get("evidence_score")
+            if matched_terms:
+                match_level = "Direct document overlap"
+                summary = (
+                    f"Matched personal document terms ({', '.join(matched_terms)}) align with this "
+                    f"central ALS cause pillar: {c.get('summary', '')}"
+                )
+                caveat = (
+                    "Keyword overlap in personal records is a hypothesis for clinical discussion—not proof "
+                    "that this factor caused ALS."
+                )
+            else:
+                match_level = "General central baseline (no direct document signal)"
+                summary = (
+                    f"No direct keywords for this theme were found in the supplied documents. "
+                    f"Shown as central reference: {c.get('summary', '')}"
+                )
+                caveat = "Included for context because ~90% of ALS cases are sporadic with no single identified trigger."
+
+            scored.append(
+                (
+                    len(matched_terms),
+                    float(score or 0.0),
+                    CauseHypothesisMatch(
+                        rank=1,
+                        cause_name=str(c.get("name", "")),
+                        category=str(c.get("category", "")),
+                        evidence_strength=str(c.get("evidence_strength", "")),
+                        central_score=score,
+                        match_level=match_level,
+                        matched_terms=matched_terms,
+                        hypothesis_summary=summary,
+                        caveat=caveat,
+                    ),
+                )
+            )
+
+        # Also surface immune/mimicker differential hypothesis explicitly if detected in user files
+        if "immune_mimicker" in detected_themes:
+            im_terms = detected_themes["immune_mimicker"]
+            scored.append(
+                (
+                    len(im_terms) + 1,
+                    80.0,
+                    CauseHypothesisMatch(
+                        rank=1,
+                        cause_name="Immune-Mediated Factor / Potential ALS Mimicker (Differential Check)",
+                        category="Immunological / Differential Diagnosis",
+                        evidence_strength="Moderate partial explanation (UC2 ST.A.R.-1)",
+                        central_score=61.0,
+                        match_level="Direct document overlap",
+                        matched_terms=im_terms,
+                        hypothesis_summary=(
+                            f"Your documents mention {', '.join(im_terms)}. Central UC2/UC3 data notes that "
+                            "myasthenia gravis, purely lower motor neuron (LMN) syndromes, or rare antibody-mediated "
+                            "mimickers are key differential checks evaluated in ALS reversal investigations."
+                        ),
+                        caveat="Only a neurologist using EMG and targeted antibody panels can evaluate mimickers.",
+                    ),
+                )
+            )
+
+        scored.sort(key=lambda item: (item[0] > 0, item[0], item[1]), reverse=True)
+        results: list[CauseHypothesisMatch] = []
+        for idx, (_, _, obj) in enumerate(scored[:5], start=1):
+            obj.rank = idx
+            results.append(obj)
+        return results
+
+    def _build_slowing_suggestions(
+        self,
+        detected_themes: dict[str, list[str]],
+        uc2: dict[str, Any] | None,
+        uc3: dict[str, Any] | None,
+    ) -> list[SlowingSuggestion]:
+        suggestions: list[SlowingSuggestion] = []
+
+        # 1. Multidisciplinary ALS care & approved disease-modifying review (always clinically foundational)
+        suggestions.append(
+            SlowingSuggestion(
+                title="Multidisciplinary ALS Clinic Care & Approved Disease-Modifying Therapies",
+                category="Clinical Standard of Care",
+                evidence_tier="Established clinical care",
+                rationale=(
+                    "Specialized multidisciplinary ALS care (neurology, respiratory monitoring/NIV, nutrition, "
+                    "physical & speech therapy) together with approved therapies targeting core pathways "
+                    "(such as riluzole for glutamate excitotoxicity or edaravone for oxidative stress, where "
+                    "regionally approved) remains the evidence-based foundation for slowing functional decline."
+                ),
+                discussion_prompt=(
+                    "Ask your neurologist whether your current treatment plan covers approved disease-modifying "
+                    "options, respiratory (FVC/NIV) monitoring, and nutritional support."
+                ),
+                caution="Medication choice and eligibility must always be determined by your treating neurologist.",
+            )
+        )
+
+        # 2. Genetic testing / counseling & IGFBP7 / targeted trials (if genetic signals or top UC3 correlation)
+        igfbp7_note = (
+            "UC3 ranks IGFBP7/IGF-1 genetic resistance #1 (replicated GWAS association in ST.A.R.-2, "
+            "translating into the HMB pilot trial NCT07589764)."
+            if uc3
+            else "Central reversal research highlights IGFBP7/IGF-1 genetic resistance pathways (ST.A.R.-2 / NCT07589764)."
+        )
+        suggestions.append(
+            SlowingSuggestion(
+                title="Genetic Counseling, Targeted Gene Therapies & IGFBP7 Research Trials",
+                category="Genetics & Clinical Trials",
+                evidence_tier="Moderate to strong (research / clinical trial stage)",
+                rationale=(
+                    (
+                        f"Your documents reference genetic terms ({', '.join(detected_themes['genetic'])}). "
+                        if "genetic" in detected_themes
+                        else ""
+                    )
+                    + "Comprehensive genetic testing (e.g., SOD1, C9orf72, FUS, TARDBP) can identify eligibility "
+                    f"for gene-targeted therapies or clinical trials. {igfbp7_note}"
+                ),
+                discussion_prompt=(
+                    "Ask your care team about clinical genetic testing panels and whether any gene-targeted "
+                    "or R.O.A.R./ST.A.R. clinical trials are appropriate for your profile."
+                ),
+                caution="HMB/IGFBP7 modulation (NCT07589764) is still investigational and not clinically proven to slow ALS.",
+            )
+        )
+
+        # 3. Immune / differential workup if LMN / immune terms found
+        if "immune_mimicker" in detected_themes:
+            suggestions.append(
+                SlowingSuggestion(
+                    title="Re-evaluate Treatable ALS Mimickers & Immune Markers",
+                    category="Differential Diagnosis",
+                    evidence_tier="Moderate (UC2 ST.A.R.-1 observation)",
+                    rationale=(
+                        f"Matched document terms ({', '.join(detected_themes['immune_mimicker'])}) overlap with "
+                        "UC2/UC3 findings showing higher prevalence of myasthenia gravis and purely LMN syndromes "
+                        "in a subset of reversal cases."
+                    ),
+                    discussion_prompt=(
+                        "Ask your neurologist whether repeat EMG or specific autoimmune/neuropathy panels "
+                        "(e.g., MG antibodies, anti-GM1 for MMN) have already been ruled out."
+                    ),
+                    caution="Classic mimickers explain only a minority of reversal cases; never self-treat with immunosuppressants.",
+                )
+            )
+
+        # 4. Oxidative stress / ST.A.R.-1 supplement associations (explicitly marked as observational)
+        star1_supp_text = (
+            "ST.A.R.-1 (n=36) reported higher odds of curcumin/Theracurmin (NCT04499963), luteolin, "
+            "glutathione, vitamin D, fish oil, and CBD—statistically associated, not proven causal."
+        )
+        suggestions.append(
+            SlowingSuggestion(
+                title="Review Supplement & Interaction Safety (ST.A.R.-1 Associations)",
+                category="Supplements & Safety",
+                evidence_tier="Moderate observational association (causality NOT proven)",
+                rationale=(
+                    (
+                        f"Your documents mention {', '.join(detected_themes['supplements_lifestyle'])}. "
+                        if "supplements_lifestyle" in detected_themes
+                        else ""
+                    )
+                    + f"In the Central Knowledge Base (UC2/UC3), {star1_supp_text}"
+                ),
+                discussion_prompt=(
+                    "Bring a complete list of any supplements you take or are considering to your neurologist "
+                    "or pharmacist to screen for drug interactions, liver/bleeding risks, and realistic evidence."
+                ),
+                caution="Observational odds in ST.A.R.-1 do NOT prove that supplements slow or reverse ALS.",
+            )
+        )
+
+        # 5. Environmental exposure minimization if environmental terms matched
+        if "environmental" in detected_themes:
+            suggestions.append(
+                SlowingSuggestion(
+                    title="Reduce Ongoing Neurotoxic Environmental Exposures",
+                    category="Environmental / Lifestyle",
+                    evidence_tier="Hypothetical / precautionary (UC1 & UC2 StARLiTE)",
+                    rationale=(
+                        f"Your documents mention environmental exposures ({', '.join(detected_themes['environmental'])}). "
+                        "While UC1 ranks environmental toxins among suspected ALS triggers, UC2's StARLiTE cohort "
+                        "(n=25) found no single uniform exposure profile explaining reversals."
+                    ),
+                    discussion_prompt=(
+                        "Discuss practical exposure-reduction steps (e.g., avoiding pesticides/solvents, smoking cessation) "
+                        "as general health precautions with your care team."
+                    ),
+                    caution="Avoiding exposures is a prudent general measure, not a proven method to reverse ALS.",
+                )
+            )
+
+        # 6. Explicit warning for refuted / weak N=1 interventions (Lunasin, astaxanthin/ozone cocktails)
+        if any(
+            k in " ".join(detected_themes.get("supplements_lifestyle", [])).lower()
+            for k in ("lunasin", "astaxanthin", "ozone")
+        ) or uc3:
+            suggestions.append(
+                SlowingSuggestion(
+                    title="Caution on Clinically Refuted or Weak N=1 Claims (Lunasin, Alternative Cocktails)",
+                    category="Evidence Safety Check",
+                    evidence_tier="Refuted (Lunasin) / Weak N=1 (Astaxanthin, Ozone)",
+                    rationale=(
+                        "Central UC2/UC3 data explicitly shows that Lunasin failed to slow ALS progression in "
+                        "Dr. Bedlack's prospective R.O.A.R. trial (NCT02709330). Single N=1 ALSUntangled cases "
+                        "involving astaxanthin (#69) or ozone therapy (#68) occurred inside multi-agent cocktails "
+                        "with no clinical ALS trials, and ozone carries potential dose-dependent side effects."
+                    ),
+                    discussion_prompt=(
+                        "Before spending money or taking risks on unproven protocols, check ALSUntangled reviews "
+                        "and consult your ALS care team."
+                    ),
+                    caution="Unproven or refuted protocols can carry financial burden, interactions, or direct harm.",
+                )
+            )
+
+        return suggestions
+
+    @staticmethod
+    def _collect_sources(
+        uc1: dict[str, Any] | None,
+        uc2: dict[str, Any] | None,
+        uc3: dict[str, Any] | None,
+    ) -> list[SourceCitation]:
+        citations: list[SourceCitation] = []
+        seen: set[str] = set()
+
+        def _add(title: str, url: str, origin: str) -> None:
+            if url and url not in seen and len(citations) < 10:
+                seen.add(url)
+                citations.append(SourceCitation(title=title, url=url, origin=origin))
+
+        if uc1:
+            for c in uc1.get("top_causes", [])[:3]:
+                for s in c.get("sources", [])[:1]:
+                    _add(s.get("title", ""), s.get("url", ""), "UC1 (Probable Causes)")
+        if uc2:
+            po_url = uc2.get("program_overview", {}).get("confirmed_count_source_url")
+            if po_url:
+                _add("ALS Reversals Primary Registry (alsreversals.com)", po_url, "UC2 (ALS Reversals)")
+            for t in uc2.get("clinical_trials", [])[:3]:
+                _add(f"{t.get('nct_id')}: {t.get('title')}", t.get("url", ""), "UC2 (ClinicalTrials.gov)")
+        if uc3:
+            for item in uc3.get("top_correlations", [])[:3]:
+                for s in item.get("sources", [])[:1]:
+                    origin = "UC3 / UC1" if s.get("origin_agent") == "uc1_als_causes" else "UC3 / UC2"
+                    _add(s.get("title", ""), s.get("url", ""), origin)
+
+        if not citations:
+            _add(
+                "NINDS — Amyotrophic Lateral Sclerosis (ALS) Overview",
+                "https://www.ninds.nih.gov/health-information/disorders/amyotrophic-lateral-sclerosis-als",
+                "Local Stub Reference",
+            )
+            _add(
+                "ALS Reversals Registry (Duke ALS Clinic / ST.A.R. & R.O.A.R.)",
+                "https://alsreversals.com/",
+                "Local Stub Reference",
+            )
+
+        return citations
