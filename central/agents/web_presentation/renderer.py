@@ -346,12 +346,18 @@ def _render_healingals_reversals_section(reversals_data: ALSReversalsDirectoryDa
             themes_cell = '<span class="muted">Unknown</span>'
 
         source_links = [
-            f'<a href="{_e(person.source_url)}" target="_blank" rel="noopener noreferrer">HealingALS ↗</a>'
+            f'<a class="chip-link" href="{_e(person.source_url)}" target="_blank" rel="noopener noreferrer">HealingALS page ↗</a>'
         ]
         for extra_src in person.additional_sources[:2]:
             source_links.append(
                 f'<a href="{_e(extra_src.url)}" target="_blank" rel="noopener noreferrer">{_e(extra_src.domain or "Web")} ↗</a>'
             )
+
+        name_html = (
+            f'<a href="{_e(person.source_url)}" target="_blank" rel="noopener noreferrer"><strong>{_e(person.name)}</strong> ↗</a>'
+            if person.source_url
+            else f"<strong>{_e(person.name)}</strong>"
+        )
 
         search_blob = " ".join(
             [
@@ -368,7 +374,7 @@ def _render_healingals_reversals_section(reversals_data: ALSReversalsDirectoryDa
             f"""
             <tr data-healingals-item data-cat="cat_{_e(cat_slug)}" data-known="{known_flag}" data-search="{_e(search_blob)}" class="{row_cls}">
               <td class="col-center">{idx}</td>
-              <td class="col-title"><strong>{_e(person.name)}</strong>{bedlack_tag}</td>
+              <td class="col-title">{name_html}{bedlack_tag}</td>
               <td><span class="badge badge-emerald">{_e(person.category)}</span></td>
               <td class="col-counts">{_e(person.diagnosis_info)}</td>
               <td class="col-approach">{approach_cell}</td>
