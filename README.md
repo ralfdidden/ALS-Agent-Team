@@ -80,6 +80,9 @@ Pass `--no-pause` when running non-interactively from a terminal (`run_all.bat -
 - **Correlation Analysis:** `.venv/bin/python central/agents/correlation_analysis/main.py` → `central/output/correlation_analysis.json` & `.md`
 - **Web Presentation:** `.venv/bin/python central/agents/web_presentation/main.py` → `central/output/als_overview.html` (pass `--output docs/index.html` to update the published snapshot)
 
+### Automated Weekly GitHub Pages Update
+The GitHub Actions workflow [`.github/workflows/weekly-update.yml`](.github/workflows/weekly-update.yml) automatically runs the full `central/` pipeline once a week (default: Mondays at `06:00 UTC`), validates the generated outputs, updates `docs/index.html`, and pushes the result back to `main`. It can also be triggered manually at any time via **Actions → Weekly ALS Research & Pages Update → Run workflow**. To publish automatically, configure **Settings → Pages** to deploy from branch `main` and folder `/docs`.
+
 ## 2. Running the Personal pALS Environment (`personal_agent/`)
 
 Start the lightweight local web interface (no extra packages needed):

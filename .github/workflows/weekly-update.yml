@@ -1,0 +1,106 @@
+name: Weekly ALS Research & Pages Update
+
+on:
+  schedule:
+    # Draait standaard elke maandag om 06:00 UTC (07:00 CET / 08:00 CEST).
+    # Cron-formaat (altijd in UTC!): "minuut uur dag-van-maand maand dag-van-week"
+    # Voorbeeld om te testen (let op: GitHub cron kan 5-30 min vertraging hebben):
+    #   - cron: '25 11 * * *'   # dagelijks om 11:25 UTC (= 12:25 wintertijd / 13:25 zomertijd)
+    # Voor direct testen zonder wachten: gebruik de knop "Run workflow" op het tabblad Actions.
+    - cron: '0 6 * * 1'
+
+  # Hiermee kun je de workflow op elk moment handmatig starten vanuit GitHub -> Actions
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: weekly-als-pages-update
+  cancel-in-progress: false
+
+jobs:
+  update-and-publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: 'pip'
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: 1/4 Run ALS Causes Agent
+        run: python central/agents/als_causes/main.py --output central/output/als_causes.json --no-trace
+
+      - name: 2/4 Run ALS Reversals Agent
+        run: python central/agents/als_reversals/main.py
+
+      - name: 3/4 Run Correlation Analysis Agent
+        run: python central/agents/correlation_analysis/main.py
+
+      - name: Validate agent outputs before publishing
+        run: |
+          python - <<'EOF'
+          import json
+          from pathlib import Path
+
+          causes_path = Path("central/output/als_causes.json")
+          reversals_path = Path("central/output/als_reversals.json")
+          corr_path = Path("central/output/correlation_analysis.json")
+
+          for path in (causes_path, reversals_path, corr_path):
+              if not path.exists():
+                  raise SystemExit(f"Missing required output file: {path}")
+
+          causes = json.loads(causes_path.read_text(encoding="utf-8"))
+          reversals = json.loads(reversals_path.read_text(encoding="utf-8"))
+          corr = json.loads(corr_path.read_text(encoding="utf-8"))
+
+          n_causes = len(causes.get("top_causes", []))
+          n_reversals = len(reversals.get("reversals_overview", []))
+          n_corr = len(corr.get("top_correlations", []))
+
+          print(f"Validated outputs: {n_causes} causes, {n_reversals} reversals entries, {n_corr} correlations.")
+
+          if n_causes == 0 or n_reversals == 0 or n_corr == 0:
+              raise SystemExit(
+                  "Aborting publish: one or more agents returned empty results "
+                  "(possible temporary search rate-limit)."
+              )
+          EOF
+
+      - name: 4/4 Run Web Presentation Agent (update docs/index.html)
+        run: python central/agents/web_presentation/main.py --output docs/index.html
+
+      - name: Verify generated docs/index.html
+        run: |
+          if [ ! -s docs/index.html ]; then
+            echo "Error: docs/index.html is missing or empty." >&2
+            exit 1
+          fi
+
+      - name: Commit and push updated docs/index.html
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          git add docs/index.html
+          if git diff --staged --quiet; then
+            echo "No changes in docs/index.html; nothing to commit."
+            exit 0
+          fi
+
+          git commit -m "chore(pages): weekly ALS research update ($(date -u +'%Y-%m-%d'))"
+          git push
