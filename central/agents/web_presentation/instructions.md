@@ -21,8 +21,8 @@ You are a standalone presentation agent that combines the structured JSON output
 - **Self-contained HTML**: no required external CDN dependencies, so `output/als_overview.html` and `docs/index.html` open cleanly and offline in any browser.
 
 ## Page Configuration
-- title: ALS Research Overview — Causes, ALS Reversals, Promising Treatments & Top-10 Correlations
-- subtitle: Combined summary of probable ALS causes, HealingALS individual reversals & recovery approaches, Dr. Bedlack promising treatments & clinical trials, and 3-source Top-10 correlations — strictly based on verified source files.
+- title: ALS Research Made Clear — Practical Pointers & Evidence Overview
+- subtitle: A simple starting point summarizing possible causes, personal recovery stories, researched treatments, and 5 practical areas worth exploring — with links to the underlying sources and deeper pages.
 - language: en
 
 ## Input and Output Paths
@@ -30,4 +30,5 @@ You are a standalone presentation agent that combines the structured JSON output
 - reversals_json: output/als_reversals.json
 - treatments_json: output/promising_treatments.json
 - correlations_json: output/correlation_analysis.json
+- suggestions_json: output/practical_suggestions.json
 - output_html: output/als_overview.html

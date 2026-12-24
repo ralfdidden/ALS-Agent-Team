@@ -15,6 +15,7 @@ from .models import (
     CorrelationRankEntry,
     CorrelationReportData,
     DataGapNotice,
+    PracticalSuggestionsData,
     PromisingTreatmentsReportData,
     TreatmentEntryItem,
 )
@@ -1865,6 +1866,129 @@ def _build_document_shell(
       font-weight: 600;
     }}
     .back-bar a:hover {{ text-decoration: underline; }}
+
+    /* Clean, calm layman-friendly Practical Pointers section on index.html */
+    .pointers-section {{
+      margin-top: 2rem;
+    }}
+    .pointers-intro {{
+      margin-bottom: 1.25rem;
+    }}
+    .pointers-intro h2 {{
+      margin: 0 0 0.35rem;
+      font-size: 1.45rem;
+      color: var(--ink);
+    }}
+    .pointers-intro p {{
+      margin: 0;
+      color: var(--ink-secondary);
+      font-size: 0.96rem;
+      max-width: 760px;
+      line-height: 1.55;
+    }}
+    .pointers-stack {{
+      display: flex;
+      flex-direction: column;
+      gap: 1.1rem;
+    }}
+    .pointer-card {{
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 1.35rem 1.5rem;
+      box-shadow: var(--shadow);
+    }}
+    .pointer-top {{
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      flex-wrap: wrap;
+      gap: 0.65rem;
+      margin-bottom: 0.65rem;
+    }}
+    .pointer-title-wrap {{
+      display: flex;
+      align-items: center;
+      gap: 0.7rem;
+      flex-wrap: wrap;
+    }}
+    .pointer-rank {{
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 2rem;
+      height: 2rem;
+      border-radius: 999px;
+      background: var(--ink);
+      color: #ffffff;
+      font-weight: 700;
+      font-size: 0.9rem;
+      flex-shrink: 0;
+    }}
+    .pointer-card h3 {{
+      margin: 0;
+      font-size: 1.12rem;
+      color: var(--ink);
+    }}
+    .pointer-summary {{
+      margin: 0.35rem 0 0.85rem;
+      font-size: 0.96rem;
+      color: var(--ink-secondary);
+      line-height: 1.6;
+    }}
+    .pointer-explore {{
+      margin: 0 0 0.85rem;
+      padding-left: 1.2rem;
+      color: var(--ink-secondary);
+      font-size: 0.92rem;
+      line-height: 1.55;
+    }}
+    .pointer-explore li {{ margin-bottom: 0.3rem; }}
+    .pointer-caution {{
+      background: #fffbeb;
+      border-left: 3px solid #d97706;
+      border-radius: 6px;
+      padding: 0.55rem 0.85rem;
+      font-size: 0.85rem;
+      color: #78350f;
+      margin-bottom: 0.85rem;
+      line-height: 1.48;
+    }}
+    .pointer-footer {{
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 0.75rem;
+      padding-top: 0.75rem;
+      border-top: 1px solid var(--border);
+    }}
+    .pointer-sources {{
+      font-size: 0.83rem;
+      color: var(--muted);
+      flex: 1 1 320px;
+    }}
+    .pointer-sources strong {{
+      color: var(--ink-secondary);
+      display: block;
+      margin-bottom: 0.25rem;
+    }}
+    .pointer-sources ul {{
+      margin: 0;
+      padding-left: 1.1rem;
+      line-height: 1.45;
+    }}
+    .pointer-sources a {{
+      color: var(--blue);
+      text-decoration: none;
+    }}
+    .pointer-sources a:hover {{ text-decoration: underline; }}
+    .pointer-pages {{
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.4rem;
+      align-items: center;
+    }}
   </style>
 </head>
 <body>
@@ -2031,6 +2155,7 @@ def _render_home_dashboard(
     treatments_data: PromisingTreatmentsReportData | None,
     correlations_data: CorrelationReportData | None,
     gaps: list[DataGapNotice],
+    suggestions_data: PracticalSuggestionsData | None = None,
 ) -> str:
     causes_count = len(causes_data.top_causes) if causes_data else 0
     causes_sources_total = (
@@ -2038,7 +2163,6 @@ def _render_home_dashboard(
     )
     healingals_total = reversals_data.summary_stats.total_individuals if reversals_data else 0
     healingals_known = reversals_data.summary_stats.approach_known_count if reversals_data else 0
-    healingals_unknown = reversals_data.summary_stats.approach_unknown_count if reversals_data else 0
     confirmed_bedlack = (
         str(treatments_data.program_overview.confirmed_reversals_count)
         if treatments_data and treatments_data.program_overview.confirmed_reversals_count is not None
@@ -2052,99 +2176,120 @@ def _render_home_dashboard(
     correlations_count = len(correlations_data.top_correlations) if correlations_data else 0
     trials_count = len(treatments_data.clinical_trials) if treatments_data else 0
 
-    top_causes_li = "".join(
-        f"<li><strong>#{c.rank} {_e(c.name)}</strong> ({_e(c.evidence_strength)})</li>"
-        for c in (causes_data.top_causes[:3] if causes_data else [])
-    )
-    top_themes_li = "".join(
-        f"<li><strong>{_e(theme)}</strong> — {cnt} individuals</li>"
-        for theme, cnt in list((reversals_data.summary_stats.theme_counts if reversals_data else {}).items())[:4]
-    )
-    top_treatments_li = "".join(
-        f"<li><strong>{_e(e.label)}</strong> ({_e(e.primary_factor_category)})</li>"
-        for e in (treatments_data.treatments_overview[:3] if treatments_data else [])
-    )
-    top_corrs_li = "".join(
-        f"<li><strong>#{c.rank} {_e(c.cause_or_factor)}</strong> (score {c.plausibility_score:.1f})</li>"
-        for c in (correlations_data.top_correlations[:3] if correlations_data else [])
+    tier_badges = {
+        "clinical_research": "badge-teal",
+        "mixed_signals": "badge-blue",
+        "patient_reported": "badge-emerald",
+    }
+
+    suggestion_cards: list[str] = []
+    if suggestions_data and suggestions_data.top_suggestions:
+        for item in suggestions_data.top_suggestions:
+            ev_badge = tier_badges.get(item.evidence_tier, "badge-neutral")
+            explore_li = "".join(f"<li>{_e(tip)}</li>" for tip in item.what_to_explore)
+            sources_li = "".join(
+                f'<li><a href="{_e(s.url)}" target="_blank" rel="noopener noreferrer">{_e(s.title)} ↗</a></li>'
+                for s in item.sources
+            )
+            page_links = "".join(
+                f'<a class="dashboard-cta" href="{_e(p.href)}">{_e(p.label)} →</a>'
+                for p in item.related_pages
+            )
+            hals_badge = (
+                f'<span class="badge badge-emerald">Mentioned in {item.healingals_mention_count} of {item.healingals_documented_total} documented stories</span>'
+                if item.healingals_documented_total > 0
+                else ""
+            )
+
+            suggestion_cards.append(
+                f"""
+                <article class="pointer-card">
+                  <div class="pointer-top">
+                    <div class="pointer-title-wrap">
+                      <span class="pointer-rank">#{item.rank}</span>
+                      <h3>{_e(item.title)}</h3>
+                    </div>
+                    <div class="badge-row">
+                      <span class="badge {ev_badge}">{_e(item.evidence_label)}</span>
+                      {hals_badge}
+                    </div>
+                  </div>
+
+                  <p class="pointer-summary">{_e(item.plain_summary)}</p>
+                  <ul class="pointer-explore">{explore_li}</ul>
+
+                  <div class="pointer-caution">
+                    <strong>Keep in mind:</strong> {_e(item.caution_note)}
+                  </div>
+
+                  <div class="pointer-footer">
+                    <div class="pointer-sources">
+                      <strong>Supporting sources:</strong>
+                      <ul>{sources_li or '<li class="muted">See detailed pages for full source lists.</li>'}</ul>
+                    </div>
+                    <div class="pointer-pages">{page_links}</div>
+                  </div>
+                </article>
+                """
+            )
+    else:
+        suggestion_cards.append(
+            '<div class="callout callout-warn">Practical suggestions have not been generated yet. Run <code>central/agents/practical_suggestions/main.py</code>.</div>'
+        )
+
+    disclaimer_text = (
+        suggestions_data.disclaimer
+        if suggestions_data and suggestions_data.disclaimer
+        else "This website is for informational exploration only and does not constitute medical advice."
     )
 
     return f"""
     <header class="hero">
-      <span class="hero-tag">Multi-page source-driven report · No extra medical claims</span>
+      <span class="hero-tag">Plain-language starting point · Updated weekly from public research</span>
       <h1>{_e(config.page_title)}</h1>
       <p>{_e(config.page_subtitle)}</p>
 
       <div class="kpi-grid">
         <a class="kpi-card" href="causes.html">
-          <div class="kpi-label">Probable Causes</div>
+          <div class="kpi-label">Possible Causes</div>
           <div class="kpi-value">Top {causes_count}</div>
-          <div class="kpi-sub">{causes_sources_total} sources consulted →</div>
+          <div class="kpi-sub">{causes_sources_total} public sources →</div>
         </a>
         <a class="kpi-card" href="reversals.html">
-          <div class="kpi-label">HealingALS Reversals</div>
+          <div class="kpi-label">Recovery Stories (HealingALS)</div>
           <div class="kpi-value">{healingals_total}</div>
-          <div class="kpi-sub">{healingals_known} documented · {healingals_unknown} unknown →</div>
+          <div class="kpi-sub">{healingals_known} with documented approach →</div>
         </a>
         <a class="kpi-card" href="treatments.html">
-          <div class="kpi-label">Bedlack ST.A.R. Registry</div>
+          <div class="kpi-label">Researched Treatments</div>
           <div class="kpi-value">{_e(confirmed_bedlack)}</div>
-          <div class="kpi-sub">{treatments_entries_count} cohorts/cases · {trials_count} trials →</div>
+          <div class="kpi-sub">{treatments_entries_count} groups · {trials_count} clinical trials →</div>
         </a>
         <a class="kpi-card" href="correlations.html">
-          <div class="kpi-label">3-Source Correlations</div>
+          <div class="kpi-label">Research Connections</div>
           <div class="kpi-value">Top {correlations_count}</div>
-          <div class="kpi-sub">Causes ↔ Reversals ↔ Treatments →</div>
+          <div class="kpi-sub">Linking causes, stories &amp; trials →</div>
         </a>
       </div>
     </header>
 
-    <section class="dashboard-grid" aria-label="Research sections overview">
-      <article class="dashboard-card accent-teal">
-        <div>
-          <span class="badge badge-teal">Agent 1 · ALS Causes</span>
-          <h3>Probable Causes &amp; Risk Factors</h3>
-          <p>Live web and PubMed synthesis of the top suspected biological causes and mechanisms of ALS.</p>
-          <ul class="dashboard-list">{top_causes_li or '<li class="muted">No causes loaded.</li>'}</ul>
-        </div>
-        <a class="dashboard-cta" href="causes.html">Open Causes ({causes_count}) →</a>
-      </article>
-
-      <article class="dashboard-card accent-emerald">
-        <div>
-          <span class="badge badge-emerald">Agent 2 · HealingALS Directory</span>
-          <h3>Documented Individual ALS Reversals</h3>
-          <p>Complete searchable table of all {healingals_total} individuals from healingals.org/als-reversals/ and their stated approach to recovery.</p>
-          <ul class="dashboard-list">{top_themes_li or '<li class="muted">No reversals loaded.</li>'}</ul>
-        </div>
-        <a class="dashboard-cta" href="reversals.html">Open ALS Reversals Table ({healingals_total}) →</a>
-      </article>
-
-      <article class="dashboard-card accent-blue">
-        <div>
-          <span class="badge badge-blue">Agent 3 · Dr. Bedlack / ST.A.R. / R.O.A.R.</span>
-          <h3>Promising Treatments &amp; Clinical Trials</h3>
-          <p>Overview of Dr. Richard Bedlack's ST.A.R. &amp; R.O.A.R. programs, ALSUntangled reviews, and {trials_count} ClinicalTrials.gov studies.</p>
-          <ul class="dashboard-list">{top_treatments_li or '<li class="muted">No treatments loaded.</li>'}</ul>
-        </div>
-        <a class="dashboard-cta" href="treatments.html">Open Treatments &amp; Trials →</a>
-      </article>
-
-      <article class="dashboard-card accent-violet">
-        <div>
-          <span class="badge badge-violet">Agent 4 · 3-Source Synthesis</span>
-          <h3>Top-{correlations_count} Recovery Correlations</h3>
-          <p>Plausibility-ranked cross-reference connecting ALS Causes, HealingALS Reversals, and Promising Treatments.</p>
-          <ul class="dashboard-list">{top_corrs_li or '<li class="muted">No correlations loaded.</li>'}</ul>
-        </div>
-        <a class="dashboard-cta" href="correlations.html">Open Top-{correlations_count} Correlations →</a>
-      </article>
+    <section class="pointers-section" aria-label="5 Practical Pointers to Explore">
+      <div class="pointers-intro">
+        <h2>5 Practical Pointers Worth Exploring</h2>
+        <p>
+          Ordered first by how often each theme appears in personal ALS recovery stories, and second by
+          scientific research signals. Click any source or page button below to read the deeper technical details.
+        </p>
+      </div>
+      <div class="pointers-stack">
+        {''.join(suggestion_cards)}
+      </div>
     </section>
 
     <div class="callout callout-info" style="margin-top: 1.5rem;">
-      <strong>Transparency, Data Gaps &amp; Medical Disclaimer:</strong>
-      This report audits <strong>{len(gaps)}</strong> data gap notices (including HIPAA-protected Duke/ST.A.R. dossiers and HealingALS profiles with unknown recovery approaches) and makes no medical claims beyond the verified source files.
-      <a href="transparency.html" style="font-weight:700; margin-left:0.35rem;">View full Data Gaps, Disclaimers &amp; Sources →</a>
+      <strong>Please note:</strong> {_e(disclaimer_text)}
+      We also openly document <strong>{len(gaps)}</strong> data gaps and limitations.
+      <a href="transparency.html" style="font-weight:700; margin-left:0.35rem;">Read Data Gaps, Disclaimers &amp; Full Sources →</a>
     </div>
     """
 
@@ -2157,13 +2302,14 @@ def render_multipage_site(
     correlations_data: CorrelationReportData | None,
     gaps: list[DataGapNotice],
     home_filename: str = "index.html",
+    suggestions_data: PracticalSuggestionsData | None = None,
 ) -> dict[str, str]:
-    """Render the complete 6-page static HTML5 site (Overview + 5 dedicated pages)."""
+    """Render the complete 6-page static HTML5 site (Simple Layman Overview + 5 technical subpages)."""
     built_at = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
-    back_link = f'<div class="back-bar"><a href="{_e(home_filename)}">← Back to Overview Dashboard</a><span>Updated {_e(built_at)}</span></div>'
+    back_link = f'<div class="back-bar"><a href="{_e(home_filename)}">← Back to Simple Overview</a><span>Updated {_e(built_at)}</span></div>'
 
     home_body = _render_home_dashboard(
-        config, causes_data, reversals_data, treatments_data, correlations_data, gaps
+        config, causes_data, reversals_data, treatments_data, correlations_data, gaps, suggestions_data
     )
     causes_body = back_link + _render_causes_section(causes_data)
     reversals_body = back_link + _render_healingals_reversals_section(reversals_data)

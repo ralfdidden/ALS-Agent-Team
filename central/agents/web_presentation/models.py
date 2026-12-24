@@ -199,6 +199,48 @@ class CorrelationReportData(BaseModel):
     disclaimer: str = ""
 
 
+# --- 5. Practical Suggestions (practical_suggestions.json) ---
+
+
+class SuggestionSourceData(BaseModel):
+    title: str
+    url: str
+    origin_agent: str = ""
+
+
+class RelatedPageData(BaseModel):
+    label: str
+    href: str
+
+
+class PracticalSuggestionEntry(BaseModel):
+    rank: int
+    id: str = ""
+    title: str
+    category: str = ""
+    plain_summary: str = ""
+    what_to_explore: list[str] = Field(default_factory=list)
+    why_it_ranks_here: str = ""
+    evidence_label: str = ""
+    evidence_tier: str = "mixed_signals"
+    caution_note: str = ""
+    healingals_mention_count: int = 0
+    healingals_documented_total: int = 0
+    priority_score: float = 0.0
+    related_pages: list[RelatedPageData] = Field(default_factory=list)
+    sources: list[SuggestionSourceData] = Field(default_factory=list)
+
+
+class PracticalSuggestionsData(BaseModel):
+    schema_version: str = "1.0"
+    agent_name: str = "practical_suggestions"
+    generated_at: str = "Unknown"
+    prioritization_method: str = ""
+    data_policy: str = ""
+    top_suggestions: list[PracticalSuggestionEntry] = Field(default_factory=list)
+    disclaimer: str = ""
+
+
 class DataGapNotice(BaseModel):
     """Explicit notice about missing fields, sources, or unspecified reasons."""
 

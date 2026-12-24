@@ -63,7 +63,7 @@ if errorlevel 1 (
 )
 echo.
 
-echo [4/5] Correlation Analysis: 3-source correlation ^(central\agents\correlation_analysis^)...
+echo [4/6] Correlation Analysis: 3-source correlation ^(central\agents\correlation_analysis^)...
 "%VENV_PYTHON%" central\agents\correlation_analysis\main.py
 if errorlevel 1 (
     echo [ERROR] Correlation Analysis ^(correlation_analysis^) failed.
@@ -71,7 +71,15 @@ if errorlevel 1 (
 )
 echo.
 
-echo [5/5] Web Presentation: Generating HTML web overview ^(central\agents\web_presentation^)...
+echo [5/6] Practical Suggestions: 5 plain-language pointers ^(central\agents\practical_suggestions^)...
+"%VENV_PYTHON%" central\agents\practical_suggestions\main.py
+if errorlevel 1 (
+    echo [ERROR] Practical Suggestions ^(practical_suggestions^) failed.
+    goto :error
+)
+echo.
+
+echo [6/6] Web Presentation: Generating multi-page HTML site ^(central\agents\web_presentation^)...
 "%VENV_PYTHON%" central\agents\web_presentation\main.py
 if errorlevel 1 (
     echo [ERROR] Web Presentation ^(web_presentation^) failed.
@@ -85,7 +93,8 @@ echo     - central\output\als_causes.json
 echo     - central\output\als_reversals.json ^& .md
 echo     - central\output\promising_treatments.json ^& .md
 echo     - central\output\correlation_analysis.json ^& .md
-echo     - central\output\als_overview.html
+echo     - central\output\practical_suggestions.json ^& .md
+echo     - central\output\als_overview.html ^(+ 5 subpages^)
 echo ========================================================================
 echo.
 if /i "%~1" neq "--no-pause" pause

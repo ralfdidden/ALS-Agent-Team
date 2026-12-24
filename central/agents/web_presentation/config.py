@@ -24,6 +24,7 @@ class PresentationConfig:
     reversals_json_path: Path
     treatments_json_path: Path
     correlations_json_path: Path
+    suggestions_json_path: Path
     output_html_path: Path
     editorial_rules: tuple[str, ...]
 
@@ -95,6 +96,9 @@ def load_presentation_config(path: Path = DEFAULT_INSTRUCTIONS_PATH) -> Presenta
         ),
         correlations_json_path=_resolve_path(
             paths_kv.get("correlations_json", "output/correlation_analysis.json")
+        ),
+        suggestions_json_path=_resolve_path(
+            paths_kv.get("suggestions_json", "output/practical_suggestions.json")
         ),
         output_html_path=_resolve_path(paths_kv.get("output_html", "output/als_overview.html")),
         editorial_rules=rules,

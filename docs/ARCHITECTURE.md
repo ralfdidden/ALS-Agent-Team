@@ -19,13 +19,15 @@ flowchart LR
         Reversals["agents/als_reversals\nALS Reversals (HealingALS)"]
         Treatments["agents/promising_treatments\nPromising Treatments (Dr. Bedlack)"]
         Correl["agents/correlation_analysis\n3-Source Top-10 Correlation"]
-        WebPres["agents/web_presentation\nSelf-Contained HTML Overview"]
-        Out[("central/output/\nals_causes.json\nals_reversals.json/.md\npromising_treatments.json/.md\ncorrelation_analysis.json/.md\nals_overview.html")]
+        Sugg["agents/practical_suggestions\n5 Practical Pointers (Layman)"]
+        WebPres["agents/web_presentation\nMulti-Page HTML Site"]
+        Out[("central/output/\nals_causes.json\nals_reversals.json/.md\npromising_treatments.json/.md\ncorrelation_analysis.json/.md\npractical_suggestions.json/.md\nals_overview.html (+5 pages)")]
 
         Causes --> Out
         Reversals --> Out
         Treatments --> Out
         Out --> Correl --> Out
+        Out --> Sugg --> Out
         Out --> WebPres --> Out
     end
 
@@ -71,7 +73,7 @@ flowchart LR
     classDef source fill:#f0fdfa,stroke:#0f766e,color:#0f172a,stroke-width:1.5px;
 
     class Admin,Doctor,PALS role;
-    class Causes,Reversals,Treatments,Correl,WebPres centralAgent;
+    class Causes,Reversals,Treatments,Correl,Sugg,WebPres centralAgent;
     class AppUI,Dialogue,PrivData personalComp;
     class Out,LocalStore store;
     class PubMed,Clinical,Trials,Supplements,ReversalReg,Registries source;
@@ -87,7 +89,8 @@ flowchart LR
 | `central/agents/als_reversals/` | `ALSReversalsAgent` | [SPEC.md](../central/agents/als_reversals/SPEC.md) | `central/output/als_reversals.json`, `.md` | Fetches the complete individual ALS reversals directory from `healingals.org/als-reversals/`, extracts each person's recovery approach (or explicitly flags unknown), and cross-references Dr. Bedlack. |
 | `central/agents/promising_treatments/` | `PromisingTreatmentsAgent` | [SPEC.md](../central/agents/promising_treatments/SPEC.md) | `central/output/promising_treatments.json`, `.md` | Retrieves Dr. Bedlack's ST.A.R./R.O.A.R. cohorts, ALSUntangled evaluations, PubMed literature, and ClinicalTrials.gov studies on promising treatments and medications. |
 | `central/agents/correlation_analysis/` | `CorrelationAnalysisAgent` | [SPEC.md](../central/agents/correlation_analysis/SPEC.md) | `central/output/correlation_analysis.json`, `.md` | Cross-references all three upstream reports (`als_causes.json`, `als_reversals.json`, `promising_treatments.json`) into a strictly source-backed Top-10 plausibility ranking. |
-| `central/agents/web_presentation/` | `WebPresentationAgent` | [SPEC.md](../central/agents/web_presentation/SPEC.md) | `central/output/als_overview.html` (and `docs/index.html`) | Combines all four JSON outputs, audits data gaps, and renders a self-contained offline-capable HTML5 overview. |
+| `central/agents/practical_suggestions/` | `PracticalSuggestionsAgent` | [SPEC.md](../central/agents/practical_suggestions/SPEC.md) | `central/output/practical_suggestions.json`, `.md` | Synthesizes all four upstream reports into 5 plain-language, cautiously framed practical pointers ranked by HealingALS frequency first, then clinical strength. |
+| `central/agents/web_presentation/` | `WebPresentationAgent` | [SPEC.md](../central/agents/web_presentation/SPEC.md) | `central/output/als_overview.html` & `docs/*.html` (6 pages) | Combines all five JSON outputs into a simple layman home page (`index.html`) + 5 technical subpages (`causes.html`, `reversals.html`, `treatments.html`, `correlations.html`, `transparency.html`). |
 
 ### Personal pALS Environment (`personal_agent/`)
 

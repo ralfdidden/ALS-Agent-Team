@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>ALS Research Overview — Causes, ALS Reversals, Promising Treatments &amp; Top-10 Correlations</title>
+  <title>ALS Research Made Clear — Practical Pointers &amp; Evidence Overview</title>
   <style>
     :root {
       --bg: #f5f7fa;
@@ -784,6 +784,129 @@
       font-weight: 600;
     }
     .back-bar a:hover { text-decoration: underline; }
+
+    /* Clean, calm layman-friendly Practical Pointers section on index.html */
+    .pointers-section {
+      margin-top: 2rem;
+    }
+    .pointers-intro {
+      margin-bottom: 1.25rem;
+    }
+    .pointers-intro h2 {
+      margin: 0 0 0.35rem;
+      font-size: 1.45rem;
+      color: var(--ink);
+    }
+    .pointers-intro p {
+      margin: 0;
+      color: var(--ink-secondary);
+      font-size: 0.96rem;
+      max-width: 760px;
+      line-height: 1.55;
+    }
+    .pointers-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 1.1rem;
+    }
+    .pointer-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 1.35rem 1.5rem;
+      box-shadow: var(--shadow);
+    }
+    .pointer-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      flex-wrap: wrap;
+      gap: 0.65rem;
+      margin-bottom: 0.65rem;
+    }
+    .pointer-title-wrap {
+      display: flex;
+      align-items: center;
+      gap: 0.7rem;
+      flex-wrap: wrap;
+    }
+    .pointer-rank {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 2rem;
+      height: 2rem;
+      border-radius: 999px;
+      background: var(--ink);
+      color: #ffffff;
+      font-weight: 700;
+      font-size: 0.9rem;
+      flex-shrink: 0;
+    }
+    .pointer-card h3 {
+      margin: 0;
+      font-size: 1.12rem;
+      color: var(--ink);
+    }
+    .pointer-summary {
+      margin: 0.35rem 0 0.85rem;
+      font-size: 0.96rem;
+      color: var(--ink-secondary);
+      line-height: 1.6;
+    }
+    .pointer-explore {
+      margin: 0 0 0.85rem;
+      padding-left: 1.2rem;
+      color: var(--ink-secondary);
+      font-size: 0.92rem;
+      line-height: 1.55;
+    }
+    .pointer-explore li { margin-bottom: 0.3rem; }
+    .pointer-caution {
+      background: #fffbeb;
+      border-left: 3px solid #d97706;
+      border-radius: 6px;
+      padding: 0.55rem 0.85rem;
+      font-size: 0.85rem;
+      color: #78350f;
+      margin-bottom: 0.85rem;
+      line-height: 1.48;
+    }
+    .pointer-footer {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 0.75rem;
+      padding-top: 0.75rem;
+      border-top: 1px solid var(--border);
+    }
+    .pointer-sources {
+      font-size: 0.83rem;
+      color: var(--muted);
+      flex: 1 1 320px;
+    }
+    .pointer-sources strong {
+      color: var(--ink-secondary);
+      display: block;
+      margin-bottom: 0.25rem;
+    }
+    .pointer-sources ul {
+      margin: 0;
+      padding-left: 1.1rem;
+      line-height: 1.45;
+    }
+    .pointer-sources a {
+      color: var(--blue);
+      text-decoration: none;
+    }
+    .pointer-sources a:hover { text-decoration: underline; }
+    .pointer-pages {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.4rem;
+      align-items: center;
+    }
   </style>
 </head>
 <body>
@@ -799,85 +922,196 @@
   <main class="container">
     
     <header class="hero">
-      <span class="hero-tag">Multi-page source-driven report · No extra medical claims</span>
-      <h1>ALS Research Overview — Causes, ALS Reversals, Promising Treatments &amp; Top-10 Correlations</h1>
-      <p>Combined summary of probable ALS causes, HealingALS individual reversals &amp; recovery approaches, Dr. Bedlack promising treatments &amp; clinical trials, and 3-source Top-10 correlations — strictly based on verified source files.</p>
+      <span class="hero-tag">Plain-language starting point · Updated weekly from public research</span>
+      <h1>ALS Research Made Clear — Practical Pointers &amp; Evidence Overview</h1>
+      <p>A simple starting point summarizing possible causes, personal recovery stories, researched treatments, and 5 practical areas worth exploring — with links to the underlying sources and deeper pages.</p>
 
       <div class="kpi-grid">
         <a class="kpi-card" href="causes.html">
-          <div class="kpi-label">Probable Causes</div>
+          <div class="kpi-label">Possible Causes</div>
           <div class="kpi-value">Top 5</div>
-          <div class="kpi-sub">32 sources consulted →</div>
+          <div class="kpi-sub">32 public sources →</div>
         </a>
         <a class="kpi-card" href="reversals.html">
-          <div class="kpi-label">HealingALS Reversals</div>
+          <div class="kpi-label">Recovery Stories (HealingALS)</div>
           <div class="kpi-value">65</div>
-          <div class="kpi-sub">41 documented · 24 unknown →</div>
+          <div class="kpi-sub">41 with documented approach →</div>
         </a>
         <a class="kpi-card" href="treatments.html">
-          <div class="kpi-label">Bedlack ST.A.R. Registry</div>
+          <div class="kpi-label">Researched Treatments</div>
           <div class="kpi-value">66</div>
-          <div class="kpi-sub">8 cohorts/cases · 5 trials →</div>
+          <div class="kpi-sub">8 groups · 5 clinical trials →</div>
         </a>
         <a class="kpi-card" href="correlations.html">
-          <div class="kpi-label">3-Source Correlations</div>
+          <div class="kpi-label">Research Connections</div>
           <div class="kpi-value">Top 10</div>
-          <div class="kpi-sub">Causes ↔ Reversals ↔ Treatments →</div>
+          <div class="kpi-sub">Linking causes, stories &amp; trials →</div>
         </a>
       </div>
     </header>
 
-    <section class="dashboard-grid" aria-label="Research sections overview">
-      <article class="dashboard-card accent-teal">
-        <div>
-          <span class="badge badge-teal">Agent 1 · ALS Causes</span>
-          <h3>Probable Causes &amp; Risk Factors</h3>
-          <p>Live web and PubMed synthesis of the top suspected biological causes and mechanisms of ALS.</p>
-          <ul class="dashboard-list"><li><strong>#1 Genetic Mutations and Hereditary Predisposition</strong> (Strongly supported)</li><li><strong>#2 Environmental Factors and Toxic Exposures</strong> (Strongly supported)</li><li><strong>#3 Oxidative Stress and Mitochondrial Dysfunction</strong> (Strongly supported)</li></ul>
-        </div>
-        <a class="dashboard-cta" href="causes.html">Open Causes (5) →</a>
-      </article>
+    <section class="pointers-section" aria-label="5 Practical Pointers to Explore">
+      <div class="pointers-intro">
+        <h2>5 Practical Pointers Worth Exploring</h2>
+        <p>
+          Ordered first by how often each theme appears in personal ALS recovery stories, and second by
+          scientific research signals. Click any source or page button below to read the deeper technical details.
+        </p>
+      </div>
+      <div class="pointers-stack">
+        
+                <article class="pointer-card">
+                  <div class="pointer-top">
+                    <div class="pointer-title-wrap">
+                      <span class="pointer-rank">#1</span>
+                      <h3>Support Calm, Restorative Sleep, Breathing &amp; Emotional Well-Being</h3>
+                    </div>
+                    <div class="badge-row">
+                      <span class="badge badge-emerald">Very common in recovery stories · Low risk · No clinical trials yet</span>
+                      <span class="badge badge-emerald">Mentioned in 30 of 41 documented stories</span>
+                    </div>
+                  </div>
 
-      <article class="dashboard-card accent-emerald">
-        <div>
-          <span class="badge badge-emerald">Agent 2 · HealingALS Directory</span>
-          <h3>Documented Individual ALS Reversals</h3>
-          <p>Complete searchable table of all 65 individuals from healingals.org/als-reversals/ and their stated approach to recovery.</p>
-          <ul class="dashboard-list"><li><strong>Mind-Body / Emotional / Spiritual</strong> — 26 individuals</li><li><strong>Integrative / Off-Label / Medical</strong> — 24 individuals</li><li><strong>Supplements &amp; Nutraceuticals</strong> — 21 individuals</li><li><strong>Nutrition &amp; Diet</strong> — 19 individuals</li></ul>
-        </div>
-        <a class="dashboard-cta" href="reversals.html">Open ALS Reversals Table (65) →</a>
-      </article>
+                  <p class="pointer-summary">The single most common theme across documented recovery stories is actively lowering chronic stress, caring for emotional well-being, and keeping gentle daily routines for sleep, breathing, and movement.</p>
+                  <ul class="pointer-explore"><li>Explore simple daily stress-reduction habits (such as breathwork, quiet reflection, meditation, or emotional support) that feel sustainable and calming.</li><li>Pay attention to sleep quality and gentle, fatigue-respecting movement or stretching.</li><li>Read how individuals on HealingALS combined emotional and lifestyle shifts alongside other changes.</li></ul>
 
-      <article class="dashboard-card accent-blue">
-        <div>
-          <span class="badge badge-blue">Agent 3 · Dr. Bedlack / ST.A.R. / R.O.A.R.</span>
-          <h3>Promising Treatments &amp; Clinical Trials</h3>
-          <p>Overview of Dr. Richard Bedlack's ST.A.R. &amp; R.O.A.R. programs, ALSUntangled reviews, and 5 ClinicalTrials.gov studies.</p>
-          <ul class="dashboard-list"><li><strong>ST.A.R.-1 Cohort: Supplements &amp; Off-Label Treatments (n=36)</strong> (Supplements / off-label treatments)</li><li><strong>ST.A.R.-1 Subgroup: Immune Response / Possible ALS Mimicker (within n=36 cohort)</strong> (Immune response / ALS mimicker)</li><li><strong>ST.A.R.-2 Genetic Cohort: IGFBP7 Variant (n=22 WGS)</strong> (Genetics)</li></ul>
-        </div>
-        <a class="dashboard-cta" href="treatments.html">Open Treatments &amp; Trials →</a>
-      </article>
+                  <div class="pointer-caution">
+                    <strong>Keep in mind:</strong> Gentle stress reduction and good sleep are generally safe and helpful for quality of life, but have not been proven in clinical trials to slow or reverse ALS on their own.
+                  </div>
 
-      <article class="dashboard-card accent-violet">
-        <div>
-          <span class="badge badge-violet">Agent 4 · 3-Source Synthesis</span>
-          <h3>Top-10 Recovery Correlations</h3>
-          <p>Plausibility-ranked cross-reference connecting ALS Causes, HealingALS Reversals, and Promising Treatments.</p>
-          <ul class="dashboard-list"><li><strong>#1 Genetic Modification &amp; Innate Disease Resistance (IGFBP7 / IGF-1 Pathway)</strong> (score 89.8)</li><li><strong>#2 Bioavailable Curcumin (Theracurmin) &amp; Anti-Inflammatory / Antioxidant Modulation</strong> (score 74.6)</li><li><strong>#3 Targeted Nutrition, Clean Diet &amp; Multi-Supplement Regimens</strong> (score 71.8)</li></ul>
-        </div>
-        <a class="dashboard-cta" href="correlations.html">Open Top-10 Correlations →</a>
-      </article>
+                  <div class="pointer-footer">
+                    <div class="pointer-sources">
+                      <strong>Supporting sources:</strong>
+                      <ul><li><a href="https://healingals.org/alsreversals/antonia-raco/" target="_blank" rel="noopener noreferrer">HealingALS story: Antonia Raco ↗</a></li><li><a href="https://healingals.org/alsreversals/ben-johnson/" target="_blank" rel="noopener noreferrer">HealingALS story: Ben Johnson ↗</a></li></ul>
+                    </div>
+                    <div class="pointer-pages"><a class="dashboard-cta" href="reversals.html">ALS Reversals Table →</a><a class="dashboard-cta" href="correlations.html">Top-10 Correlations →</a></div>
+                  </div>
+                </article>
+                
+                <article class="pointer-card">
+                  <div class="pointer-top">
+                    <div class="pointer-title-wrap">
+                      <span class="pointer-rank">#2</span>
+                      <h3>Learn About Genetics, Look-Alike Conditions &amp; Active Research Studies</h3>
+                    </div>
+                    <div class="badge-row">
+                      <span class="badge badge-teal">Strongest scientific backing · Active clinical trials</span>
+                      <span class="badge badge-emerald">Mentioned in 24 of 41 documented stories</span>
+                    </div>
+                  </div>
+
+                  <p class="pointer-summary">The strongest scientific clues behind ALS and ALS reversals involve genetics (such as protective variants in the IGFBP7 pathway now tested with HMB), treatable look-alike conditions (&#x27;mimickers&#x27;), and ongoing clinical trials.</p>
+                  <ul class="pointer-explore"><li>Explore whether genetic factors or protective pathways (such as the ST.A.R.-2 IGFBP7 / ROAR-HMB research) are relevant to follow.</li><li>Learn about treatable conditions that can sometimes mimic ALS symptoms (such as certain infections or immune conditions).</li><li>Browse currently registered ClinicalTrials.gov studies linked to reversal research and promising treatments.</li></ul>
+
+                  <div class="pointer-caution">
+                    <strong>Keep in mind:</strong> Genetic findings like IGFBP7 come from small reversal cohorts (n=22) and pilot trials like ROAR-HMB are still early-stage—not yet proven therapies.
+                  </div>
+
+                  <div class="pointer-footer">
+                    <div class="pointer-sources">
+                      <strong>Supporting sources:</strong>
+                      <ul><li><a href="https://healingals.org/alsreversals/ben-johnson/" target="_blank" rel="noopener noreferrer">HealingALS story: Ben Johnson ↗</a></li><li><a href="https://healingals.org/alsreversals/carol-jensen-2/" target="_blank" rel="noopener noreferrer">HealingALS story: Carol Jensen ↗</a></li><li><a href="https://pubmed.ncbi.nlm.nih.gov/39079071/" target="_blank" rel="noopener noreferrer">Genetic Associations With an Amyotrophic Lateral Sclerosis Reversal Phenotype ↗</a></li><li><a href="https://pubmed.ncbi.nlm.nih.gov/40944442/" target="_blank" rel="noopener noreferrer">Examining IGFBP7 as a potential therapeutic target in people with ALS ↗</a></li><li><a href="https://pubmed.ncbi.nlm.nih.gov/40772638/" target="_blank" rel="noopener noreferrer">Genetics of ALS - genes and modifier ↗</a></li></ul>
+                    </div>
+                    <div class="pointer-pages"><a class="dashboard-cta" href="treatments.html">Promising Treatments &amp; Trials →</a><a class="dashboard-cta" href="causes.html">Probable Causes →</a><a class="dashboard-cta" href="correlations.html">Top-10 Correlations →</a></div>
+                  </div>
+                </article>
+                
+                <article class="pointer-card">
+                  <div class="pointer-top">
+                    <div class="pointer-title-wrap">
+                      <span class="pointer-rank">#3</span>
+                      <h3>Look Closely at Researched Supplements (and Skip Disproven Ones)</h3>
+                    </div>
+                    <div class="badge-row">
+                      <span class="badge badge-blue">Frequent in stories + Pilot research · Efficacy not yet proven</span>
+                      <span class="badge badge-emerald">Mentioned in 21 of 41 documented stories</span>
+                    </div>
+                  </div>
+
+                  <p class="pointer-summary">Many people who experienced improvement took targeted supplements, and Dr. Bedlack&#x27;s research has statistically compared which ones show up most often (such as bioavailable curcumin/Theracurmin, vitamin D, fish oil, glutathione, or CoQ10) while ruling out others like Lunasin.</p>
+                  <ul class="pointer-explore"><li>Compare which supplements appear in both HealingALS stories and Dr. Bedlack&#x27;s ST.A.R. / R.O.A.R. studies before trying anything new.</li><li>Note that some heavily publicized supplements (such as Lunasin) showed no benefit in clinical testing.</li><li>Check independent safety and interaction summaries (such as ALSUntangled reviews) to avoid unnecessary cost or side effects.</li></ul>
+
+                  <div class="pointer-caution">
+                    <strong>Keep in mind:</strong> Supplements can interact with medications or cause side effects, and taking many at once makes it impossible to know what helps. None are clinically proven ALS cures.
+                  </div>
+
+                  <div class="pointer-footer">
+                    <div class="pointer-sources">
+                      <strong>Supporting sources:</strong>
+                      <ul><li><a href="https://healingals.org/alsreversals/butch-machlan/" target="_blank" rel="noopener noreferrer">HealingALS story: Butch Machlan ↗</a></li><li><a href="https://healingals.org/alsreversals/carol-jensen/" target="_blank" rel="noopener noreferrer">HealingALS story: Carol Jensen ↗</a></li><li><a href="https://pubmed.ncbi.nlm.nih.gov/29607695/" target="_blank" rel="noopener noreferrer">&quot;ALS reversals&quot;: demographics, disease characteristics, treatments, and co-morbidities ↗</a></li><li><a href="https://alsreversals.com/st-a-r-program/" target="_blank" rel="noopener noreferrer">ST.A.R. Program - ALS Reversals ↗</a></li><li><a href="https://pubmed.ncbi.nlm.nih.gov/29493344/" target="_blank" rel="noopener noreferrer">ALSUntangled 44: curcumin ↗</a></li></ul>
+                    </div>
+                    <div class="pointer-pages"><a class="dashboard-cta" href="treatments.html">Promising Treatments &amp; Trials →</a><a class="dashboard-cta" href="reversals.html">ALS Reversals Table →</a><a class="dashboard-cta" href="correlations.html">Top-10 Correlations →</a></div>
+                  </div>
+                </article>
+                
+                <article class="pointer-card">
+                  <div class="pointer-top">
+                    <div class="pointer-title-wrap">
+                      <span class="pointer-rank">#4</span>
+                      <h3>Focus on Nutrient-Dense, Anti-Inflammatory Everyday Nutrition</h3>
+                    </div>
+                    <div class="badge-row">
+                      <span class="badge badge-blue">Frequent in stories + Biological rationale · Observational</span>
+                      <span class="badge badge-emerald">Mentioned in 19 of 41 documented stories</span>
+                    </div>
+                  </div>
+
+                  <p class="pointer-summary">Clean, whole-food, anti-inflammatory eating is a recurring pillar in recovery stories and aligns with research showing that oxidative stress and cellular energy strain play a central role in ALS.</p>
+                  <ul class="pointer-explore"><li>Explore whole-food, minimally processed meals rich in colorful vegetables, healthy fats, and adequate protein/calories.</li><li>Avoid extreme restrictive diets that cause unintended weight loss—maintaining body weight and energy is widely considered important in ALS.</li><li>Review the nutrition patterns described across HealingALS profiles and see how they connect to oxidative-stress research.</li></ul>
+
+                  <div class="pointer-caution">
+                    <strong>Keep in mind:</strong> No single diet is proven to reverse ALS. Be cautious with overly restrictive diets if weight loss or swallowing difficulties are a concern.
+                  </div>
+
+                  <div class="pointer-footer">
+                    <div class="pointer-sources">
+                      <strong>Supporting sources:</strong>
+                      <ul><li><a href="https://healingals.org/alsreversals/butch-machlan/" target="_blank" rel="noopener noreferrer">HealingALS story: Butch Machlan ↗</a></li><li><a href="https://healingals.org/alsreversals/carol-jensen/" target="_blank" rel="noopener noreferrer">HealingALS story: Carol Jensen ↗</a></li><li><a href="https://pubmed.ncbi.nlm.nih.gov/29607695/" target="_blank" rel="noopener noreferrer">&quot;ALS reversals&quot;: demographics, disease characteristics, treatments, and co-morbidities ↗</a></li><li><a href="https://alsreversals.com/st-a-r-program/" target="_blank" rel="noopener noreferrer">ST.A.R. Program - ALS Reversals ↗</a></li><li><a href="https://pubmed.ncbi.nlm.nih.gov/29493344/" target="_blank" rel="noopener noreferrer">ALSUntangled 44: curcumin ↗</a></li></ul>
+                    </div>
+                    <div class="pointer-pages"><a class="dashboard-cta" href="reversals.html">ALS Reversals Table →</a><a class="dashboard-cta" href="causes.html">Probable Causes →</a><a class="dashboard-cta" href="correlations.html">Top-10 Correlations →</a></div>
+                  </div>
+                </article>
+                
+                <article class="pointer-card">
+                  <div class="pointer-top">
+                    <div class="pointer-title-wrap">
+                      <span class="pointer-rank">#5</span>
+                      <h3>Check &amp; Reduce Everyday Environmental Exposures (Mold, Pesticides, Metals)</h3>
+                    </div>
+                    <div class="badge-row">
+                      <span class="badge badge-blue">Convergent across all 3 sources · Observational only</span>
+                      <span class="badge badge-emerald">Mentioned in 15 of 41 documented stories</span>
+                    </div>
+                  </div>
+
+                  <p class="pointer-summary">Environmental factors—such as pesticides, heavy metals, or water-damaged indoor mold—show up in ALS cause research, Dr. Bedlack&#x27;s StARLiTE exposure study, and many personal HealingALS accounts.</p>
+                  <ul class="pointer-explore"><li>Audit simple, low-risk everyday exposures at home: clean drinking water, good indoor air quality, checking for dampness/mold, and minimizing pesticide or solvent contact.</li><li>Read about environmental exposure research (StARLiTE) and why researchers study gene-environment interactions.</li><li>Approach aggressive &#x27;detox&#x27; or dental amalgam removal procedures with extra caution and thorough research first.</li></ul>
+
+                  <div class="pointer-caution">
+                    <strong>Keep in mind:</strong> Reducing everyday exposure to mold or chemicals is low-risk, but aggressive chelation or unguided amalgam removal can carry real health risks and lacks controlled clinical trial proof.
+                  </div>
+
+                  <div class="pointer-footer">
+                    <div class="pointer-sources">
+                      <strong>Supporting sources:</strong>
+                      <ul><li><a href="https://healingals.org/alsreversals/carol-jensen-2/" target="_blank" rel="noopener noreferrer">HealingALS story: Carol Jensen ↗</a></li><li><a href="https://healingals.org/alsreversals/carol-jensen/" target="_blank" rel="noopener noreferrer">HealingALS story: Carol Jensen ↗</a></li><li><a href="https://pubmed.ncbi.nlm.nih.gov/35775279/" target="_blank" rel="noopener noreferrer">Study of &quot;ALS reversals&quot;: LifeTime environmental exposures (StARLiTE) ↗</a></li><li><a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC4646848/" target="_blank" rel="noopener noreferrer">Potential Environmental Factors in Amyotrophic Lateral ... ↗</a></li><li><a href="https://www.ninds.nih.gov/health-information/disorders/amyotrophic-lateral-sclerosis-als" target="_blank" rel="noopener noreferrer">Amyotrophic Lateral Sclerosis (ALS) - National Institute of ... ↗</a></li></ul>
+                    </div>
+                    <div class="pointer-pages"><a class="dashboard-cta" href="causes.html">Probable Causes →</a><a class="dashboard-cta" href="reversals.html">ALS Reversals Table →</a><a class="dashboard-cta" href="correlations.html">Top-10 Correlations →</a></div>
+                  </div>
+                </article>
+                
+      </div>
     </section>
 
     <div class="callout callout-info" style="margin-top: 1.5rem;">
-      <strong>Transparency, Data Gaps &amp; Medical Disclaimer:</strong>
-      This report audits <strong>5</strong> data gap notices (including HIPAA-protected Duke/ST.A.R. dossiers and HealingALS profiles with unknown recovery approaches) and makes no medical claims beyond the verified source files.
-      <a href="transparency.html" style="font-weight:700; margin-left:0.35rem;">View full Data Gaps, Disclaimers &amp; Sources →</a>
+      <strong>Please note:</strong> Important Note: These pointers are informational starting points for further reading and personal exploration—not medical advice, treatment recommendations, or proof that ALS can be slowed or reversed.
+      We also openly document <strong>5</strong> data gaps and limitations.
+      <a href="transparency.html" style="font-weight:700; margin-left:0.35rem;">Read Data Gaps, Disclaimers &amp; Full Sources →</a>
     </div>
     
 
     <footer>
-      <span>Generated by <strong>central/agents/web_presentation</strong> on 2026-12-24 14:26 UTC</span>
+      <span>Generated by <strong>central/agents/web_presentation</strong> on 2026-12-24 14:55 UTC</span>
       <span>Strictly based on <code>als_causes.json</code>, <code>als_reversals.json</code>, <code>promising_treatments.json</code>, and <code>correlation_analysis.json</code></span>
     </footer>
   </main>

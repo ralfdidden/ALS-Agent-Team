@@ -40,6 +40,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--reversals-json", type=Path, default=None, help="Override path for ALS Reversals JSON.")
     parser.add_argument("--treatments-json", type=Path, default=None, help="Override path for Promising Treatments JSON.")
     parser.add_argument("--correlations-json", type=Path, default=None, help="Override path for Correlation Analysis JSON.")
+    parser.add_argument("--suggestions-json", type=Path, default=None, help="Override path for Practical Suggestions JSON.")
     parser.add_argument("--output", type=Path, default=None, help="Override output path for the HTML page.")
     parser.add_argument("--quiet", action="store_true", help="Suppress terminal output and only write the HTML file.")
     return parser.parse_args(argv)
@@ -55,6 +56,7 @@ def main(argv: list[str] | None = None) -> int:
         reversals_json_override=args.reversals_json,
         treatments_json_override=args.treatments_json,
         correlations_json_override=args.correlations_json,
+        suggestions_json_override=args.suggestions_json,
         output_html_override=args.output,
     )
 
@@ -97,6 +99,12 @@ def main(argv: list[str] | None = None) -> int:
             "4. Correlation Analysis (3-Source)",
             f"Loaded (Top-{result.correlations_count} correlations)"
             if result.correlations_loaded
+            else "[yellow]Missing[/yellow]",
+        )
+        summary.add_row(
+            "5. Practical Suggestions",
+            f"Loaded (Top-{result.suggestions_count} pointers)"
+            if result.suggestions_loaded
             else "[yellow]Missing[/yellow]",
         )
         summary.add_row("Audited Data Gaps", f"{len(result.gaps)} notices")

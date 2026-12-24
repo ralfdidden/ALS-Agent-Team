@@ -11,6 +11,7 @@ from .models import (
     CausesReportData,
     CorrelationReportData,
     DataGapNotice,
+    PracticalSuggestionsData,
     PromisingTreatmentsReportData,
 )
 from .renderer import render_multipage_site
@@ -26,17 +27,19 @@ class PresentationBuildResult:
     reversals_loaded: bool
     treatments_loaded: bool
     correlations_loaded: bool
+    suggestions_loaded: bool
     causes_count: int
     reversals_individuals_count: int
     treatments_entries_count: int
     clinical_trials_count: int
     correlations_count: int
+    suggestions_count: int
     gaps: list[DataGapNotice]
     html_size_bytes: int
 
 
 class WebPresentationAgent:
-    """Standalone agent that converts all 4 Central Agent Network JSON outputs into one readable HTML page."""
+    """Standalone agent that converts all 5 Central Agent Network JSON outputs into a multi-page HTML site."""
 
     def __init__(
         self,
@@ -45,6 +48,7 @@ class WebPresentationAgent:
         reversals_json_override: Path | None = None,
         treatments_json_override: Path | None = None,
         correlations_json_override: Path | None = None,
+        suggestions_json_override: Path | None = None,
         output_html_override: Path | None = None,
     ) -> None:
         self.instructions_path = instructions_path
@@ -52,10 +56,11 @@ class WebPresentationAgent:
         self.reversals_json_override = reversals_json_override
         self.treatments_json_override = treatments_json_override
         self.correlations_json_override = correlations_json_override
+        self.suggestions_json_override = suggestions_json_override
         self.output_html_override = output_html_override
 
     def run(self) -> PresentationBuildResult:
-        """Read instructions and source reports, audit data gaps, and generate the HTML page."""
+        """Read instructions and source reports, audit data gaps, and generate the multi-page HTML site."""
         base_cfg = load_presentation_config(self.instructions_path)
         config = PresentationConfig(
             instructions_path=base_cfg.instructions_path,
@@ -67,6 +72,7 @@ class WebPresentationAgent:
             reversals_json_path=self.reversals_json_override or base_cfg.reversals_json_path,
             treatments_json_path=self.treatments_json_override or base_cfg.treatments_json_path,
             correlations_json_path=self.correlations_json_override or base_cfg.correlations_json_path,
+            suggestions_json_path=self.suggestions_json_override or base_cfg.suggestions_json_path,
             output_html_path=self.output_html_override or base_cfg.output_html_path,
             editorial_rules=base_cfg.editorial_rules,
         )
@@ -75,17 +81,19 @@ class WebPresentationAgent:
         reversals_data = self._load_reversals(config.reversals_json_path)
         treatments_data = self._load_treatments(config.treatments_json_path)
         correlations_data = self._load_correlations(config.correlations_json_path)
+        suggestions_data = self._load_suggestions(config.suggestions_json_path)
 
         if (
             causes_data is None
             and reversals_data is None
             and treatments_data is None
             and correlations_data is None
+            and suggestions_data is None
         ):
             raise FileNotFoundError(
                 "None of the JSON source files were found: "
                 f"{config.causes_json_path}, {config.reversals_json_path}, "
-                f"{config.treatments_json_path}, {config.correlations_json_path}."
+                f"{config.treatments_json_path}, {config.correlations_json_path}, {config.suggestions_json_path}."
             )
 
         gaps = self._audit_data_gaps(
@@ -101,6 +109,7 @@ class WebPresentationAgent:
             correlations_data,
             gaps,
             home_filename=home_filename,
+            suggestions_data=suggestions_data,
         )
 
         out_dir.mkdir(parents=True, exist_ok=True)
@@ -119,11 +128,13 @@ class WebPresentationAgent:
             reversals_loaded=reversals_data is not None,
             treatments_loaded=treatments_data is not None,
             correlations_loaded=correlations_data is not None,
+            suggestions_loaded=suggestions_data is not None,
             causes_count=len(causes_data.top_causes) if causes_data else 0,
             reversals_individuals_count=len(reversals_data.individuals) if reversals_data else 0,
             treatments_entries_count=len(treatments_data.treatments_overview) if treatments_data else 0,
             clinical_trials_count=len(treatments_data.clinical_trials) if treatments_data else 0,
             correlations_count=len(correlations_data.top_correlations) if correlations_data else 0,
+            suggestions_count=len(suggestions_data.top_suggestions) if suggestions_data else 0,
             gaps=gaps,
             html_size_bytes=total_bytes,
         )
@@ -151,6 +162,12 @@ class WebPresentationAgent:
         if not path.is_file():
             return None
         return CorrelationReportData.model_validate_json(path.read_text(encoding="utf-8"))
+
+    @staticmethod
+    def _load_suggestions(path: Path) -> PracticalSuggestionsData | None:
+        if not path.is_file():
+            return None
+        return PracticalSuggestionsData.model_validate_json(path.read_text(encoding="utf-8"))
 
     @staticmethod
     def _audit_data_gaps(
