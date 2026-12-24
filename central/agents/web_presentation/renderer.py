@@ -1073,6 +1073,7 @@ def _build_document_shell(
         ("reversals", "reversals.html", "ALS Reversals"),
         ("treatments", "treatments.html", "Promising Treatments"),
         ("correlations", "correlations.html", "Correlations"),
+        ("news", "news.html", "Latest News"),
         ("transparency", "transparency.html", "Gaps & Sources"),
     ]
     nav_links_html = "".join(
@@ -2269,6 +2270,11 @@ def _render_home_dashboard(
           <div class="kpi-label">Research Connections</div>
           <div class="kpi-value">Top {correlations_count}</div>
           <div class="kpi-sub">Linking causes, stories &amp; trials →</div>
+        </a>
+        <a class="kpi-card" href="news.html">
+          <div class="kpi-label">Latest ALS News</div>
+          <div class="kpi-value">Daily</div>
+          <div class="kpi-sub">Trials, research &amp; postings →</div>
         </a>
       </div>
     </header>

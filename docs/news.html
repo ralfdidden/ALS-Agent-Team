@@ -1,0 +1,715 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Latest ALS News, Trials &amp; Postings — ALS-Agent-Team</title>
+  <style>
+    :root {
+      --bg: #f5f7fa;
+      --surface: #ffffff;
+      --surface-soft: #f8fafc;
+      --ink: #0f172a;
+      --ink-secondary: #334155;
+      --muted: #64748b;
+      --border: #e2e8f0;
+      --teal: #0f766e;
+      --teal-soft: #f0fdfa;
+      --teal-border: #99f6e4;
+      --blue: #1d4ed8;
+      --blue-soft: #eff6ff;
+      --amber: #b45309;
+      --amber-soft: #fffbeb;
+      --amber-border: #fcd34d;
+      --radius: 12px;
+      --shadow: 0 2px 10px rgba(15, 23, 42, 0.05);
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      background: var(--bg);
+      color: var(--ink);
+      line-height: 1.55;
+    }
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 50;
+      background: rgba(255, 255, 255, 0.94);
+      backdrop-filter: blur(8px);
+      border-bottom: 1px solid var(--border);
+    }
+    .topbar-inner {
+      max-width: 1260px;
+      margin: 0 auto;
+      padding: 0.72rem 1.25rem;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+    }
+    .brand-link {
+      text-decoration: none;
+      color: var(--ink);
+      font-weight: 700;
+      font-size: 0.96rem;
+      white-space: nowrap;
+    }
+    .page-nav {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.35rem;
+      align-items: center;
+    }
+    .page-nav-link {
+      text-decoration: none;
+      color: var(--ink-secondary);
+      font-size: 0.85rem;
+      font-weight: 600;
+      padding: 0.4rem 0.78rem;
+      border-radius: 999px;
+      border: 1px solid transparent;
+      transition: background 0.14s ease, color 0.14s ease, border-color 0.14s ease;
+    }
+    .page-nav-link:hover {
+      background: var(--surface-soft);
+      color: var(--ink);
+      border-color: var(--border);
+    }
+    .page-nav-link.active {
+      background: var(--ink);
+      color: #ffffff;
+      border-color: var(--ink);
+    }
+    .container {
+      max-width: 1260px;
+      margin: 0 auto;
+      padding: 1.6rem 1.25rem 3rem;
+    }
+    .back-bar {
+      margin-bottom: 1rem;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+      font-size: 0.85rem;
+      color: var(--muted);
+    }
+    .back-bar a {
+      text-decoration: none;
+      color: var(--blue);
+      font-weight: 600;
+    }
+    .back-bar a:hover { text-decoration: underline; }
+    .section-banner {
+      background: linear-gradient(135deg, #fff7ed 0%, #ffffff 100%);
+      border: 1px solid var(--border);
+      border-left: 5px solid #c2410c;
+      border-radius: var(--radius);
+      padding: 1.35rem 1.5rem;
+      margin-bottom: 1.15rem;
+      box-shadow: var(--shadow);
+    }
+    .section-kicker {
+      display: block;
+      font-size: 0.78rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: #c2410c;
+      margin-bottom: 0.25rem;
+    }
+    .section-banner h1 {
+      margin: 0 0 0.35rem;
+      font-size: 1.5rem;
+      color: var(--ink);
+    }
+    .section-meta {
+      margin: 0;
+      font-size: 0.88rem;
+      color: var(--ink-secondary);
+    }
+    .callout {
+      background: var(--amber-soft);
+      border: 1px solid var(--amber-border);
+      border-left: 4px solid var(--amber);
+      border-radius: 10px;
+      padding: 0.85rem 1.05rem;
+      font-size: 0.88rem;
+      color: #78350f;
+      margin-bottom: 1.15rem;
+    }
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 0.75rem;
+      margin-bottom: 1rem;
+    }
+    .filter-group {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.4rem;
+    }
+    .filter-pill {
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--ink-secondary);
+      padding: 0.4rem 0.78rem;
+      border-radius: 999px;
+      font-size: 0.82rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .filter-pill.active {
+      background: var(--ink);
+      color: #ffffff;
+      border-color: var(--ink);
+    }
+    .search-box input {
+      width: 280px;
+      max-width: 100%;
+      padding: 0.48rem 0.85rem;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      font-size: 0.86rem;
+    }
+    .table-wrap {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      overflow-x: auto;
+      box-shadow: var(--shadow);
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.89rem;
+    }
+    thead th {
+      text-align: left;
+      padding: 0.8rem 0.9rem;
+      background: var(--surface-soft);
+      border-bottom: 1px solid var(--border);
+      font-size: 0.78rem;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--muted);
+      white-space: nowrap;
+    }
+    tbody td {
+      padding: 0.85rem 0.9rem;
+      border-bottom: 1px solid var(--border);
+      vertical-align: top;
+    }
+    tbody tr:last-child td { border-bottom: none; }
+    tbody tr.row-community { background: #fffdf7; }
+    .col-time {
+      white-space: nowrap;
+      font-size: 0.82rem;
+      color: var(--muted);
+      font-variant-numeric: tabular-nums;
+    }
+    .col-main {
+      min-width: 300px;
+      max-width: 620px;
+    }
+    .news-title a {
+      color: var(--ink);
+      font-weight: 700;
+      text-decoration: none;
+    }
+    .news-title a:hover {
+      color: var(--blue);
+      text-decoration: underline;
+    }
+    .news-summary {
+      margin-top: 0.25rem;
+      color: var(--ink-secondary);
+      font-size: 0.85rem;
+      line-height: 1.48;
+    }
+    .col-link { white-space: nowrap; }
+    .ext-link {
+      color: var(--blue);
+      text-decoration: none;
+      font-weight: 600;
+      font-size: 0.83rem;
+    }
+    .ext-link:hover { text-decoration: underline; }
+    .badge {
+      display: inline-block;
+      padding: 0.2rem 0.58rem;
+      border-radius: 999px;
+      font-size: 0.74rem;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+    .badge-teal {
+      background: var(--teal-soft);
+      color: var(--teal);
+      border: 1px solid var(--teal-border);
+    }
+    .badge-amber {
+      background: var(--amber-soft);
+      color: var(--amber);
+      border: 1px solid var(--amber-border);
+    }
+    .badge-neutral {
+      background: #f1f5f9;
+      color: #334155;
+      border: 1px solid #cbd5e1;
+    }
+    .empty-msg {
+      text-align: center;
+      color: var(--muted);
+      padding: 1.5rem;
+    }
+    footer {
+      margin-top: 2.2rem;
+      padding-top: 1.1rem;
+      border-top: 1px solid var(--border);
+      font-size: 0.82rem;
+      color: var(--muted);
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 0.5rem;
+    }
+  </style>
+</head>
+<body>
+  <nav class="topbar" aria-label="Main navigation">
+    <div class="topbar-inner">
+      <a class="brand-link" href="index.html">ALS-Agent-Team · Research Overview</a>
+      <div class="page-nav" role="navigation" aria-label="Pages">
+        <a class="page-nav-link" href="index.html">Overview</a>
+        <a class="page-nav-link" href="causes.html">Causes</a>
+        <a class="page-nav-link" href="reversals.html">ALS Reversals</a>
+        <a class="page-nav-link" href="treatments.html">Promising Treatments</a>
+        <a class="page-nav-link" href="correlations.html">Correlations</a>
+        <a class="page-nav-link active" href="news.html">Latest News</a>
+        <a class="page-nav-link" href="transparency.html">Gaps &amp; Sources</a>
+      </div>
+    </div>
+  </nav>
+
+  <main class="container">
+    <div class="back-bar">
+      <a href="index.html">← Back to Simple Overview</a>
+      <span>Updated daily · Last run: 2026-12-24 15:15:51 UTC</span>
+    </div>
+
+    <header class="section-banner">
+      <span class="section-kicker">Daily Monitor · Latest ALS News, Trials &amp; Experiments</span>
+      <h1>Latest ALS Postings (Last 30 Days)</h1>
+      <p class="section-meta">
+        Showing <strong>21</strong> recent items
+        (<strong>12</strong> Curated · <strong>9</strong> Community / Uncurated) ·
+        Live surf duration: <strong>15.9s</strong>
+      </p>
+    </header>
+
+    <div class="callout">
+      <strong>Curated vs. Community / Uncurated:</strong>
+      Items marked <strong>Curated</strong> come from peer-reviewed journals (PubMed), ClinicalTrials.gov, or established ALS/medical news outlets.
+      Items marked <strong>Community / Uncurated</strong> come from broader web searches, blogs, or patient forums and are not medically reviewed.
+    </div>
+
+    <div class="toolbar">
+      <div class="filter-group" role="group" aria-label="Filter latest ALS news">
+        <button type="button" class="filter-pill active" data-news-filter="all">All (21)</button>
+        <button type="button" class="filter-pill" data-news-filter="curation:curated">Curated Only (12)</button>
+        <button type="button" class="filter-pill" data-news-filter="curation:community">Community / Uncurated (9)</button>
+        <button type="button" class="filter-pill" data-news-filter="cat:reversals_and_experiments">Reversals &amp; Experiments (2)</button><button type="button" class="filter-pill" data-news-filter="cat:news">News (5)</button><button type="button" class="filter-pill" data-news-filter="cat:clinical_trials">Clinical Trials (11)</button><button type="button" class="filter-pill" data-news-filter="cat:research">Research (3)</button>
+      </div>
+      <div class="search-box">
+        <input type="search" id="news-search" placeholder="Search title, summary, or domain..." aria-label="Search news" />
+      </div>
+    </div>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Timestamp</th>
+            <th>Source Type</th>
+            <th>Category</th>
+            <th>Title &amp; Short Summary</th>
+            <th>Link</th>
+          </tr>
+        </thead>
+        <tbody>
+          
+            <tr data-news-item data-curation="community" data-cat="reversals_and_experiments" data-search="recordings - healing als dec 1, 2026 · discover peer-reviewed research and personal success stories demonstrating that als reversal is possible. healingals.org reversals &amp; experiments community / uncurated" class="row-community">
+              <td class="col-time">2026-12-24 (recent)</td>
+              <td><span class="badge badge-amber">Community / Uncurated</span></td>
+              <td><span class="badge badge-neutral">Reversals &amp; Experiments</span></td>
+              <td class="col-main">
+                <div class="news-title">
+                  <a href="https://healingals.org/recordings/" target="_blank" rel="noopener noreferrer">Recordings - Healing ALS</a>
+                </div>
+                <div class="news-summary">Dec 1, 2026 · Discover peer-reviewed research and personal success stories demonstrating that ALS reversal is possible.</div>
+              </td>
+              <td class="col-link">
+                <a class="ext-link" href="https://healingals.org/recordings/" target="_blank" rel="noopener noreferrer">healingals.org ↗</a>
+              </td>
+            </tr>
+            
+            <tr data-news-item data-curation="curated" data-cat="news" data-search="mechanisms and therapeutics in amyotrophic lateral sclerosis articles from across nature portfolio amyotrophic lateral sclerosis (als) is a devastating neurodegenerative disease that can progress at varying rates between and within patients. however, the factors that influence progression rates ... nature.com news curated" class="">
+              <td class="col-time">2026-12-23 15:15 UTC</td>
+              <td><span class="badge badge-teal">Curated</span></td>
+              <td><span class="badge badge-neutral">News</span></td>
+              <td class="col-main">
+                <div class="news-title">
+                  <a href="https://www.nature.com/subjects/mechanisms-and-therapeutics-in-amyotrophic-lateral-sclerosis" target="_blank" rel="noopener noreferrer">Mechanisms and Therapeutics in Amyotrophic Lateral Sclerosis articles from across Nature Portfolio</a>
+                </div>
+                <div class="news-summary">Amyotrophic lateral sclerosis (ALS) is a devastating neurodegenerative disease that can progress at varying rates between and within patients. However, the factors that influence progression rates ...</div>
+              </td>
+              <td class="col-link">
+                <a class="ext-link" href="https://www.nature.com/subjects/mechanisms-and-therapeutics-in-amyotrophic-lateral-sclerosis" target="_blank" rel="noopener noreferrer">nature.com ↗</a>
+              </td>
+            </tr>
+            
+            <tr data-news-item data-curation="community" data-cat="reversals_and_experiments" data-search="als drug receives fda &#x27;breakthrough&#x27; designation the us food and drug administration (fda) has granted breakthrough therapy designation to ulefnersen, an experimental fus-als drug. nrtimes.co.uk reversals &amp; experiments community / uncurated" class="row-community">
+              <td class="col-time">2026-12-23 09:00 UTC</td>
+              <td><span class="badge badge-amber">Community / Uncurated</span></td>
+              <td><span class="badge badge-neutral">Reversals &amp; Experiments</span></td>
+              <td class="col-main">
+                <div class="news-title">
+                  <a href="https://nrtimes.co.uk/als-drug-receives-fda-breakthrough-designation/" target="_blank" rel="noopener noreferrer">ALS drug receives FDA &#x27;Breakthrough&#x27; designation</a>
+                </div>
+                <div class="news-summary">The US Food and Drug Administration (FDA) has granted Breakthrough Therapy designation to ulefnersen, an experimental FUS-ALS drug.</div>
+              </td>
+              <td class="col-link">
+                <a class="ext-link" href="https://nrtimes.co.uk/als-drug-receives-fda-breakthrough-designation/" target="_blank" rel="noopener noreferrer">nrtimes.co.uk ↗</a>
+              </td>
+            </tr>
+            
+            <tr data-news-item data-curation="community" data-cat="news" data-search="fda grants priority review to cnm-au8 nda for als the fda set a june 9, 2027, action date for clene&#x27;s gold nanocrystal therapy while questioning neurofilament light as a surrogate end point in sporadic als. neurologylive.com news community / uncurated" class="row-community">
+              <td class="col-time">2026-12-22 21:56 UTC</td>
+              <td><span class="badge badge-amber">Community / Uncurated</span></td>
+              <td><span class="badge badge-neutral">News</span></td>
+              <td class="col-main">
+                <div class="news-title">
+                  <a href="https://www.neurologylive.com/view/fda-grants-priority-review-cnm-au8-nda-als" target="_blank" rel="noopener noreferrer">FDA Grants Priority Review to CNM-Au8 NDA for ALS</a>
+                </div>
+                <div class="news-summary">The FDA set a June 9, 2027, action date for Clene&#x27;s gold nanocrystal therapy while questioning neurofilament light as a surrogate end point in sporadic ALS.</div>
+              </td>
+              <td class="col-link">
+                <a class="ext-link" href="https://www.neurologylive.com/view/fda-grants-priority-review-cnm-au8-nda-als" target="_blank" rel="noopener noreferrer">neurologylive.com ↗</a>
+              </td>
+            </tr>
+            
+            <tr data-news-item data-curation="curated" data-cat="clinical_trials" data-search="a study to learn more about the long-term safety of tofersen (qalsody) in participants with superoxide dismutase 1 (sod-1) amyotrophic lateral sclerosis (als) [nct07259980 · recruiting] in this study, researchers will learn more about the safety of tofersen, also known as qalsody®. this is a drug available for doctors to prescribe for participant with a certain type of amyotrophic lateral sclerosis, also known as als.... clinicaltrials.gov clinical trials curated" class="">
+              <td class="col-time">2026-12-22</td>
+              <td><span class="badge badge-teal">Curated</span></td>
+              <td><span class="badge badge-neutral">Clinical Trials</span></td>
+              <td class="col-main">
+                <div class="news-title">
+                  <a href="https://clinicaltrials.gov/study/NCT07259980" target="_blank" rel="noopener noreferrer">A Study to Learn More About the Long-Term Safety of Tofersen (Qalsody) in Participants With Superoxide Dismutase 1 (SOD-1) Amyotrophic Lateral Sclerosis (ALS)</a>
+                </div>
+                <div class="news-summary">[NCT07259980 · RECRUITING] In this study, researchers will learn more about the safety of tofersen, also known as Qalsody®. This is a drug available for doctors to prescribe for participant with a certain type of amyotrophic lateral sclerosis, also known as ALS....</div>
+              </td>
+              <td class="col-link">
+                <a class="ext-link" href="https://clinicaltrials.gov/study/NCT07259980" target="_blank" rel="noopener noreferrer">clinicaltrials.gov ↗</a>
+              </td>
+            </tr>
+            
+            <tr data-news-item data-curation="curated" data-cat="clinical_trials" data-search="evaluation of facial emotion recognition using the face test in amyotrophic lateral sclerosis [nct08004217 · not_yet_recruiting] social cognition deficits, in particular impaired recognition of emotions from faces, are frequent in amyotrophic lateral sclerosis (als) and affect patients&#x27; social interactions, caregiver burden and clinical decision-making. the face... clinicaltrials.gov clinical trials curated" class="">
+              <td class="col-time">2026-12-21</td>
+              <td><span class="badge badge-teal">Curated</span></td>
+              <td><span class="badge badge-neutral">Clinical Trials</span></td>
+              <td class="col-main">
+                <div class="news-title">
+                  <a href="https://clinicaltrials.gov/study/NCT08004217" target="_blank" rel="noopener noreferrer">Evaluation of Facial Emotion Recognition Using the FACE Test in Amyotrophic Lateral Sclerosis</a>
+                </div>
+                <div class="news-summary">[NCT08004217 · NOT_YET_RECRUITING] Social cognition deficits, in particular impaired recognition of emotions from faces, are frequent in amyotrophic lateral sclerosis (ALS) and affect patients&#x27; social interactions, caregiver burden and clinical decision-making. The FACE...</div>
+              </td>
+              <td class="col-link">
+                <a class="ext-link" href="https://clinicaltrials.gov/study/NCT08004217" target="_blank" rel="noopener noreferrer">clinicaltrials.gov ↗</a>
+              </td>
+            </tr>
+            
+            <tr data-news-item data-curation="curated" data-cat="clinical_trials" data-search="generation of cell banks and biomarker isolation from patients with amyotrophic lateral sclerosis (als) (hcd-sla) [nct07099066 · completed] the aim of this research is to establish different cell banks from patients with amyotrophic lateral sclerosis (als). clinicaltrials.gov clinical trials curated" class="">
+              <td class="col-time">2026-12-21</td>
+              <td><span class="badge badge-teal">Curated</span></td>
+              <td><span class="badge badge-neutral">Clinical Trials</span></td>
+              <td class="col-main">
+                <div class="news-title">
+                  <a href="https://clinicaltrials.gov/study/NCT07099066" target="_blank" rel="noopener noreferrer">Generation of Cell Banks and Biomarker Isolation From Patients With Amyotrophic Lateral Sclerosis (ALS) (HCD-SLA)</a>
+                </div>
+                <div class="news-summary">[NCT07099066 · COMPLETED] The aim of this research is to establish different cell banks from patients with amyotrophic lateral sclerosis (ALS).</div>
+              </td>
+              <td class="col-link">
+                <a class="ext-link" href="https://clinicaltrials.gov/study/NCT07099066" target="_blank" rel="noopener noreferrer">clinicaltrials.gov ↗</a>
+              </td>
+            </tr>
+            
+            <tr data-news-item data-curation="curated" data-cat="clinical_trials" data-search="a study to learn about the safety of biib147 and its effects in adults with amyotrophic lateral sclerosis (als) [nct07855211 · recruiting] in this study, researchers will learn more about the effects of biib147, in participants with amyotrophic lateral sclerosis, also known as als. als is a rare disease that damages the motor neurons in the brain and spinal cord that help... clinicaltrials.gov clinical trials curated" class="">
+              <td class="col-time">2026-12-21</td>
+              <td><span class="badge badge-teal">Curated</span></td>
+              <td><span class="badge badge-neutral">Clinical Trials</span></td>
+              <td class="col-main">
+                <div class="news-title">
+                  <a href="https://clinicaltrials.gov/study/NCT07855211" target="_blank" rel="noopener noreferrer">A Study to Learn About the Safety of BIIB147 and Its Effects in Adults With Amyotrophic Lateral Sclerosis (ALS)</a>
+                </div>
+                <div class="news-summary">[NCT07855211 · RECRUITING] In this study, researchers will learn more about the effects of BIIB147, in participants with amyotrophic lateral sclerosis, also known as ALS. ALS is a rare disease that damages the motor neurons in the brain and spinal cord that help...</div>
+              </td>
+              <td class="col-link">
+                <a class="ext-link" href="https://clinicaltrials.gov/study/NCT07855211" target="_blank" rel="noopener noreferrer">clinicaltrials.gov ↗</a>
+              </td>
+            </tr>
+            
+            <tr data-news-item data-curation="community" data-cat="news" data-search="nrx pharmaceuticals (nasdaq: nrxp) hosts geneuro science day to help advance als research nrx pharmaceuticals, inc. (nasdaq: nrxp) (&quot;nrx&quot; or the &quot;company&quot;), a commercial-stage biopharmaceutical company, recently hosted geneuro science day at the phillip and patricia frost museum of science in miami, tmcnet.com news community / uncurated" class="row-community">
+              <td class="col-time">2026-12-21</td>
+              <td><span class="badge badge-amber">Community / Uncurated</span></td>
+              <td><span class="badge badge-neutral">News</span></td>
+              <td class="col-main">
+                <div class="news-title">
+                  <a href="https://www.tmcnet.com/usubmit/2026/12/21/10498943.htm" target="_blank" rel="noopener noreferrer">NRx Pharmaceuticals (Nasdaq: NRXP) Hosts GeNeuro Science Day to Help Advance ALS Research</a>
+                </div>
+                <div class="news-summary">NRx Pharmaceuticals, Inc. (Nasdaq: NRXP) (&quot;NRx&quot; or the &quot;Company&quot;), a commercial-stage biopharmaceutical company, recently hosted GeNeuro Science Day at the Phillip and Patricia Frost Museum of Science in Miami,</div>
+              </td>
+              <td class="col-link">
+                <a class="ext-link" href="https://www.tmcnet.com/usubmit/2026/12/21/10498943.htm" target="_blank" rel="noopener noreferrer">tmcnet.com ↗</a>
+              </td>
+            </tr>
+            
+            <tr data-news-item data-curation="curated" data-cat="research" data-search="from dysbiosis to disease modification: triangulating causal evidence for the gut microbiome in alzheimer&#x27;s disease, parkinson&#x27;s disease, and amyotrophic lateral sclerosis peer-reviewed publication in progress in neuro-psychopharmacology &amp; biological psychiatry by abuhassan q, oriquat g, ali wm (pmid:43217959). pubmed.ncbi.nlm.nih.gov research curated" class="">
+              <td class="col-time">2026-12-20</td>
+              <td><span class="badge badge-teal">Curated</span></td>
+              <td><span class="badge badge-neutral">Research</span></td>
+              <td class="col-main">
+                <div class="news-title">
+                  <a href="https://pubmed.ncbi.nlm.nih.gov/43217959/" target="_blank" rel="noopener noreferrer">From dysbiosis to disease modification: Triangulating causal evidence for the gut microbiome in Alzheimer&#x27;s disease, Parkinson&#x27;s disease, and amyotrophic lateral sclerosis</a>
+                </div>
+                <div class="news-summary">Peer-reviewed publication in Progress in neuro-psychopharmacology &amp; biological psychiatry by Abuhassan Q, Oriquat G, Ali WM (PMID:43217959).</div>
+              </td>
+              <td class="col-link">
+                <a class="ext-link" href="https://pubmed.ncbi.nlm.nih.gov/43217959/" target="_blank" rel="noopener noreferrer">pubmed.ncbi.nlm.nih.gov ↗</a>
+              </td>
+            </tr>
+            
+            <tr data-news-item data-curation="curated" data-cat="clinical_trials" data-search="intestinal microbiome transplant in als [nct07017946 · recruiting] this is a 24-week study of intestinal microbiome transplant in people with als. all participants will be evaluated clinically in person for 4 visits. blood and mailed/ fresh stool samples will also be collected. blood samples will be... clinicaltrials.gov clinical trials curated" class="">
+              <td class="col-time">2026-12-18</td>
+              <td><span class="badge badge-teal">Curated</span></td>
+              <td><span class="badge badge-neutral">Clinical Trials</span></td>
+              <td class="col-main">
+                <div class="news-title">
+                  <a href="https://clinicaltrials.gov/study/NCT07017946" target="_blank" rel="noopener noreferrer">Intestinal Microbiome Transplant in ALS</a>
+                </div>
+                <div class="news-summary">[NCT07017946 · RECRUITING] This is a 24-week study of intestinal microbiome transplant in people with ALS. All participants will be evaluated clinically in person for 4 visits. Blood and mailed/ fresh stool samples will also be collected. Blood samples will be...</div>
+              </td>
+              <td class="col-link">
+                <a class="ext-link" href="https://clinicaltrials.gov/study/NCT07017946" target="_blank" rel="noopener noreferrer">clinicaltrials.gov ↗</a>
+              </td>
+            </tr>
+            
+            <tr data-news-item data-curation="curated" data-cat="clinical_trials" data-search="long-term outcomes of ultra-high-dose methylcobalamin in amyotrophic lateral sclerosis by disease duration: an exploratory post-hoc integrated analysis of a randomized phase 2/3 trial and peer-reviewed publication in journal of the neurological sciences by izumi y, kogo y, ishida t (pmid:43217889). pubmed.ncbi.nlm.nih.gov clinical trials curated" class="">
+              <td class="col-time">2026-12-18</td>
+              <td><span class="badge badge-teal">Curated</span></td>
+              <td><span class="badge badge-neutral">Clinical Trials</span></td>
+              <td class="col-main">
+                <div class="news-title">
+                  <a href="https://pubmed.ncbi.nlm.nih.gov/43217889/" target="_blank" rel="noopener noreferrer">Long-term outcomes of ultra-high-dose methylcobalamin in amyotrophic lateral sclerosis by disease duration: An exploratory post-hoc integrated analysis of a randomized phase 2/3 trial and</a>
+                </div>
+                <div class="news-summary">Peer-reviewed publication in Journal of the neurological sciences by Izumi Y, Kogo Y, Ishida T (PMID:43217889).</div>
+              </td>
+              <td class="col-link">
+                <a class="ext-link" href="https://pubmed.ncbi.nlm.nih.gov/43217889/" target="_blank" rel="noopener noreferrer">pubmed.ncbi.nlm.nih.gov ↗</a>
+              </td>
+            </tr>
+            
+            <tr data-news-item data-curation="curated" data-cat="clinical_trials" data-search="a powered neck exoskeleton for als neck weakness [nct07983547 · recruiting] this study will evaluate a wearable neck support device called the utah neck exoskeleton in adults with amyotrophic lateral sclerosis (als). als can cause weakness in the muscles that support and move the head, which may make everyday... clinicaltrials.gov clinical trials curated" class="">
+              <td class="col-time">2026-12-17</td>
+              <td><span class="badge badge-teal">Curated</span></td>
+              <td><span class="badge badge-neutral">Clinical Trials</span></td>
+              <td class="col-main">
+                <div class="news-title">
+                  <a href="https://clinicaltrials.gov/study/NCT07983547" target="_blank" rel="noopener noreferrer">A Powered Neck Exoskeleton for ALS Neck Weakness</a>
+                </div>
+                <div class="news-summary">[NCT07983547 · RECRUITING] This study will evaluate a wearable neck support device called the Utah neck exoskeleton in adults with amyotrophic lateral sclerosis (ALS). ALS can cause weakness in the muscles that support and move the head, which may make everyday...</div>
+              </td>
+              <td class="col-link">
+                <a class="ext-link" href="https://clinicaltrials.gov/study/NCT07983547" target="_blank" rel="noopener noreferrer">clinicaltrials.gov ↗</a>
+              </td>
+            </tr>
+            
+            <tr data-news-item data-curation="curated" data-cat="clinical_trials" data-search="evaluation of cst-210 in amyotrophic lateral sclerosis [nct07987694 · not_yet_recruiting] this is a phase 2, randomized, placebo-controlled, double-blind, 2-way crossover study to evaluate the effects of cst-210 and placebo on safety and tolerability in participants with als following two 13-week treatment periods (separated... clinicaltrials.gov clinical trials curated" class="">
+              <td class="col-time">2026-12-17</td>
+              <td><span class="badge badge-teal">Curated</span></td>
+              <td><span class="badge badge-neutral">Clinical Trials</span></td>
+              <td class="col-main">
+                <div class="news-title">
+                  <a href="https://clinicaltrials.gov/study/NCT07987694" target="_blank" rel="noopener noreferrer">Evaluation of CST-210 in Amyotrophic Lateral Sclerosis</a>
+                </div>
+                <div class="news-summary">[NCT07987694 · NOT_YET_RECRUITING] This is a Phase 2, randomized, placebo-controlled, double-blind, 2-way crossover study to evaluate the effects of CST-210 and placebo on safety and tolerability in participants with ALS following two 13-week treatment periods (separated...</div>
+              </td>
+              <td class="col-link">
+                <a class="ext-link" href="https://clinicaltrials.gov/study/NCT07987694" target="_blank" rel="noopener noreferrer">clinicaltrials.gov ↗</a>
+              </td>
+            </tr>
+            
+            <tr data-news-item data-curation="curated" data-cat="clinical_trials" data-search="rb-adsc in amyotrophic lateral sclerosis [nct07989228 · not_yet_recruiting] this is a randomized, double-blind, placebo-controlled phase 2 assessment of safety, tolerability, and efficacy of repeated dosing of intracerebroventricular injections of ex vivo expanded, autologous adipose-derived stem cells... clinicaltrials.gov clinical trials curated" class="">
+              <td class="col-time">2026-12-17</td>
+              <td><span class="badge badge-teal">Curated</span></td>
+              <td><span class="badge badge-neutral">Clinical Trials</span></td>
+              <td class="col-main">
+                <div class="news-title">
+                  <a href="https://clinicaltrials.gov/study/NCT07989228" target="_blank" rel="noopener noreferrer">RB-ADSC in Amyotrophic Lateral Sclerosis</a>
+                </div>
+                <div class="news-summary">[NCT07989228 · NOT_YET_RECRUITING] This is a randomized, double-blind, placebo-controlled Phase 2 assessment of safety, tolerability, and efficacy of repeated dosing of intracerebroventricular injections of ex vivo expanded, autologous adipose-derived stem cells...</div>
+              </td>
+              <td class="col-link">
+                <a class="ext-link" href="https://clinicaltrials.gov/study/NCT07989228" target="_blank" rel="noopener noreferrer">clinicaltrials.gov ↗</a>
+              </td>
+            </tr>
+            
+            <tr data-news-item data-curation="curated" data-cat="research" data-search="symptoms viewed as priorities for future drug treatments by people with amyotrophic lateral sclerosis: findings from a 759-person cross-sectional survey peer-reviewed publication in bmj neurology open by peterson i, lee aa, chitale r (pmid:43236153). pubmed.ncbi.nlm.nih.gov research curated" class="">
+              <td class="col-time">2026-12-17</td>
+              <td><span class="badge badge-teal">Curated</span></td>
+              <td><span class="badge badge-neutral">Research</span></td>
+              <td class="col-main">
+                <div class="news-title">
+                  <a href="https://pubmed.ncbi.nlm.nih.gov/43236153/" target="_blank" rel="noopener noreferrer">Symptoms viewed as priorities for future drug treatments by people with amyotrophic lateral sclerosis: findings from a 759-person cross-sectional survey</a>
+                </div>
+                <div class="news-summary">Peer-reviewed publication in BMJ neurology open by Peterson I, Lee AA, Chitale R (PMID:43236153).</div>
+              </td>
+              <td class="col-link">
+                <a class="ext-link" href="https://pubmed.ncbi.nlm.nih.gov/43236153/" target="_blank" rel="noopener noreferrer">pubmed.ncbi.nlm.nih.gov ↗</a>
+              </td>
+            </tr>
+            
+            <tr data-news-item data-curation="community" data-cat="news" data-search="neuvivo’s als drug shows survival benefit in slowly progressing patients two phase ii studies found a benefit in the subgroup of als patients, warranting a phase iii trial. yahoo.com news community / uncurated" class="row-community">
+              <td class="col-time">2026-12-10 15:15 UTC</td>
+              <td><span class="badge badge-amber">Community / Uncurated</span></td>
+              <td><span class="badge badge-neutral">News</span></td>
+              <td class="col-main">
+                <div class="news-title">
+                  <a href="https://www.yahoo.com/news/science/articles/neuvivo-als-drug-shows-survival-103333108.html" target="_blank" rel="noopener noreferrer">Neuvivo’s ALS drug shows survival benefit in slowly progressing patients</a>
+                </div>
+                <div class="news-summary">Two Phase II studies found a benefit in the subgroup of ALS patients, warranting a Phase III trial.</div>
+              </td>
+              <td class="col-link">
+                <a class="ext-link" href="https://www.yahoo.com/news/science/articles/neuvivo-als-drug-shows-survival-103333108.html" target="_blank" rel="noopener noreferrer">yahoo.com ↗</a>
+              </td>
+            </tr>
+            
+            <tr data-news-item data-curation="community" data-cat="research" data-search="raya therapeutic announces rt1999 (smilagenin) and rt1972 (cutamesine) to enter the plus als platform trial biomarker studies in belgium and the netherlands to evaluate both compounds, laying the groundwork for a combination ... desmoinesregister.com research community / uncurated" class="row-community">
+              <td class="col-time">2026-12-06 23:00 UTC</td>
+              <td><span class="badge badge-amber">Community / Uncurated</span></td>
+              <td><span class="badge badge-neutral">Research</span></td>
+              <td class="col-main">
+                <div class="news-title">
+                  <a href="https://www.desmoinesregister.com/press-release/story/161351/raya-therapeutic-announces-rt1999-smilagenin-and-rt1972-cutamesine-to-enter-the-plus-als-platform-trial/" target="_blank" rel="noopener noreferrer">Raya Therapeutic Announces RT1999 (Smilagenin) and RT1972 (Cutamesine) to Enter the PLUS ALS Platform Trial</a>
+                </div>
+                <div class="news-summary">Biomarker studies in Belgium and the Netherlands to evaluate both compounds, laying the groundwork for a combination ...</div>
+              </td>
+              <td class="col-link">
+                <a class="ext-link" href="https://www.desmoinesregister.com/press-release/story/161351/raya-therapeutic-announces-rt1999-smilagenin-and-rt1972-cutamesine-to-enter-the-plus-als-platform-trial/" target="_blank" rel="noopener noreferrer">desmoinesregister.com ↗</a>
+              </td>
+            </tr>
+            
+            <tr data-news-item data-curation="community" data-cat="clinical_trials" data-search="join coya therapeutics’ live investor webinar: advancing a novel combination therapy for als ahead of phase 2/3 clinical readout learn how coya therapeutics is leveraging nobel prize-recognized regulatory t-cell biology to develop potential ... azcentral.com clinical trials community / uncurated" class="row-community">
+              <td class="col-time">2026-11-30 23:00 UTC</td>
+              <td><span class="badge badge-amber">Community / Uncurated</span></td>
+              <td><span class="badge badge-neutral">Clinical Trials</span></td>
+              <td class="col-main">
+                <div class="news-title">
+                  <a href="https://www.azcentral.com/press-release/story/158503/join-coya-therapeutics-live-investor-webinar-advancing-a-novel-combination-therapy-for-als-ahead-of-phase-2-3-clinical-readout/" target="_blank" rel="noopener noreferrer">Join Coya Therapeutics’ Live Investor Webinar: Advancing a Novel Combination Therapy for ALS Ahead of Phase 2/3 Clinical Readout</a>
+                </div>
+                <div class="news-summary">Learn how Coya Therapeutics is leveraging Nobel Prize-recognized regulatory T-cell biology to develop potential ...</div>
+              </td>
+              <td class="col-link">
+                <a class="ext-link" href="https://www.azcentral.com/press-release/story/158503/join-coya-therapeutics-live-investor-webinar-advancing-a-novel-combination-therapy-for-als-ahead-of-phase-2-3-clinical-readout/" target="_blank" rel="noopener noreferrer">azcentral.com ↗</a>
+              </td>
+            </tr>
+            
+            <tr data-news-item data-curation="community" data-cat="news" data-search="neuralink has received fda approval for a new trial on als patients. following ongoing early feasibility studies in the us, canada, and the uk involving “over 30 implanted participants,” the new link pivotal study will be the “first pivotal trial for an implantable ... theverge.com news community / uncurated" class="row-community">
+              <td class="col-time">2026-11-25 23:00 UTC</td>
+              <td><span class="badge badge-amber">Community / Uncurated</span></td>
+              <td><span class="badge badge-neutral">News</span></td>
+              <td class="col-main">
+                <div class="news-title">
+                  <a href="https://www.theverge.com/tech/1043118/neuralink-fda-approval-implantable-brain-computer-interface-amyotrophic-lateral-sclerosis" target="_blank" rel="noopener noreferrer">Neuralink has received FDA approval for a new trial on ALS patients.</a>
+                </div>
+                <div class="news-summary">Following ongoing early feasibility studies in the US, Canada, and the UK involving “over 30 implanted participants,” the new Link Pivotal Study will be the “first pivotal trial for an implantable ...</div>
+              </td>
+              <td class="col-link">
+                <a class="ext-link" href="https://www.theverge.com/tech/1043118/neuralink-fda-approval-implantable-brain-computer-interface-amyotrophic-lateral-sclerosis" target="_blank" rel="noopener noreferrer">theverge.com ↗</a>
+              </td>
+            </tr>
+            
+            <tr data-news-item data-curation="community" data-cat="clinical_trials" data-search="neuralight&#x27;s precision brain function biomarkers detect statistically significant treatment effect in neurosense&#x27;s phase 2b als clinical trial results from the paradigm study showed a statistically significant treatment effect using neuralight&#x27;s brain function biomarkers, with separation evident during the double-blind phase and strengthening through the open-label extension, a striking result ... morningstar.com clinical trials community / uncurated" class="row-community">
+              <td class="col-time">2026-11-25 05:00 UTC</td>
+              <td><span class="badge badge-amber">Community / Uncurated</span></td>
+              <td><span class="badge badge-neutral">Clinical Trials</span></td>
+              <td class="col-main">
+                <div class="news-title">
+                  <a href="https://www.morningstar.com/news/pr-newswire/20261125ne06162/neuralights-precision-brain-function-biomarkers-detect-statistically-significant-treatment-effect-in-neurosenses-phase-2b-als-clinical-trial" target="_blank" rel="noopener noreferrer">NeuraLight&#x27;s Precision Brain Function Biomarkers Detect Statistically Significant Treatment Effect in NeuroSense&#x27;s Phase 2b ALS Clinical Trial</a>
+                </div>
+                <div class="news-summary">Results from the PARADIGM study showed a statistically significant treatment effect using NeuraLight&#x27;s brain function biomarkers, with separation evident during the double-blind phase and strengthening through the open-label extension, a striking result ...</div>
+              </td>
+              <td class="col-link">
+                <a class="ext-link" href="https://www.morningstar.com/news/pr-newswire/20261125ne06162/neuralights-precision-brain-function-biomarkers-detect-statistically-significant-treatment-effect-in-neurosenses-phase-2b-als-clinical-trial" target="_blank" rel="noopener noreferrer">morningstar.com ↗</a>
+              </td>
+            </tr>
+            
+        </tbody>
+      </table>
+    </div>
+    <p class="empty-msg" id="news-empty" hidden>No postings match the active filter.</p>
+
+    <footer>
+      <span>Generated daily by <strong>central/agents/latest_als_news</strong> on 2026-12-24 15:15:51 UTC</span>
+      <span>Disclaimer: This daily feed automatically gathers recent public articles, clinical trial updates, and community postings about ALS. Items labeled &#x27;Community / Uncurated&#x27; are not medically reviewed. Nothing on this page constitutes medical advice.</span>
+    </footer>
+  </main>
+
+  <script>
+    (function () {
+      let activeFilter = 'all';
+      const buttons = document.querySelectorAll('[data-news-filter]');
+      const searchInput = document.getElementById('news-search');
+      const rows = document.querySelectorAll('[data-news-item]');
+      const emptyMsg = document.getElementById('news-empty');
+
+      function applyFilters() {
+        const q = (searchInput ? searchInput.value : '').trim().toLowerCase();
+        let visible = 0;
+        rows.forEach((row) => {
+          const curation = row.getAttribute('data-curation') || '';
+          const cat = row.getAttribute('data-cat') || '';
+          const haystack = row.getAttribute('data-search') || '';
+          let matchesPill = true;
+          if (activeFilter.startsWith('curation:')) {
+            matchesPill = curation === activeFilter.slice(9);
+          } else if (activeFilter.startsWith('cat:')) {
+            matchesPill = cat === activeFilter.slice(4);
+          }
+          const matchesQuery = !q || haystack.includes(q);
+          const show = matchesPill && matchesQuery;
+          row.hidden = !show;
+          if (show) visible += 1;
+        });
+        if (emptyMsg) emptyMsg.hidden = visible > 0;
+      }
+
+      buttons.forEach((btn) => {
+        btn.addEventListener('click', () => {
+          activeFilter = btn.getAttribute('data-news-filter') || 'all';
+          buttons.forEach((b) => b.classList.toggle('active', b === btn));
+          applyFilters();
+        });
+      });
+      if (searchInput) searchInput.addEventListener('input', applyFilters);
+    })();
+  </script>
+</body>
+</html>
