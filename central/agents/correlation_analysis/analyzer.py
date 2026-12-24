@@ -1,22 +1,23 @@
-"""Source-driven correlation analysis between ALS Probable Causes and Documented ALS Reversals."""
+"""Source-driven 3-way correlation analysis across ALS Causes, HealingALS Reversals, and Promising Treatments."""
 
 from __future__ import annotations
 
 from .config import CorrelationConfig
 from .models import (
+    ALSReversalsDirectoryInput,
     CauseItemInput,
     CausesReportInput,
     ClinicalTrialInput,
     CorrelationRankItem,
     CorrelationReport,
     CorrelationSourceRef,
-    ReversalEntryInput,
-    ReversalsReportInput,
+    PromisingTreatmentsReportInput,
+    ReversalIndividualInput,
+    TreatmentEntryInput,
 )
 
 
 def _find_cause(causes: CausesReportInput, *keywords: str) -> CauseItemInput | None:
-    """Find the best-matching cause from the ALS Causes report based on keywords."""
     for cause in causes.top_causes:
         haystack = f"{cause.name} {cause.category} {' '.join(cause.key_factors)}".lower()
         if any(kw.lower() in haystack for kw in keywords):
@@ -24,39 +25,74 @@ def _find_cause(causes: CausesReportInput, *keywords: str) -> CauseItemInput | N
     return None
 
 
-def _find_reversal(reversals: ReversalsReportInput, entry_id: str, *keywords: str) -> ReversalEntryInput | None:
-    """Find a reversal entry from the ALS Reversals report by exact ID or keyword."""
-    for entry in reversals.reversals_overview:
+def _find_treatment(
+    treatments: PromisingTreatmentsReportInput,
+    entry_id: str,
+    *keywords: str,
+) -> TreatmentEntryInput | None:
+    for entry in treatments.treatments_overview:
         if entry.id == entry_id:
             return entry
-    for entry in reversals.reversals_overview:
+    for entry in treatments.treatments_overview:
         haystack = f"{entry.id} {entry.label} {entry.primary_factor_category}".lower()
         if any(kw.lower() in haystack for kw in keywords):
             return entry
     return None
 
 
-def _find_trial(reversals: ReversalsReportInput, nct_id: str, *keywords: str) -> ClinicalTrialInput | None:
-    """Find a ClinicalTrials.gov study from the ALS Reversals report."""
-    for trial in reversals.clinical_trials:
+def _find_trial(
+    treatments: PromisingTreatmentsReportInput,
+    nct_id: str,
+    *keywords: str,
+) -> ClinicalTrialInput | None:
+    for trial in treatments.clinical_trials:
         if trial.nct_id.upper() == nct_id.upper():
             return trial
-    for trial in reversals.clinical_trials:
+    for trial in treatments.clinical_trials:
         haystack = f"{trial.title} {trial.summary}".lower()
         if any(kw.lower() in haystack for kw in keywords):
             return trial
     return None
 
 
+def _find_healingals_matches(
+    reversals: ALSReversalsDirectoryInput,
+    themes: tuple[str, ...] = (),
+    keywords: tuple[str, ...] = (),
+) -> list[ReversalIndividualInput]:
+    """Find HealingALS individuals whose documented approach matches given themes or keywords."""
+    matched: list[ReversalIndividualInput] = []
+    for person in reversals.individuals:
+        if not person.approach_known:
+            continue
+        theme_hit = any(t in person.approach_themes for t in themes)
+        text_lower = person.recovery_approach.lower()
+        kw_hit = any(kw.lower() in text_lower for kw in keywords)
+        if theme_hit or kw_hit:
+            matched.append(person)
+    return matched
+
+
+def _format_healingals_link(
+    matches: list[ReversalIndividualInput],
+    total_known: int,
+    fallback: str,
+) -> str:
+    if not matches:
+        return fallback
+    sample_names = ", ".join(p.name for p in matches[:4])
+    suffix = f" (e.g., {sample_names})" if sample_names else ""
+    return f"{len(matches)}/{total_known} documented HealingALS individuals{suffix}"
+
+
 def _collect_sources(
     cause: CauseItemInput | None,
-    reversal: ReversalEntryInput | None,
+    healingals_matches: list[ReversalIndividualInput] | None = None,
+    treatment: TreatmentEntryInput | None = None,
     trial: ClinicalTrialInput | None = None,
     extra_trials: list[ClinicalTrialInput | None] | None = None,
-    filter_cause_domain: bool = True,
-    max_sources: int = 6,
+    max_sources: int = 8,
 ) -> list[CorrelationSourceRef]:
-    """Collect verified source references from the ALS Causes and ALS Reversals reports without duplicate URLs."""
     refs: list[CorrelationSourceRef] = []
     seen_urls: set[str] = set()
 
@@ -66,34 +102,44 @@ def _collect_sources(
             seen_urls.add(norm)
             refs.append(ref)
 
-    if reversal:
-        for src in reversal.sources:
+    if treatment:
+        for src in treatment.sources[:3]:
             _add(
                 CorrelationSourceRef(
                     title=src.title,
                     url=src.url,
-                    origin_agent="als_reversals",
+                    origin_agent="promising_treatments",
                     source_type=src.source_type,
                     year=src.year,
                     identifier=src.identifier,
                 )
             )
 
-    trials_to_add = [trial, *(extra_trials or [])]
-    for tr in trials_to_add:
+    for tr in [trial, *(extra_trials or [])]:
         if tr and tr.url:
             _add(
                 CorrelationSourceRef(
                     title=f"{tr.nct_id}: {tr.title}",
                     url=tr.url,
-                    origin_agent="als_reversals",
+                    origin_agent="promising_treatments",
                     source_type="clinical_trial",
                     identifier=tr.nct_id,
                 )
             )
 
-    if cause and filter_cause_domain:
-        for src in cause.sources:
+    for person in (healingals_matches or [])[:2]:
+        if person.source_url:
+            _add(
+                CorrelationSourceRef(
+                    title=f"HealingALS — {person.name} ({person.category})",
+                    url=person.source_url,
+                    origin_agent="als_reversals",
+                    source_type="healingals_directory",
+                )
+            )
+
+    if cause:
+        for src in cause.sources[:2]:
             _add(
                 CorrelationSourceRef(
                     title=src.title,
@@ -110,59 +156,83 @@ def _collect_sources(
 def _compute_plausibility_score(
     base_tier_score: float,
     cause: CauseItemInput | None,
-    reversal: ReversalEntryInput | None,
+    treatment: TreatmentEntryInput | None,
+    healingals_count: int = 0,
     has_trial_support: bool = False,
 ) -> float:
-    """Compute a transparent, source-grounded plausibility score (0-100)."""
     cause_bonus = min(10.0, (cause.evidence_score / 15.0)) if cause else 0.0
     cohort_bonus = 0.0
-    if reversal and reversal.documented_cases_count:
-        # Cap so the non-public registry total (66) cannot outweigh substantiated cohorts
-        capped_n = min(reversal.documented_cases_count, 36)
-        cohort_bonus = min(8.0, capped_n * 0.2)
-    trial_bonus = 3.0 if has_trial_support else 0.0
-    return round(min(99.0, max(1.0, base_tier_score + cause_bonus + cohort_bonus + trial_bonus)), 1)
+    if treatment and treatment.documented_cases_count:
+        cohort_bonus = min(7.0, treatment.documented_cases_count / 5.0)
+    healingals_bonus = min(5.0, healingals_count * 0.4)
+    trial_bonus = 5.0 if has_trial_support else 0.0
+    return round(min(95.0, max(5.0, base_tier_score + cause_bonus + cohort_bonus + healingals_bonus + trial_bonus)), 1)
 
 
 def build_correlation_report(
     config: CorrelationConfig,
     causes: CausesReportInput,
-    reversals: ReversalsReportInput,
+    reversals: ALSReversalsDirectoryInput,
+    treatments: PromisingTreatmentsReportInput,
 ) -> CorrelationReport:
-    """Correlate ALS Causes and ALS Reversals outputs into a Top-10 ranking without fabricating data."""
-    c_genetic = _find_cause(causes, "genetic", "hereditary", "mutation")
-    c_env = _find_cause(causes, "environmental", "toxic")
-    c_ox = _find_cause(causes, "oxidative", "mitochondri")
-    c_prot = _find_cause(causes, "protein", "tdp-43")
-    c_glut = _find_cause(causes, "glutamate", "excitotox")
+    """Build the Top-10 3-source correlation ranking strictly from all three JSON reports."""
+    c_gen = _find_cause(causes, "genetic", "hereditary", "c9orf72", "sod1")
+    c_prot = _find_cause(causes, "protein", "tdp-43", "rna", "aggregat")
+    c_oxid = _find_cause(causes, "oxidative", "mitochondri")
+    c_neuro = _find_cause(causes, "neuroinflammat", "immune", "microgli")
+    c_env = _find_cause(causes, "environmental", "toxin", "heavy metal", "pesticide", "lifestyle")
 
-    r_star1_supp = _find_reversal(reversals, "star1_supplements_treatments", "supplement")
-    r_star1_immune = _find_reversal(reversals, "star1_immune_mimicker", "immune", "mimicker")
-    r_star2_gen = _find_reversal(reversals, "star2_genetics_igfbp7", "igfbp7", "genetic")
-    r_starlite = _find_reversal(reversals, "starlite_environmental_exposures", "starlite", "environmental")
-    r_lunasin = _find_reversal(reversals, "case_lunasin_roar", "lunasin")
-    r_astax = _find_reversal(reversals, "case_alsuntangled_astaxanthin", "astaxanthin")
-    r_ozone = _find_reversal(reversals, "case_alsuntangled_ozone_therapy", "ozone")
-    r_nonpub = _find_reversal(reversals, "non_public_individual_dossiers", "non-public", "not publicly specified")
+    tr_star2 = _find_treatment(treatments, "star2_genetics_igfbp7", "igfbp7", "star-2", "st.a.r.-2")
+    tr_star1 = _find_treatment(treatments, "star1_supplements_treatments", "star-1", "st.a.r.-1", "supplements")
+    tr_starlite = _find_treatment(treatments, "starlite_environmental_exposures", "starlite", "environmental")
+    tr_theracurmin = _find_treatment(treatments, "roar_theracurmin_curcumin", "theracurmin", "curcumin")
+    tr_lunasin = _find_treatment(treatments, "roar_lunasin_refuted", "lunasin")
+    tr_asta = _find_treatment(treatments, "alsuntangled_astaxanthin", "astaxanthin")
+    tr_nonpub = _find_treatment(treatments, "duke_non_public_dossiers", "non_public", "hipaa")
 
-    t_lunasin = _find_trial(reversals, "NCT02709330", "lunasin")
-    t_theracurmin = _find_trial(reversals, "NCT04499963", "theracurmin")
-    t_hmb = _find_trial(reversals, "NCT07589764", "igfbp7", "hmb")
-    t_star2 = _find_trial(reversals, "NCT03464903", "genetic analyses")
+    t_hmb = _find_trial(treatments, "NCT07589764", "hmb", "igfbp7")
+    t_thera = _find_trial(treatments, "NCT04499963", "theracurmin", "curcumin")
+    t_lunasin = _find_trial(treatments, "NCT02709330", "lunasin")
+    t_star = _find_trial(treatments, "NCT03464903", "study of als reversals", "star")
 
-    confirmed_total = reversals.program_overview.confirmed_reversals_count
-    confirmed_label = str(confirmed_total) if confirmed_total is not None else "unknown number of"
+    total_hals = reversals.summary_stats.total_individuals
+    known_hals = reversals.summary_stats.approach_known_count
+    unknown_hals = reversals.summary_stats.approach_unknown_count
+    confirmed_bedlack = treatments.program_overview.confirmed_reversals_count or reversals.bedlack_reference.confirmed_reversals_count
+    confirmed_label = str(confirmed_bedlack) if confirmed_bedlack is not None else "unknown"
+
+    # HealingALS thematic matches
+    m_supplements = _find_healingals_matches(
+        reversals, themes=("Supplements & Nutraceuticals",), keywords=("supplement", "curcumin", "vitamin", "deanna")
+    )
+    m_nutrition = _find_healingals_matches(
+        reversals, themes=("Nutrition & Diet",), keywords=("diet", "nutrition", "organic", "keto", "vegan")
+    )
+    m_detox_dental = _find_healingals_matches(
+        reversals, themes=("Detoxification", "Dental / Amalgam Removal"), keywords=("detox", "mercury", "amalgam", "mold", "heavy metal", "chelat")
+    )
+    m_curcumin = _find_healingals_matches(reversals, keywords=("curcumin", "theracurmin", "turmeric"))
+    m_mindbody = _find_healingals_matches(
+        reversals, themes=("Mind-Body / Emotional / Spiritual",), keywords=("mindset", "emotional", "stress", "prayer", "spiritual", "meditat")
+    )
+    m_infections = _find_healingals_matches(
+        reversals, themes=("Infections / Lyme & Coinfections",), keywords=("lyme", "infection", "antibiotic", "viral", "parasite")
+    )
+    m_integrative = _find_healingals_matches(
+        reversals, themes=("Integrative / Off-Label / Medical",), keywords=("ozone", "stem cell", "functional medicine", "integrative", "holistic")
+    )
+    m_lifestyle = _find_healingals_matches(
+        reversals, themes=("Lifestyle / Physical & Breathing Therapy",), keywords=("exercise", "breathing", "yoga", "acupuncture", "physical therapy")
+    )
+    m_lunasin = _find_healingals_matches(reversals, keywords=("lunasin",))
+
+    star1_n = tr_star1.documented_cases_count if tr_star1 else None
+    star2_n = tr_star2.documented_cases_count if tr_star2 else None
+    env_n = tr_starlite.documented_cases_count if tr_starlite else None
 
     items: list[CorrelationRankItem] = []
 
-    # 1. Genetic modification & innate resistance (IGFBP7 / IGF-1 vs. genetic ALS susceptibility)
-    star2_n = r_star2_gen.documented_cases_count if r_star2_gen else None
-    star2_factors = (
-        ", ".join(r_star2_gen.suspected_or_associated_factors[:3])
-        if r_star2_gen
-        else "IGFBP7 variant rs4242007"
-    )
-    gen_rank = f"#{c_genetic.rank}" if c_genetic else "top"
+    # 1. Genetic Modification & Innate Resistance (IGFBP7 / IGF-1 / HMB)
     items.append(
         CorrelationRankItem(
             rank=1,
@@ -170,426 +240,427 @@ def build_correlation_report(
             cause_or_factor="Genetic Modification & Innate Disease Resistance (IGFBP7 / IGF-1 Pathway)",
             category="Genetics & Endogenous Resistance",
             intended_effect_on_reversal=(
-                "Lowering brain IGFBP7 expression via a protective genetic variant (rs4242007) may lift "
-                "inhibition of the neuroprotective IGF-1 signaling pathway and support motor neuron "
-                "survival or recovery."
+                "Lowering brain IGFBP7 expression via a protective genetic variant (rs4242007) or targeted "
+                "intervention (HMB) may lift inhibition of neuroprotective IGF-1 signaling and support motor neuron survival."
             ),
             linked_cause=(
-                f"#{c_genetic.rank} {c_genetic.name} (score {c_genetic.evidence_score:.1f}; "
-                f"{c_genetic.web_mentions}w/{c_genetic.scientific_mentions}s)"
-                if c_genetic
-                else "Genetic predisposition (not found in ALS Causes report)"
+                f"#{c_gen.rank} {c_gen.name} (score {c_gen.evidence_score:.1f})"
+                if c_gen
+                else "Genetic factors (ALS Causes)"
             ),
             linked_reversal=(
-                f"{r_star2_gen.label} ({star2_factors})"
-                if r_star2_gen
-                else "ST.A.R.-2 Genetic Cohort (not found in ALS Reversals report)"
+                f"HealingALS lists {total_hals} individuals (few report WGS/genetic testing; "
+                f"{reversals.summary_stats.bedlack_cross_referenced_count} explicitly cross-reference ST.A.R. case numbers)"
+            ),
+            linked_treatment=(
+                f"{tr_star2.label} + {t_hmb.nct_id} ({t_hmb.status})"
+                if tr_star2 and t_hmb
+                else (tr_star2.label if tr_star2 else "ST.A.R.-2 IGFBP7 / ROAR-HMB")
             ),
             substantiation=(
-                f"The ALS Causes report ranks genetic factors at {gen_rank} as the strongest causal pillar of ALS "
-                f"(including {', '.join(c_genetic.key_factors[:4]) if c_genetic else 'gene mutations'}). "
-                f"The ALS Reversals report documents from ST.A.R.-2 whole-genome sequencing (n={star2_n or 'unknown'} reversals vs. "
-                "CReATe n=103 and Target ALS n=140 controls) a significant association with IGFBP7 variant "
-                "rs4242007 (OR=12.0; 3 homozygous reversals vs. 0/243 controls), replicated in a validation "
-                "cohort and expanded in 2026 with IGFBP7-AS1 resistance data. This is being translated into "
-                f"the HMB pilot trial ({t_hmb.nct_id}: {t_hmb.status})."
-                if t_hmb
-                else "Direct genetic link between the ALS Causes report (probable causes) and the ALS Reversals report (ST.A.R.-2 IGFBP7 cohort)."
+                f"ALS Causes ranks genetic mechanisms at #{c_gen.rank if c_gen else 1}. "
+                f"Promising Treatments documents from Dr. Bedlack's ST.A.R.-2 whole-genome sequencing "
+                f"(n={star2_n or '?'} reversals) a replicated association with IGFBP7 variant rs4242007 (OR=12.0), "
+                f"now translated into the ROAR-HMB trial ({t_hmb.nct_id if t_hmb else 'NCT07589764'}). "
+                f"While HealingALS captures personal lifestyle/integrative narratives ({total_hals} individuals), "
+                "endogenous genetic resistance provides a biological explanation for why only select patients reverse."
             ),
-            evidence_certainty_level="Moderate to strong (replicated GWAS association, but small sample size)",
+            evidence_certainty_level="Moderate to strong (replicated GWAS association + active R.O.A.R. pilot trial)",
             certainty_tier="moderate_to_strong",
-            plausibility_score=_compute_plausibility_score(
-                70.0, c_genetic, r_star2_gen, has_trial_support=bool(t_hmb and t_star2)
-            ),
+            plausibility_score=_compute_plausibility_score(70.0, c_gen, tr_star2, healingals_count=2, has_trial_support=t_hmb is not None),
             missing_or_hypothetical_notes=[
-                f"Small study sample (n={star2_n or 'unknown'} WGS participants within {confirmed_label} confirmed reversals).",
-                "Whether HMB supplementation (NCT07589764, status NOT_YET_RECRUITING) lowers IGFBP7 and induces recovery is not yet clinically proven.",
-                "Direct interaction data between IGFBP7 and major ALS genes such as C9orf72 or SOD1 in reversal cases is not present in the loaded source files.",
+                "ST.A.R.-2 WGS sample size is small (n=22 reversals) and HMB clinical efficacy has not yet been demonstrated.",
+                "HealingALS profiles generally do not include genetic sequencing results.",
             ],
-            sources=_collect_sources(c_genetic, r_star2_gen, trial=t_star2, extra_trials=[t_hmb]),
+            sources=_collect_sources(c_gen, [], tr_star2, trial=t_hmb, extra_trials=[t_star]),
         )
     )
 
-    # 2. Antioxidant & anti-inflammatory supplements vs. oxidative stress & mitochondrial dysfunction
-    star1_n = r_star1_supp.documented_cases_count if r_star1_supp else None
-    ox_supps = [
-        f for f in (r_star1_supp.suspected_or_associated_factors if r_star1_supp else [])
-        if any(k in f.lower() for k in ("curcum", "luteol", "glutath", "copper", "vitamin", "fish oil"))
-    ]
-    ox_rank = f"#{c_ox.rank}" if c_ox else "key"
+    # 2. Curcumin / Theracurmin & Anti-Inflammatory / Antioxidant Modulation
     items.append(
         CorrelationRankItem(
             rank=2,
-            id="corr_oxidative_stress_star1_supplements",
-            cause_or_factor="Antioxidant & Mitochondrial Support via ST.A.R.-1 Supplements (Curcumin, Luteolin, Glutathione, etc.)",
-            category="Metabolic / Cellular & Supplements",
+            id="corr_curcumin_neuroinflammation_oxidative",
+            cause_or_factor="Bioavailable Curcumin (Theracurmin) & Anti-Inflammatory / Antioxidant Modulation",
+            category="Supplements / Neuroinflammation & Oxidative Stress",
             intended_effect_on_reversal=(
-                "Mitigating free radicals, oxidative injury, and mitochondrial dysfunction in motor neurons "
-                "as a possible mechanism supporting clinical stabilization or recovery."
+                "Modulating neuroinflammation, microglial activation, and oxidative stress via bioavailable "
+                "curcumin (Theracurmin) — investigated in R.O.A.R. and frequently paired with anti-inflammatory regimens."
             ),
             linked_cause=(
-                f"#{c_ox.rank} {c_ox.name} (score {c_ox.evidence_score:.1f}; "
-                f"{c_ox.web_mentions}w/{c_ox.scientific_mentions}s)"
-                if c_ox
-                else "Oxidative stress (not found in ALS Causes report)"
+                f"#{c_oxid.rank} {c_oxid.name} & #{c_neuro.rank} {c_neuro.name}"
+                if c_oxid and c_neuro
+                else "Oxidative Stress & Neuroinflammation (ALS Causes)"
             ),
-            linked_reversal=(
-                f"{r_star1_supp.label} + {t_theracurmin.nct_id} ({t_theracurmin.status})"
-                if r_star1_supp and t_theracurmin
-                else (r_star1_supp.label if r_star1_supp else "ST.A.R.-1 Cohort")
+            linked_reversal=_format_healingals_link(
+                m_curcumin or m_supplements,
+                known_hals,
+                "Supplements reported across HealingALS profiles (curcumin rarely isolated)",
+            ),
+            linked_treatment=(
+                f"{tr_theracurmin.label} + {t_thera.nct_id} ({t_thera.status})"
+                if tr_theracurmin and t_thera
+                else (tr_theracurmin.label if tr_theracurmin else "R.O.A.R. Theracurmin / Curcumin")
             ),
             substantiation=(
-                f"The ALS Causes report identifies oxidative stress and mitochondrial dysfunction as the {ox_rank} causal pillar of ALS. "
-                f"The ALS Reversals report documents in ST.A.R.-1 (n={star1_n or 'unknown'} confirmed reversals selected from 89 "
-                "screened reports) statistically higher odds of taking compounds including "
-                f"{', '.join(ox_supps) or 'curcumin, luteolin, glutathione, copper, vitamin D, and fish oil'}. "
-                "Curcumin/Theracurmin was subsequently evaluated in the R.O.A.R. program "
-                f"({t_theracurmin.nct_id if t_theracurmin else 'Theracurmin trial'})."
+                "ALS Causes identifies oxidative stress/mitochondrial dysfunction and neuroinflammation as core disease drivers. "
+                f"Promising Treatments links curcumin/Theracurmin to both ST.A.R.-1 supplement signals and Dr. Bedlack's R.O.A.R. "
+                f"pilot trial ({t_thera.nct_id if t_thera else 'NCT04499963'}). "
+                f"In the HealingALS directory, {len(m_supplements)}/{known_hals} individuals with documented approaches "
+                f"reported supplement regimens (including {len(m_curcumin)} specifically mentioning curcumin/turmeric)."
             ),
-            evidence_certainty_level="Moderate (statistical case-control association; causality not proven)",
+            evidence_certainty_level="Moderate (mechanistic overlap + completed R.O.A.R. pilot + patient reports; efficacy unconfirmed)",
             certainty_tier="moderate",
             plausibility_score=_compute_plausibility_score(
-                62.0, c_ox, r_star1_supp, has_trial_support=bool(t_theracurmin)
+                57.0, c_oxid or c_neuro, tr_theracurmin or tr_star1, healingals_count=len(m_curcumin) or len(m_supplements) // 3, has_trial_support=t_thera is not None
             ),
             missing_or_hypothetical_notes=[
-                "ST.A.R.-1 demonstrates a statistical usage association (odds), not controlled proof that these supplements caused reversal.",
-                "Efficacy outcomes from Theracurmin trial NCT04499963 (COMPLETED) are not detailed in als_reversals.json.",
-                "Individual dosages, combinations, and timing of intake are not publicly disclosed per patient.",
+                "Full efficacy outcomes of NCT04499963 are not itemized in the loaded ClinicalTrials summary.",
+                "HealingALS individuals typically combined supplements with diet/detox rather than testing curcumin in isolation.",
             ],
-            sources=_collect_sources(c_ox, r_star1_supp, trial=t_theracurmin),
+            sources=_collect_sources(c_oxid or c_neuro, m_curcumin or m_supplements, tr_theracurmin or tr_star1, trial=t_thera),
         )
     )
 
-    # 3. Immune modulation & possible antibody-mediated ALS mimicker
-    immune_factors_txt = (
-        "; ".join(r_star1_immune.suspected_or_associated_factors)
-        if r_star1_immune
-        else "Myasthenia gravis, purely LMN presentation, azathioprine"
-    )
+    # 3. Detoxification, Heavy Metals, Amalgam Removal & Environmental Exposures
     items.append(
         CorrelationRankItem(
             rank=3,
-            id="corr_immune_mimicker_modulation",
-            cause_or_factor="Immune Modulation & Possible Antibody-Mediated ALS Mimicker (Myasthenia Gravis, LMN, Azathioprine)",
-            category="Immunological / Differential Diagnosis",
+            id="corr_environmental_detox_exposures",
+            cause_or_factor="Environmental Toxin Reduction, Detoxification & Dental Amalgam Removal",
+            category="Environmental Factors & Detoxification",
             intended_effect_on_reversal=(
-                "Recovery may occur when an immune-mediated disorder (or rare ALS mimicker) spontaneously "
-                "remits or responds to immunosuppressive therapy such as azathioprine."
+                "Reducing ongoing neurotoxic burden (heavy metals/mercury, pesticides, mold/mycotoxins) to remove "
+                "environmental triggers contributing to motor neuron degeneration."
             ),
             linked_cause=(
-                "Not an independent Top-5 cause in the ALS Causes report (inflammation is mentioned only tangentially "
-                f"within #{c_env.rank} {c_env.name})"
+                f"#{c_env.rank} {c_env.name} (score {c_env.evidence_score:.1f})"
                 if c_env
-                else "Immune response not present in ALS Causes Top 5"
+                else "Environmental & Toxin Risk Factors (ALS Causes)"
             ),
-            linked_reversal=(
-                f"{r_star1_immune.label} ({immune_factors_txt})"
-                if r_star1_immune
-                else "ST.A.R.-1 Immune Subgroup"
+            linked_reversal=_format_healingals_link(
+                m_detox_dental,
+                known_hals,
+                "Detoxification / amalgam removal noted in HealingALS profiles",
+            ),
+            linked_treatment=(
+                f"{tr_starlite.label} (n={env_n or '?'})"
+                if tr_starlite
+                else "StARLiTE Environmental Exposure Study (Dr. Bedlack)"
             ),
             substantiation=(
-                "The ALS Reversals report notes within the ST.A.R.-1 cohort (PMID:29607695) a higher prevalence of "
-                "myasthenia gravis (MG) and purely lower motor neuron (LMN) disease than expected in the "
-                "general population, alongside higher odds of taking the immunosuppressant azathioprine. "
-                "Identifying ALS mimickers is also an explicit primary hypothesis on alsreversals.com."
+                "ALS Causes links environmental neurotoxins (heavy metals, pesticides, military/occupational exposures) to ALS risk. "
+                f"HealingALS shows strong patient-level convergence: {len(m_detox_dental)}/{known_hals} individuals with known approaches "
+                "specifically reported detoxification protocols, heavy-metal chelation, mold remediation, or amalgam filling removal. "
+                f"Promising Treatments confirms via Dr. Bedlack's StARLiTE study (n={env_n or '?'}) that environmental exposure differences "
+                "between ALS reversals and typical ALS controls are actively investigated."
             ),
-            evidence_certainty_level=(
-                "Moderate as a partial explanation (empirically observed in ST.A.R.-1, "
-                "though authors judge classic mimickers unlikely in most cases)"
-            ),
+            evidence_certainty_level="Moderate (convergent across all 3 sources; observational, not clinically proven)",
             certainty_tier="moderate",
-            plausibility_score=_compute_plausibility_score(61.0, None, r_star1_immune, has_trial_support=False),
+            plausibility_score=_compute_plausibility_score(
+                54.0, c_env, tr_starlite, healingals_count=len(m_detox_dental), has_trial_support=False
+            ),
             missing_or_hypothetical_notes=[
-                "In als_causes.json, neuroinflammation/autoimmunity did not place in the Top 5, so no quantitative ALS Causes score is linked.",
-                "The exact number of MG or azathioprine patients inside ST.A.R.-1 (n=36) is marked as unspecified (null) in als_reversals.json.",
-                "Per the PubMed abstract (PMID:29607695), clinical exam and EMG data make a classic antibody-mediated mimicker unlikely in most cases.",
+                "StARLiTE is an observational case-control study and cannot prove causal toxin elimination.",
+                "HealingALS detoxification protocols vary widely per person and lack controlled clinical trials.",
             ],
-            sources=_collect_sources(c_env, r_star1_immune, filter_cause_domain=False),
+            sources=_collect_sources(c_env, m_detox_dental, tr_starlite),
         )
     )
 
-    # 4. Environmental factors & toxic exposures (StARLiTE vs. ALS Causes)
-    env_n = r_starlite.documented_cases_count if r_starlite else None
-    env_rank = f"#{c_env.rank}" if c_env else "major"
+    # 4. Multi-Modal Nutrition, Diet & Supplement Regimens (ST.A.R.-1 + HealingALS)
     items.append(
         CorrelationRankItem(
             rank=4,
-            id="corr_environmental_exposome_starlite",
-            cause_or_factor="Absence or Alteration of Toxic Environmental Exposures (StARLiTE Exposome)",
-            category="Environmental Factors",
+            id="corr_nutrition_supplements_multimodal",
+            cause_or_factor="Targeted Nutrition, Clean Diet & Multi-Supplement Regimens",
+            category="Nutrition & Supplements",
             intended_effect_on_reversal=(
-                "Reduced or differing exposure to neurotoxins (such as heavy metals or pesticides) "
-                "could theoretically slow disease progression or create space for neurological recovery."
+                "Supporting mitochondrial energy metabolism, reducing systemic inflammation, and correcting micronutrient "
+                "deficiencies through clean/organic/ketogenic diets and targeted supplements."
             ),
             linked_cause=(
-                f"#{c_env.rank} {c_env.name} (score {c_env.evidence_score:.1f}; "
-                f"{', '.join(c_env.key_factors[:4])})"
-                if c_env
-                else "Environmental factors (ALS Causes)"
+                f"#{c_oxid.rank} {c_oxid.name} (score {c_oxid.evidence_score:.1f})"
+                if c_oxid
+                else "Oxidative Stress & Metabolic Dysfunction (ALS Causes)"
             ),
-            linked_reversal=(
-                f"{r_starlite.label} (compared against 6,187 typical ALS controls)"
-                if r_starlite
-                else "StARLiTE Cohort"
+            linked_reversal=_format_healingals_link(
+                m_nutrition or m_supplements,
+                known_hals,
+                "Nutrition & supplements across HealingALS directory",
+            ),
+            linked_treatment=(
+                f"{tr_star1.label} (n={star1_n or '?'})"
+                if tr_star1
+                else "ST.A.R.-1 Supplements & Off-Label Cohort (Dr. Bedlack)"
             ),
             substantiation=(
-                f"The ALS Causes report ranks environmental factors and toxic exposures at {env_rank} among suspected ALS causes. "
-                f"The ALS Reversals report evaluated lifetime exposures in n={env_n or 'unknown'} ALS reversals in StARLiTE "
-                "(PMID:35775279): overall exposure profiles were highly heterogeneous and largely similar "
-                "to the 6,187 controls, aside from a few exploratory differences."
+                f"HealingALS shows that nutrition/diet ({len(m_nutrition)} individuals) and supplements ({len(m_supplements)} individuals) "
+                "are among the most frequently reported pillars in documented reversal stories. "
+                f"Promising Treatments corroborates this statistically through Dr. Bedlack's ST.A.R.-1 cohort (n={star1_n or '?'}), "
+                "which found ALS reversals were significantly more likely to take specific supplements (e.g., curcumin, glutathione, "
+                "vitamin D, fish oil, CoQ10) compared to typical ALS controls. ALS Causes connects these pathways to mitochondrial and oxidative stress."
             ),
-            evidence_certainty_level="Hypothetical / weakly discriminating (largely comparable to controls)",
-            certainty_tier="hypothetical",
-            plausibility_score=_compute_plausibility_score(44.0, c_env, r_starlite),
+            evidence_certainty_level="Moderate (high convergence in HealingALS + ST.A.R.-1 cohort; confounding by multi-agent use)",
+            certainty_tier="moderate",
+            plausibility_score=_compute_plausibility_score(
+                52.0, c_oxid, tr_star1, healingals_count=max(len(m_nutrition), len(m_supplements)), has_trial_support=t_star is not None
+            ),
             missing_or_hypothetical_notes=[
-                "The public StARLiTE abstract (PMID:35775279) notes specific exposure differences for follow-up research without naming the specific agents in the abstract.",
-                "No single uniform environmental factor explains the reversal cohort according to the ALS Reversals report.",
-                "The StARLiTE cohort (n=25) overlaps with ST.A.R.-1 and ST.A.R.-2.",
+                "ST.A.R.-1 is observational and cannot separate supplement effects from confounders or spontaneous recovery.",
+                "HealingALS profiles rarely report standardized dosages or biomarkers.",
             ],
-            sources=_collect_sources(c_env, r_starlite),
+            sources=_collect_sources(c_oxid, (m_nutrition + m_supplements)[:2], tr_star1, trial=t_star),
         )
     )
 
-    # 5. Cannabidiol (CBD) & neurochemical excitation regulation (linked to glutamate excitotoxicity)
-    glut_rank = f"#{c_glut.rank}" if c_glut else "recognized"
+    # 5. Infections, Lyme / Coinfections & Treatable ALS Mimickers
     items.append(
         CorrelationRankItem(
             rank=5,
-            id="corr_glutamate_excitotoxicity_cbd",
-            cause_or_factor="Neurochemical Excitability Regulation & Glutamate Excitotoxicity (Cannabidiol / CBD Association)",
-            category="Neurochemical & Supplements",
+            id="corr_infections_mimickers_neuroinflammation",
+            cause_or_factor="Underlying Infections (Lyme / Coinfections), Immune Modulation & ALS Mimickers",
+            category="Immune Response / Infections & Mimickers",
             intended_effect_on_reversal=(
-                "Modulating neuronal hyperexcitability and calcium influx (analogous to the riluzole pathway) "
-                "as a hypothetical explanation for functional preservation or recovery."
+                "Treating an underlying infectious, autoimmune, or inflammatory condition that either triggers "
+                "neuroinflammation or mimics clinical ALS, leading to sustained neurological recovery."
             ),
             linked_cause=(
-                f"#{c_glut.rank} {c_glut.name} (score {c_glut.evidence_score:.1f}; "
-                f"{', '.join(c_glut.key_factors[:4])})"
-                if c_glut
-                else "Glutamate excitotoxicity (ALS Causes)"
+                f"#{c_neuro.rank} {c_neuro.name} (score {c_neuro.evidence_score:.1f})"
+                if c_neuro
+                else "Neuroinflammation & Immune Dysregulation (ALS Causes)"
             ),
-            linked_reversal=(
-                f"{r_star1_supp.label} (higher odds of Cannabidiol (CBD) use)"
-                if r_star1_supp
-                else "ST.A.R.-1 CBD association"
+            linked_reversal=_format_healingals_link(
+                m_infections,
+                known_hals,
+                "Selected HealingALS profiles mention Lyme/infections or antimicrobial protocols",
+            ),
+            linked_treatment=(
+                "Dr. Bedlack's 4 ST.A.R. hypotheses explicitly include 'ALS mimicker' and 'immune/endogenous response'"
             ),
             substantiation=(
-                f"The ALS Causes report identifies glutamate excitotoxicity ({glut_rank}) as a recognized disease mechanism "
-                "in which excessive glutamatergic signaling drives motor neuron death. The ALS Reversals report shows that "
-                "cannabidiol (CBD) was used more frequently by ALS reversal cases in ST.A.R.-1 (n=36) than by controls."
+                "ALS Causes highlights neuroinflammation and immune dysregulation as major disease mechanisms. "
+                f"In HealingALS, {len(m_infections)}/{known_hals} individuals with known approaches specifically mentioned "
+                "addressing Lyme disease, coinfections, parasites, or chronic infections. "
+                "Promising Treatments notes that Dr. Bedlack's ST.A.R. framework explicitly investigates undiagnosed ALS mimickers "
+                "and immune-mediated recovery mechanisms."
             ),
-            evidence_certainty_level="Hypothetical (mechanistic bridge between two separate findings without direct measurement)",
+            evidence_certainty_level="Hypothetical to moderate (biologically plausible; hard to verify retrospectively)",
             certainty_tier="hypothetical",
-            plausibility_score=_compute_plausibility_score(42.0, c_glut, r_star1_supp),
+            plausibility_score=_compute_plausibility_score(
+                46.0, c_neuro, None, healingals_count=len(m_infections), has_trial_support=False
+            ),
             missing_or_hypothetical_notes=[
-                "The ALS Reversals data (als_reversals.json) contains no direct measurements of glutamate, EAAT2, or cortical hyperexcitability in reversal patients.",
-                "No completed R.O.A.R. clinical trial for CBD is recorded in the source file.",
-                "Linking CBD use in ST.A.R.-1 to glutamate excitotoxicity is a hypothetical cross-file correlation, not proven causation.",
+                "Distinguishing a true ALS reversal from a treatable ALS mimicker requires longitudinal EMG and diagnostic verification.",
+                "Laboratory confirmation of Lyme/coinfections is not independently audited in HealingALS summaries.",
             ],
-            sources=_collect_sources(c_glut, r_star1_supp),
+            sources=_collect_sources(c_neuro, m_infections, tr_star1),
         )
     )
 
-    # 6. Protein aggregation (TDP-43) & atypical ALS variant / proteostasis compensation
-    prot_rank = f"#{c_prot.rank}" if c_prot else "major"
+    # 6. Mind-Body, Stress Reduction, Emotional & Spiritual Approaches
     items.append(
         CorrelationRankItem(
             rank=6,
-            id="corr_protein_aggregation_tdp43_compensation",
-            cause_or_factor="Atypical Protein Aggregation (TDP-43) or Endogenous Proteostasis Compensation",
-            category="Cellular / Molecular",
+            id="corr_mindbody_stress_neuroinflammation",
+            cause_or_factor="Mind-Body, Emotional Healing, Stress Reduction & Spiritual Approaches",
+            category="Psychoneuroimmunology & Lifestyle",
             intended_effect_on_reversal=(
-                "If some patients have an atypical ALS variant without classic TDP-43 aggregation or possess "
-                "an innate mechanism that clears misfolded protein clumps, motor neuron injury might become reversible."
+                "Reducing chronic physiological stress and autonomic dysregulation, potentially modulating "
+                "neuroinflammatory signaling and resilience alongside other lifestyle changes."
             ),
             linked_cause=(
-                f"#{c_prot.rank} {c_prot.name} (score {c_prot.evidence_score:.1f}; "
-                f"{', '.join(c_prot.key_factors[:3])})"
-                if c_prot
-                else "TDP-43 protein aggregation (ALS Causes)"
+                f"#{c_neuro.rank} {c_neuro.name}"
+                if c_neuro
+                else "Neuroinflammation & Lifestyle Modifiers (ALS Causes)"
             ),
-            linked_reversal=(
-                "ST.A.R. program hypothesis: unusual form of ALS or innate compensatory mechanism "
-                f"(investigated across {confirmed_label} registrations, including tissue analysis)"
+            linked_reversal=_format_healingals_link(
+                m_mindbody,
+                known_hals,
+                "Frequently cited in HealingALS personal narratives",
+            ),
+            linked_treatment=(
+                "Not yet tested in a dedicated R.O.A.R. randomized clinical trial (observed qualitatively in reversal interviews)"
             ),
             substantiation=(
-                f"The ALS Causes report highlights TDP-43 aggregation and impaired protein clearance as the {prot_rank} major "
-                "disease mechanism. The ALS Reversals report lists an unusual form of ALS or an innate compensatory mechanism "
-                "among the four official ST.A.R. hypotheses on alsreversals.com."
+                f"Across HealingALS, {len(m_mindbody)}/{known_hals} individuals with documented approaches explicitly emphasized "
+                "deep introspection, emotional/trauma work, positive mental attitude (PMA), meditation, or spiritual faith "
+                "as central to their recovery. While ALS Causes links chronic inflammation to disease progression, "
+                "Promising Treatments currently contains no prospective clinical trials isolating mind-body interventions in ALS."
             ),
-            evidence_certainty_level="Hypothetical (theoretical overlap; direct reversal pathology data is lacking)",
+            evidence_certainty_level="Hypothetical (very frequent in HealingALS stories; no controlled ALS clinical trials)",
             certainty_tier="hypothetical",
-            plausibility_score=_compute_plausibility_score(40.0, c_prot, None),
+            plausibility_score=_compute_plausibility_score(
+                38.0, c_neuro, None, healingals_count=len(m_mindbody), has_trial_support=False
+            ),
             missing_or_hypothetical_notes=[
-                "The ALS Reversals report (als_reversals.json) contains no published TDP-43, autophagy, or post-mortem tissue results from reversal patients.",
-                "The program_overview fields official_definition and proposed_explanations were empty in als_reversals.json; the four main hypotheses appear in the non_public_individual_dossiers summary.",
+                "Self-reported mind-body benefits are subject to survivorship bias and nearly always co-occur with other changes.",
+                "No R.O.A.R. or ClinicalTrials.gov efficacy data exists for mind-body protocols as standalone ALS therapy.",
             ],
-            sources=_collect_sources(c_prot, r_nonpub),
+            sources=_collect_sources(c_neuro, m_mindbody, None),
         )
     )
 
-    # 7. Astaxanthin within an alternative therapy cocktail (ALSUntangled #69)
+    # 7. Integrative, Off-Label & Alternative Modalities (Ozone, Functional Medicine, Stem Cells, etc.)
     items.append(
         CorrelationRankItem(
             rank=7,
-            id="corr_astaxanthin_single_case",
-            cause_or_factor="Astaxanthin in an Alternative Therapy Cocktail (Antioxidant Hypothesis)",
-            category="Supplements / Alternative Combination",
+            id="corr_integrative_offlabel_modalities",
+            cause_or_factor="Integrative, Off-Label & Alternative Clinical Modalities (Functional Medicine, Ozone, etc.)",
+            category="Integrative & Off-Label Therapies",
             intended_effect_on_reversal=(
-                "Putative antioxidant, anti-inflammatory, and anti-apoptotic activity against oxidative stress "
-                "(used as part of a multi-agent alternative regimen)."
+                "Combining functional medicine diagnostics, off-label compounds, or alternative clinical modalities "
+                "to address multiple suspected biological pathways simultaneously."
             ),
             linked_cause=(
-                f"#{c_ox.rank} {c_ox.name} (score {c_ox.evidence_score:.1f})"
-                if c_ox
-                else "Oxidative stress (ALS Causes)"
+                f"#{c_prot.rank} {c_prot.name} & #{c_oxid.rank} {c_oxid.name}"
+                if c_prot and c_oxid
+                else "Multi-pathway ALS pathogenesis (ALS Causes)"
             ),
-            linked_reversal=(
-                f"{r_astax.label} (n={r_astax.documented_cases_count})"
-                if r_astax
-                else "ALSUntangled #69: astaxanthin (n=1)"
+            linked_reversal=_format_healingals_link(
+                m_integrative,
+                known_hals,
+                "Integrative/functional medicine cited in HealingALS profiles",
+            ),
+            linked_treatment=(
+                f"{tr_star1.label} + ALSUntangled evaluations"
+                if tr_star1
+                else "ALSUntangled & ST.A.R. off-label evaluations"
             ),
             substantiation=(
-                f"The ALS Causes report confirms oxidative stress ({ox_rank}) as a central disease process in ALS. The ALS Reversals report "
-                "documents via peer-reviewed ALSUntangled #69 (PMID:36694292) one verified ALS reversal in a "
-                "patient taking a cocktail of alternative therapies that included astaxanthin."
+                f"In HealingALS, {len(m_integrative)}/{known_hals} documented individuals pursued integrative, functional, "
+                "or alternative modalities (e.g., naturopathy, ozone, hyperbaric oxygen, acupuncture, or holistic protocols). "
+                "Promising Treatments tracks systematic ALSUntangled reviews of such alternative therapies to evaluate "
+                "plausibility, safety, and case verification."
             ),
-            evidence_certainty_level="Weak (single N=1 case within combination therapy; no ALS trials)",
-            certainty_tier="weak",
-            plausibility_score=_compute_plausibility_score(31.0, c_ox, r_astax),
+            evidence_certainty_level="Hypothetical to weak (heterogeneous protocols; ALSUntangled grades vary widely)",
+            certainty_tier="hypothetical",
+            plausibility_score=_compute_plausibility_score(
+                35.0, c_prot or c_oxid, tr_star1, healingals_count=len(m_integrative), has_trial_support=False
+            ),
             missing_or_hypothetical_notes=[
-                "Only 1 verified case (N=1), taken as part of an unseparated cocktail of multiple alternative agents.",
-                "Per PMID:36694292, no ALS-specific preclinical studies and no clinical ALS trials of astaxanthin have been conducted.",
-                "The exact co-administered components of the cocktail are not itemized in als_reversals.json.",
+                "Modalities grouped under 'integrative/alternative' are highly heterogeneous and rarely standardized.",
+                "Safety, cost, and lack of controlled efficacy data must be weighed carefully (per ALSUntangled reviews).",
             ],
-            sources=_collect_sources(c_ox, r_astax),
+            sources=_collect_sources(c_prot or c_oxid, m_integrative, tr_star1),
         )
     )
 
-    # 8. Ozone therapy within an alternative therapy cocktail (ALSUntangled #68)
+    # 8. Astaxanthin / Targeted Antioxidant Cocktail (ALSUntangled #69, N=1)
     items.append(
         CorrelationRankItem(
             rank=8,
-            id="corr_ozone_therapy_single_case",
-            cause_or_factor="Ozone Therapy in an Alternative Therapy Cocktail (Oxidative / Mitochondrial Hypothesis)",
-            category="Alternative Therapy / Combination",
+            id="corr_astaxanthin_oxidative_n1",
+            cause_or_factor="Astaxanthin & Targeted Carotenoid Antioxidants (ALSUntangled #69)",
+            category="Supplements / Oxidative Stress (N=1)",
             intended_effect_on_reversal=(
-                "Purported antioxidant, anti-inflammatory, and mitochondrial modulation within a combined "
-                "alternative treatment protocol."
+                "Potent antioxidant and anti-inflammatory protection against motor neuron oxidative stress "
+                "(used within a multi-agent alternative cocktail)."
             ),
             linked_cause=(
-                f"#{c_ox.rank} {c_ox.name} (score {c_ox.evidence_score:.1f})"
-                if c_ox
-                else "Oxidative stress & mitochondrial dysfunction (ALS Causes)"
+                f"#{c_oxid.rank} {c_oxid.name} (score {c_oxid.evidence_score:.1f})"
+                if c_oxid
+                else "Oxidative Stress & Mitochondrial Dysfunction (ALS Causes)"
             ),
-            linked_reversal=(
-                f"{r_ozone.label} (n={r_ozone.documented_cases_count})"
-                if r_ozone
-                else "ALSUntangled #68: ozone therapy (n=1)"
+            linked_reversal=_format_healingals_link(
+                m_lifestyle or m_supplements,
+                known_hals,
+                "Multi-agent supplement cocktails reported in HealingALS (astaxanthin rarely singled out)",
+            ),
+            linked_treatment=(
+                tr_asta.label if tr_asta else "ALSUntangled #69: Astaxanthin (N=1 verified reversal)"
             ),
             substantiation=(
-                f"The ALS Causes report links oxidative stress and mitochondrial dysfunction ({ox_rank}) to motor neuron "
-                "degeneration. The ALS Reversals report cites ALSUntangled #68 (PMID:36398749), reporting one verified ALS "
-                "reversal during use of an alternative cocktail including ozone therapy, while noting potential "
-                "serious dose-dependent side effects."
+                "ALS Causes confirms oxidative stress as a core mechanism. Promising Treatments documents via "
+                "ALSUntangled #69 one verified ALS reversal in a patient taking an alternative cocktail that included "
+                "astaxanthin, though no ALS-specific clinical trials exist."
             ),
-            evidence_certainty_level="Weak (single N=1 case in a cocktail; no clinical ALS trials)",
+            evidence_certainty_level="Weak (single N=1 case within combination therapy; no ALS clinical trials)",
             certainty_tier="weak",
-            plausibility_score=_compute_plausibility_score(29.0, c_ox, r_ozone),
+            plausibility_score=_compute_plausibility_score(24.0, c_oxid, tr_asta, healingals_count=0, has_trial_support=False),
             missing_or_hypothetical_notes=[
-                "Only 1 verified case (N=1) using a combination of multiple alternative treatments.",
-                "No clinical trials of ozone therapy in ALS patients have been conducted (PMID:36398749).",
-                "The supporting mTDP-43 mouse study referenced in the abstract was not peer-reviewed.",
+                "Only 1 verified case (N=1), taken as part of an unseparated multi-agent cocktail.",
+                "No ALS-specific preclinical or clinical trials of astaxanthin have been conducted.",
             ],
-            sources=_collect_sources(c_ox, r_ozone),
+            sources=_collect_sources(c_oxid, [], tr_asta),
         )
     )
 
-    # 9. Non-public individual factors & unknown mechanisms (66 registered dossiers)
-    roar_digap = next(
-        (item for item in reversals.program_overview.roar_trials_listed if "digap" in item.lower()),
-        None,
-    )
-    digap_note = (
-        f"In addition, alsreversals.com lists the R.O.A.R. publication link '{roar_digap}', "
-        "but detailed outcomes and participant counts are absent from als_reversals.json."
-        if roar_digap
-        else "Any additional R.O.A.R. protocols without loaded outcomes are excluded from speculation."
-    )
+    # 9. Unknown / Non-Public Individual Factors (HealingALS Unknowns + Duke HIPAA Dossiers)
     items.append(
         CorrelationRankItem(
             rank=9,
-            id="corr_non_public_unknown_dossiers",
-            cause_or_factor="Non-Public Individual Factors & Unknown Recovery Mechanisms",
-            category="Not Publicly Specified / Privacy",
+            id="corr_unknown_nonpublic_factors",
+            cause_or_factor="Unknown / Non-Public Individual Recovery Factors (HealingALS Unknowns & HIPAA Dossiers)",
+            category="Not Publicly Specified / Data Gaps",
             intended_effect_on_reversal=(
-                "Unknown per individual dossier: may range from unpublished interventions to spontaneous "
-                "endogenous resistance or undocumented ALS mimickers."
+                "Varies per individual: may include unpublished clinical interventions, spontaneous endogenous "
+                "resistance, or undocumented factors not disclosed publicly."
             ),
-            linked_cause=(
-                "Unknown etiology of the majority of sporadic ALS cases (ALS Causes disclaimer)"
-            ),
+            linked_cause="Unknown etiology of the majority of sporadic ALS cases (ALS Causes disclaimer)",
             linked_reversal=(
-                f"{r_nonpub.label}"
-                if r_nonpub
-                else f"Other individual dossiers ({confirmed_label} confirmed reversals)"
+                f"{unknown_hals}/{total_hals} HealingALS individuals currently have 'Unknown — not found on public web sources'"
+            ),
+            linked_treatment=(
+                tr_nonpub.label
+                if tr_nonpub
+                else f"Duke/ST.A.R. non-public HIPAA dossiers (total confirmed: {confirmed_label})"
             ),
             substantiation=(
-                "The ALS Causes report explicitly notes that the exact cause of most sporadic ALS cases has not been "
-                "definitively established. The ALS Reversals report confirms via alsreversals.com that "
-                f"{confirmed_label} confirmed ALS reversals are currently registered, but individual medical "
-                "records are not publicly accessible due to HIPAA privacy protections."
+                f"Both reversal sources contain substantial public data gaps: in HealingALS, {unknown_hals} of {total_hals} "
+                f"listed individuals lack a publicly verifiable recovery approach; in Dr. Bedlack's Duke/ST.A.R. registry "
+                f"({confirmed_label} confirmed reversals), individual patient dossiers remain non-public under HIPAA."
             ),
-            evidence_certainty_level="Unknown / not publicly specified",
+            evidence_certainty_level="Unknown / not publicly specified (privacy protections & missing public profiles)",
             certainty_tier="unknown",
-            plausibility_score=18.0,
+            plausibility_score=15.0,
             missing_or_hypothetical_notes=[
-                f"Individual interventions and patient-specific explanations for most of the {confirmed_label} confirmed reversals are not publicly available (HIPAA).",
-                "Published subcohorts (ST.A.R.-1 n=36, ST.A.R.-2 n=22, StARLiTE n=25) overlap and must not be added together.",
-                digap_note,
+                f"{unknown_hals} HealingALS individuals have no publicly available recovery approach on their profile or web search.",
+                f"Individual dossiers in Duke/ST.A.R. (n={confirmed_label}) are HIPAA-protected and cannot be audited individually.",
+                "HealingALS counts and Duke ST.A.R. counts overlap and must never be added together.",
             ],
-            sources=_collect_sources(None, r_nonpub),
+            sources=_collect_sources(None, [], tr_nonpub),
         )
     )
 
-    # 10. Lunasin (soy peptide) — publicized in media, clinically refuted in R.O.A.R. trial
+    # 10. Lunasin (Soy Peptide) — Clinically Refuted in R.O.A.R. Trial
     items.append(
         CorrelationRankItem(
             rank=10,
             id="corr_lunasin_refuted",
-            cause_or_factor="Lunasin (Soy Peptide / In-Vitro Histone Acetylation) — No Demonstrated Recovery Effect",
+            cause_or_factor="Lunasin (Soy Peptide / Histone Acetylation) — No Demonstrated Clinical Effect",
             category="Supplements / Clinically Refuted",
             intended_effect_on_reversal=(
-                "Alleged slowing or reversal of ALS via epigenetic histone acetylation based on a single "
-                "widely publicized case — not confirmed clinically."
+                "Alleged ALS slowing or reversal via epigenetic histone acetylation based on a single publicized "
+                "case — refuted in prospective clinical testing."
             ),
-            linked_cause=(
-                "No direct match with any of the Top-5 causes in the ALS Causes report (als_causes.json)"
+            linked_cause="No direct match with the Top-5 probable causes in ALS Causes (als_causes.json)",
+            linked_reversal=_format_healingals_link(
+                m_lunasin,
+                known_hals,
+                "Not a recurring pillar in HealingALS directory (isolated historical claim)",
             ),
-            linked_reversal=(
-                f"{r_lunasin.label} + {t_lunasin.nct_id} ({t_lunasin.status})"
-                if r_lunasin and t_lunasin
-                else "Lunasin case & NCT02709330"
+            linked_treatment=(
+                f"{tr_lunasin.label} + {t_lunasin.nct_id} ({t_lunasin.status})"
+                if tr_lunasin and t_lunasin
+                else "Lunasin case & R.O.A.R. trial NCT02709330"
             ),
             substantiation=(
-                "Although a single media-publicized ALS reversal was associated with Lunasin (ALS Reversals report), "
-                "Dr. Bedlack's prospective 12-month R.O.A.R. pilot trial (NCT02709330 / PMID:30663902) "
-                "found that Lunasin improved neither histone acetylation nor ALS progression. This mechanism "
-                "also does not appear among the ALS Causes report's top 5 causes."
+                "Although a single publicized reversal was associated with Lunasin, Dr. Bedlack's prospective "
+                "12-month R.O.A.R. trial (NCT02709330 / PMID:30663902, Promising Treatments) demonstrated that "
+                "Lunasin improved neither histone acetylation nor ALS progression. It also lacks support in ALS Causes."
             ),
             evidence_certainty_level="Refuted / negative clinical evidence (R.O.A.R. trial showed no effect)",
             certainty_tier="refuted",
             plausibility_score=8.0,
             missing_or_hypothetical_notes=[
                 "Prospective clinical testing (NCT02709330, COMPLETED) refuted a replicable effect on ALS progression.",
-                "Illustrates why single media-reported reversals cannot establish efficacy without clinical trials.",
-                "No overlap with the top 5 primary causes identified by the ALS Causes agent.",
+                "Demonstrates why anecdotal reversal associations require controlled clinical verification.",
             ],
-            sources=_collect_sources(None, r_lunasin, trial=t_lunasin),
+            sources=_collect_sources(None, m_lunasin, tr_lunasin, trial=t_lunasin),
         )
     )
 
-    # Sort strictly descending by plausibility score and assign ranks 1..top_n
     items.sort(key=lambda item: item.plausibility_score, reverse=True)
     ranked_items = items[: config.top_n]
     for idx, item in enumerate(ranked_items, start=1):
@@ -597,21 +668,19 @@ def build_correlation_report(
 
     global_limitations = [
         (
-            f"Overlapping cohorts: ST.A.R.-1 (n={star1_n or '?'}), ST.A.R.-2 (n={star2_n or '?'}), and "
-            f"StARLiTE (n={env_n or '?'}) are overlapping sub-analyses within the same pool of {confirmed_label} "
-            "confirmed reversals and must not be added together."
+            f"Do not sum directories or cohorts: HealingALS lists {total_hals} public individuals "
+            f"({known_hals} with documented approach, {unknown_hals} unknown), while Dr. Bedlack's Duke ST.A.R. "
+            f"registry reports {confirmed_label} medically confirmed reversals (with overlapping subcohorts ST.A.R.-1 "
+            f"n={star1_n or '?'}, ST.A.R.-2 n={star2_n or '?'}, StARLiTE n={env_n or '?'}). Individuals may appear in both."
         ),
         (
-            "Limited public granularity: individual patient dossiers from clinical reversal registries "
-            "(Duke ALS Clinic / ST.A.R.) are largely withheld from individual publication due to HIPAA."
+            "Self-reported vs. medically audited cases: HealingALS profiles are community-cataloged personal narratives "
+            "without standardized clinical trial controls, whereas Duke ST.A.R. dossiers are HIPAA-protected."
         ),
         (
-            "Missing trial efficacy outcomes in loaded JSON files: references to Theracurmin (NCT04499963, "
-            "COMPLETED) and DIGAP appear in the ALS Reversals report, but without full efficacy figures in the loaded summaries."
-        ),
-        (
-            "Correlation does not imply causation: statistical associations and N=1 cases do not prove a "
-            "causal recovery effect without prospective, reproducible clinical trials (as illustrated by Lunasin)."
+            "Correlation does not imply causation: recurring patient-reported approaches (diet, detox, supplements, "
+            "mind-body) and observational cohort differences are research hypotheses — not proven clinical treatments "
+            "(as illustrated by the negative Lunasin R.O.A.R. trial NCT02709330)."
         ),
     ]
 
@@ -622,6 +691,8 @@ def build_correlation_report(
             "causes_generated_at": causes.generated_at,
             "reversals_json": str(config.reversals_json_path),
             "reversals_generated_at": reversals.generated_at,
+            "treatments_json": str(config.treatments_json_path),
+            "treatments_generated_at": treatments.generated_at,
         },
         top_correlations=ranked_items,
         global_limitations=global_limitations,

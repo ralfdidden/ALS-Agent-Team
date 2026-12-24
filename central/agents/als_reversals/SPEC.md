@@ -1,40 +1,45 @@
 # Specification — ALS Reversals Research Agent (`central/agents/als_reversals/`)
 
 ## Purpose
-Searches live official registries, peer-reviewed literature, clinical trial databases, and web sources for documented **ALS reversals** (significant, sustained clinical recovery from ALS) and catalogs individual cases, clustered research cohorts, associated factors, and clinical studies.
+Catalogs publicly documented individual **ALS reversals** (and long-term survivors / reversals in progress) starting from **HealingALS (`https://healingals.org/als-reversals/`)** as the primary individual directory, and produces a structured table of every listed person together with their documented **approach to recovery**. Consults **Dr. Richard Bedlack's registry (`https://alsreversals.com/`)** as a supplementary cross-reference and uses live web search when a HealingALS profile lacks approach details. Whenever an individual's recovery approach cannot be verified on public sources, it is explicitly marked **`Unknown — not found on public web sources`**.
 
 ## Inputs
 - **Runtime configuration (`instructions.md` parsed by `config.py`):**
-  - `## Preferred Sources` (authoritative domains such as `alsreversals.com`, `alsuntangled.com`, `pubmed.ncbi.nlm.nih.gov`, `clinicaltrials.gov`).
-  - `## Official Seed URLs` (direct-fetch Duke ST.A.R. & R.O.A.R. registry pages).
-  - `## PubMed Queries`, `## ClinicalTrials Queries`, and `## Web Search Queries`.
+  - `## Primary Directory Source` (`https://healingals.org/als-reversals/` and its WordPress REST endpoint `https://healingals.org/wp-json/wp/v2/alsreversals`).
+  - `## Supplementary Registry Source` (`https://alsreversals.com/` for Dr. Richard Bedlack's confirmed reversal count & ST.A.R. cross-reference).
+  - `## Preferred Sources` and `## Web Search Settings`.
 - **CLI options (`main.py`):**
   - `--instructions` (default: `central/agents/als_reversals/instructions.md`)
   - `--json-output` (default: `central/output/als_reversals.json`)
   - `--md-output` (default: `central/output/als_reversals.md`)
+  - `--max-web-lookups` (maximum number of supplementary web searches for profiles missing approach details; default: 20)
   - `--quiet`
 
 ## Outputs
-- **Structured JSON report (`central/output/als_reversals.json`):** Validated `ALSReversalsReport` (`agent_name="als_reversals"`) containing `program_overview` (live confirmed count, official definition, proposed explanations, R.O.A.R. trials, collaborations), `reversals_overview` (`individual_case`, `clustered_cohort`, `non_public_dossier`), `clinical_trials`, `all_verified_sources`, execution trace, privacy/overlap note, and medical disclaimer.
-- **Markdown report (`central/output/als_reversals.md`):** Human-readable summary tables, per-entry breakdowns, ClinicalTrials.gov table, and full source list.
-- **Terminal summary:** Rich tables and saved-path panel rendered via `exporter.py`.
+- **Structured JSON report (`central/output/als_reversals.json`):** Validated `ALSReversalsReport` (`agent_name="als_reversals"`) containing:
+  - `primary_source_url` (`https://healingals.org/als-reversals/`)
+  - `bedlack_reference` (live confirmed reversal count from `alsreversals.com` and cross-reference note)
+  - `individuals` (complete table of every person listed on HealingALS with `id`, `name`, `category`, `categories`, `diagnosis_info`, `recovery_approach`, `approach_known`, `approach_themes`, `bedlack_case_number`, `source_origin`, `source_url`, `additional_sources`)
+  - `summary_stats` (`total_individuals`, `by_category`, `approach_known_count`, `approach_unknown_count`, `theme_counts`)
+  - `all_verified_sources`, execution trace `steps`, `data_policy`, and `disclaimer`.
+- **Markdown report (`central/output/als_reversals.md`):** Summary statistics, Dr. Bedlack cross-reference, and a full Markdown table of all listed individuals and their recovery approaches.
+- **Terminal summary:** Rich summary tables rendered via `exporter.py`.
 
 ## Responsibilities / Tasks
-1. Load domains, seed URLs, and queries from `instructions.md`.
-2. Fetch primary registry seed pages (`OfficialSiteTool`) and parse the live confirmed reversals counter and program details.
-3. Query PubMed (`PubMedTool`) for ST.A.R., R.O.A.R., ALSUntangled, and general peer-reviewed reversal case reports.
-4. Query ClinicalTrials.gov REST API v2 (`ClinicalTrialsTool`) and filter strictly for ALS-relevant studies.
-5. Run supplementary web searches (`WebSearchTool`) and enrich top preferred pages (`PageFetcherTool`).
-6. Extract structured cohorts, individual cases, and explicit non-public dossier entries (`extractor.py`) and export JSON + Markdown (`exporter.py`).
+1. Load directory URLs, supplementary sources, and lookup limits from `instructions.md`.
+2. Fetch all `alsreversals` entries live from HealingALS (`HealingALSTool`) via its public WordPress REST API (handling pagination automatically).
+3. Fetch Dr. Richard Bedlack's live confirmed reversal count from `alsreversals.com` (`BedlackReferenceTool`) as a supplementary cross-reference.
+4. Parse each individual's diagnosis, category, stated recovery approach, approach themes, and any explicit ST.A.R./Bedlack case number (`extractor.py`).
+5. For individuals whose HealingALS profile lacks approach details, perform targeted web searches (`WebSearchTool`) to look for verifiable public information; if none is found, explicitly mark `approach_known = false` and `recovery_approach = "Unknown — not found on public web sources"`.
+6. Export structured JSON and Markdown (`exporter.py`).
 
 ## Interfaces / Dependencies
 - **Entry point:** `central/agents/als_reversals/main.py`.
 - **Key modules:** `agent.py` (`ALSReversalsAgent`), `config.py`, `tools.py`, `extractor.py`, `exporter.py`, `models.py`, `instructions.md`.
 - **Downstream consumers:** `central/agents/correlation_analysis/`, `central/agents/web_presentation/`, `personal_agent/dialogue/`, `personal_agent/private_data/`.
-- **External APIs / libraries:** `alsreversals.com`, NCBI PubMed E-utilities, ClinicalTrials.gov API v2, DDGS, `httpx`, `beautifulsoup4`, `pydantic`, `rich`.
+- **External APIs / libraries:** `healingals.org` WordPress REST API, `alsreversals.com`, DDGS, `httpx`, `beautifulsoup4`, `pydantic`, `rich`.
 
 ## Guardrails / Privacy Rules
-- **Anti-hallucination:** Never invent patient names, case counts, dosages, or trial outcomes; only verified live-fetched facts are emitted.
-- **HIPAA privacy transparency:** Individual clinical dossiers in registries such as Duke/ST.A.R. are not publicly itemized and must be represented as `non_public_dossier` / `Not publicly specified`.
-- **No summing overlapping cohorts:** Explicitly document that ST.A.R.-1, ST.A.R.-2, and StARLiTE analyze overlapping subsets of the same total reversal pool.
-- **Association is not causation:** Clearly distinguish observational associations or N=1 reports from prospective clinical trial outcomes (e.g., Lunasin `NCT02709330`).
+- **Anti-hallucination:** Never invent recovery approaches, supplements, or personal medical details. If no verifiable recovery approach is found on HealingALS or public web sources, explicitly label it `Unknown — not found on public web sources`.
+- **Public self-published stories only:** Uses only publicly published names and stories from `healingals.org/als-reversals/` and public web/registry sources.
+- **Medical verification caveat:** Clearly distinguish self-reported / community-cataloged reversal stories on HealingALS from medically verified ST.A.R. reversals tracked by Dr. Richard Bedlack, and state that personal recovery stories are not proven clinical treatments.

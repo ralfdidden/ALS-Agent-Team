@@ -1,4 +1,4 @@
-"""Core logic of ALSReversalsAgent: loads instructions.md, gathers live sources, and builds the report."""
+"""Core logic of ALSReversalsAgent: fetches all HealingALS individuals, cross-references Dr. Bedlack, and enriches missing approaches."""
 
 from __future__ import annotations
 
@@ -7,303 +7,215 @@ from collections.abc import Callable
 from pathlib import Path
 
 from .config import DEFAULT_INSTRUCTIONS_PATH, load_instructions
-from .extractor import build_reversals_overview
+from .extractor import (
+    compute_summary_stats,
+    enrich_from_web_hits,
+    parse_healingals_individual,
+)
 from .models import (
     ALSReversalsReport,
     AgentStepLog,
-    ClinicalTrialInfo,
-    SourceDocument,
+    BedlackReference,
+    ReversalIndividual,
     SourceReference,
 )
-from .tools import (
-    ClinicalTrialsTool,
-    OfficialSiteTool,
-    PageFetcherTool,
-    PubMedTool,
-    WebSearchTool,
-    is_preferred_domain,
-)
+from .tools import BedlackReferenceTool, HealingALSTool, WebSearchTool
 
 ProgressCallback = Callable[[str], None]
 
+CATEGORY_SORT_ORDER = {
+    "Full ALS Reversal": 1,
+    "Long-Term Survivor / Partial Reversal": 2,
+    "ALS Reversal in Progress": 3,
+    "Recent ALS Reversal": 4,
+}
+
 
 class ALSReversalsAgent:
-    """Standalone research agent for cataloging documented ALS reversals across registries and literature."""
+    """Catalogs documented individual ALS reversals from HealingALS.org with Dr. Bedlack cross-reference."""
 
     def __init__(
         self,
         instructions_path: Path = DEFAULT_INSTRUCTIONS_PATH,
-        max_pubmed_per_query: int = 12,
-        max_web_per_query: int = 6,
-        max_web_pages_to_fetch: int = 3,
+        max_web_lookups_override: int | None = None,
     ) -> None:
         self.instructions_path = instructions_path
-        self.max_pubmed_per_query = max_pubmed_per_query
-        self.max_web_per_query = max_web_per_query
-        self.max_web_pages_to_fetch = max_web_pages_to_fetch
-
-        self.official_tool = OfficialSiteTool()
-        self.pubmed_tool = PubMedTool()
-        self.trials_tool = ClinicalTrialsTool()
+        self.max_web_lookups_override = max_web_lookups_override
+        self.healingals_tool = HealingALSTool()
+        self.bedlack_tool = BedlackReferenceTool()
         self.web_tool = WebSearchTool()
-        self.page_tool = PageFetcherTool()
 
     def run(self, on_progress: ProgressCallback | None = None) -> ALSReversalsReport:
-        """Execute the full live ALS reversals research flow and return a validated report."""
         notify = on_progress or (lambda _msg: None)
         steps: list[AgentStepLog] = []
-        docs_by_url: dict[str, SourceDocument] = {}
-        trials_by_nct: dict[str, ClinicalTrialInfo] = {}
+        verified_sources_by_url: dict[str, SourceReference] = {}
 
-        # Step 1: Load system instructions and preferred sources from instructions.md
+        # Step 1: Load instructions
         t0 = time.perf_counter()
-        notify("Step 1/6: Loading system instructions and preferred sources from instructions.md...")
+        notify("Step 1/5: Loading HealingALS & Bedlack configuration from instructions.md...")
         cfg = load_instructions(self.instructions_path)
+        max_web_lookups = (
+            self.max_web_lookups_override
+            if self.max_web_lookups_override is not None
+            else cfg.max_web_lookups
+        )
         steps.append(
             AgentStepLog(
                 step="1. Instructions",
                 tool="ConfigLoader",
-                detail=(
-                    f"{cfg.path.name}: {len(cfg.preferred_domains)} domains, "
-                    f"{len(cfg.seed_urls)} seed URLs, {len(cfg.pubmed_queries)} PubMed queries"
-                ),
-                items_found=len(cfg.seed_urls) + len(cfg.pubmed_queries) + len(cfg.web_queries),
+                detail=f"{cfg.path.name}: primary={cfg.primary_page_url}, max_web_lookups={max_web_lookups}",
+                items_found=1,
                 duration_seconds=round(time.perf_counter() - t0, 2),
                 status="ok",
             )
         )
 
-        # Step 2: Fetch official registry seed pages (primary registry: alsreversals.com)
-        notify("Step 2/6: Fetching primary ALS reversals registry pages (alsreversals.com)...")
-        t_site = time.perf_counter()
-        official_docs, program_overview = self.official_tool.fetch_seed_pages(cfg.seed_urls)
-        added_official = self._merge_docs(docs_by_url, official_docs)
-        count_txt = (
-            f"counter={program_overview.confirmed_reversals_count}"
-            if program_overview.confirmed_reversals_count is not None
-            else "counter not found"
-        )
-        steps.append(
-            AgentStepLog(
-                step="2. Primary Registry",
-                tool="OfficialSiteTool",
-                detail=f"{added_official}/{len(cfg.seed_urls)} pages fetched ({count_txt})",
-                items_found=added_official,
-                duration_seconds=round(time.perf_counter() - t_site, 2),
-                status="ok" if added_official > 0 else "warning",
-            )
-        )
-
-        # Step 3: Peer-reviewed literature via PubMed (ST.A.R., R.O.A.R., ALSUntangled, general case reports)
-        notify("Step 3/6: Searching peer-reviewed ALS reversal literature via PubMed...")
-        for idx, query in enumerate(cfg.pubmed_queries):
-            if idx > 0:
-                time.sleep(0.35)
-            t_pm = time.perf_counter()
-            try:
-                pm_docs = self.pubmed_tool.search(query, max_results=self.max_pubmed_per_query)
-                added = self._merge_docs(docs_by_url, pm_docs)
-                steps.append(
-                    AgentStepLog(
-                        step="3. PubMed",
-                        tool="PubMedTool",
-                        detail=query[:80] + ("..." if len(query) > 80 else ""),
-                        items_found=added,
-                        duration_seconds=round(time.perf_counter() - t_pm, 2),
-                        status="ok" if added > 0 else "warning",
-                    )
-                )
-            except Exception as exc:  # noqa: BLE001
-                steps.append(
-                    AgentStepLog(
-                        step="3. PubMed",
-                        tool="PubMedTool",
-                        detail=f"PubMed query failed ({type(exc).__name__})",
-                        items_found=0,
-                        duration_seconds=round(time.perf_counter() - t_pm, 2),
-                        status="warning",
-                    )
-                )
-
-        # Step 4: Clinical studies via ClinicalTrials.gov API v2
-        notify("Step 4/6: Fetching ALS reversal trials via ClinicalTrials.gov...")
-        for query in cfg.clinical_trials_queries:
-            t_ct = time.perf_counter()
-            try:
-                trials, trial_docs = self.trials_tool.search(query, max_results=15)
-                # Keep only genuinely ALS-related clinical studies
-                als_trials = [
-                    t for t in trials
-                    if any(tok in f"{t.title} {t.summary}".lower() for tok in ("als", "amyotrophic"))
-                ]
-                als_ncts = {t.nct_id for t in als_trials}
-                als_trial_docs = [d for d in trial_docs if d.nct_id in als_ncts]
-                for trial in als_trials:
-                    trials_by_nct[trial.nct_id] = trial
-                added = self._merge_docs(docs_by_url, als_trial_docs)
-                steps.append(
-                    AgentStepLog(
-                        step="4. ClinicalTrials",
-                        tool="ClinicalTrialsTool",
-                        detail=f"{len(als_trials)} ALS trials found ({query[:50]})",
-                        items_found=added,
-                        duration_seconds=round(time.perf_counter() - t_ct, 2),
-                        status="ok" if als_trials else "warning",
-                    )
-                )
-            except Exception as exc:  # noqa: BLE001
-                steps.append(
-                    AgentStepLog(
-                        step="4. ClinicalTrials",
-                        tool="ClinicalTrialsTool",
-                        detail=f"ClinicalTrials query failed ({type(exc).__name__})",
-                        items_found=0,
-                        duration_seconds=round(time.perf_counter() - t_ct, 2),
-                        status="warning",
-                    )
-                )
-
-        # Step 5: Supplementary live web search (registries, case reports, ALSUntangled, etc.)
-        notify("Step 5/6: Searching supplementary live web sources...")
-        web_added_total = 0
-        for idx, query in enumerate(cfg.web_queries):
-            if idx > 0:
-                time.sleep(0.5)
-            t_w = time.perf_counter()
-            try:
-                web_docs = self.web_tool.search(query, max_results=self.max_web_per_query)
-                added = self._merge_docs(docs_by_url, web_docs)
-                web_added_total += added
-                steps.append(
-                    AgentStepLog(
-                        step="5. Web Search",
-                        tool="WebSearchTool",
-                        detail=query,
-                        items_found=added,
-                        duration_seconds=round(time.perf_counter() - t_w, 2),
-                        status="ok" if added > 0 else "warning",
-                    )
-                )
-            except Exception as exc:  # noqa: BLE001
-                steps.append(
-                    AgentStepLog(
-                        step="5. Web Search",
-                        tool="WebSearchTool",
-                        detail=f"{query} -> no results ({type(exc).__name__})",
-                        items_found=0,
-                        duration_seconds=round(time.perf_counter() - t_w, 2),
-                        status="warning",
-                    )
-                )
-
-        # Fetch full text from top preferred web pages (if any found)
-        if web_added_total > 0 and self.max_web_pages_to_fetch > 0:
-            self._enrich_preferred_web_pages(
-                list(docs_by_url.values()),
-                cfg.preferred_domains,
-                steps,
-            )
-
-        all_docs = list(docs_by_url.values())
-        if not all_docs:
+        # Step 2: Fetch full HealingALS individual directory
+        t1 = time.perf_counter()
+        notify("Step 2/5: Fetching all individual ALS reversals from healingals.org...")
+        raw_items = self.healingals_tool.fetch_all_individuals(cfg.primary_api_url)
+        if not raw_items:
             raise RuntimeError(
-                "Could not retrieve any live internet results. Check your network connection."
+                f"Could not retrieve individual ALS reversals from {cfg.primary_api_url}."
             )
 
-        # Step 6: Source-driven synthesis of cases & clustered cohorts (no fabricated data)
-        notify("Step 6/6: Building structured overview from verified sources...")
-        t_syn = time.perf_counter()
-        clinical_trials = list(trials_by_nct.values())
-        reversals_overview = build_reversals_overview(all_docs, program_overview, clinical_trials)
+        # Deduplicate by WordPress slug/ID and parse
+        seen_ids: set[str] = set()
+        individuals: list[ReversalIndividual] = []
+        for raw in raw_items:
+            person = parse_healingals_individual(raw)
+            if person.id in seen_ids:
+                continue
+            seen_ids.add(person.id)
+            individuals.append(person)
+
+        verified_sources_by_url[cfg.primary_page_url] = SourceReference(
+            title="HealingALS — ALS Reversals Directory",
+            url=cfg.primary_page_url,
+            source_type="healingals_directory",
+            domain="healingals.org",
+        )
+        for person in individuals:
+            verified_sources_by_url[person.source_url] = SourceReference(
+                title=f"HealingALS Profile — {person.name}",
+                url=person.source_url,
+                source_type="healingals_directory",
+                domain="healingals.org",
+            )
+
+        initial_known = sum(1 for p in individuals if p.approach_known)
         steps.append(
             AgentStepLog(
-                step="6. Synthesis",
-                tool="ReversalsExtractor",
-                detail=f"{len(all_docs)} live sources -> {len(reversals_overview)} case/cohort entries",
-                items_found=len(reversals_overview),
-                duration_seconds=round(time.perf_counter() - t_syn, 2),
+                step="2. HealingALS Directory",
+                tool="HealingALSTool",
+                detail=(
+                    f"{len(individuals)} individuals fetched from healingals.org "
+                    f"({initial_known} with approach on profile, {len(individuals) - initial_known} missing)"
+                ),
+                items_found=len(individuals),
+                duration_seconds=round(time.perf_counter() - t1, 2),
                 status="ok",
             )
         )
 
-        # Summary of all unique sources by type
-        sources_by_type: dict[str, int] = {}
-        all_verified_sources: list[SourceReference] = []
-        for doc in all_docs:
-            sources_by_type[doc.source_type] = sources_by_type.get(doc.source_type, 0) + 1
-            all_verified_sources.append(
-                SourceReference(
-                    title=doc.title,
-                    url=doc.url,
-                    source_type=doc.source_type,
-                    domain=doc.domain,
-                    year=doc.year,
-                    identifier=(f"PMID:{doc.pmid}" if doc.pmid else doc.nct_id),
-                )
+        # Step 3: Supplementary cross-reference from Dr. Richard Bedlack (alsreversals.com)
+        t2 = time.perf_counter()
+        notify("Step 3/5: Fetching Dr. Richard Bedlack's confirmed reversal count (alsreversals.com)...")
+        bedlack_count = self.bedlack_tool.fetch_confirmed_count(cfg.bedlack_url)
+        bedlack_ref = BedlackReference(
+            registry_url=cfg.bedlack_url,
+            confirmed_reversals_count=bedlack_count,
+        )
+        verified_sources_by_url[cfg.bedlack_url] = SourceReference(
+            title="Dr. Richard Bedlack / Duke ST.A.R. — ALS Reversals Registry",
+            url=cfg.bedlack_url,
+            source_type="bedlack_registry",
+            domain="alsreversals.com",
+        )
+        steps.append(
+            AgentStepLog(
+                step="3. Bedlack Cross-Ref",
+                tool="BedlackReferenceTool",
+                detail=(
+                    f"alsreversals.com live count = {bedlack_count}"
+                    if bedlack_count is not None
+                    else "alsreversals.com reachable/count not parsed"
+                ),
+                items_found=1 if bedlack_count is not None else 0,
+                duration_seconds=round(time.perf_counter() - t2, 2),
+                status="ok" if bedlack_count is not None else "warning",
             )
+        )
 
+        # Step 4: Supplementary web search for individuals missing approach details on HealingALS
+        t3 = time.perf_counter()
+        missing_indices = [i for i, p in enumerate(individuals) if not p.approach_known]
+        lookups_to_run = missing_indices[: max(0, max_web_lookups)]
+        enriched_count = 0
+        if lookups_to_run:
+            notify(
+                f"Step 4/5: Searching public web for {len(lookups_to_run)} individuals missing profile details..."
+            )
+            for idx_pos, person_idx in enumerate(lookups_to_run):
+                if idx_pos > 0:
+                    time.sleep(0.35)
+                person = individuals[person_idx]
+                query = f'"{person.name}" "ALS" reversal OR healing OR recovery'
+                try:
+                    hits = self.web_tool.search(query, max_results=cfg.results_per_lookup)
+                    updated = enrich_from_web_hits(person, hits)
+                    if updated.approach_known:
+                        individuals[person_idx] = updated
+                        enriched_count += 1
+                        for src in updated.additional_sources:
+                            verified_sources_by_url[src.url] = src
+                except Exception:  # noqa: BLE001
+                    continue
+
+        steps.append(
+            AgentStepLog(
+                step="4. Web Enrichment",
+                tool="WebSearchTool",
+                detail=(
+                    f"Searched {len(lookups_to_run)}/{len(missing_indices)} profiles lacking details -> "
+                    f"found verifiable approaches for {enriched_count}"
+                ),
+                items_found=enriched_count,
+                duration_seconds=round(time.perf_counter() - t3, 2),
+                status="ok",
+            )
+        )
+
+        # Step 5: Sort consistently and compute summary stats
+        t4 = time.perf_counter()
+        notify("Step 5/5: Compiling final HealingALS individual table and summary statistics...")
+        individuals.sort(
+            key=lambda p: (CATEGORY_SORT_ORDER.get(p.category, 99), p.name.lower())
+        )
+        summary_stats = compute_summary_stats(individuals)
+        steps.append(
+            AgentStepLog(
+                step="5. Summary",
+                tool="ReversalsExtractor",
+                detail=(
+                    f"{summary_stats.total_individuals} total individuals: "
+                    f"{summary_stats.approach_known_count} approach known, "
+                    f"{summary_stats.approach_unknown_count} unknown"
+                ),
+                items_found=summary_stats.total_individuals,
+                duration_seconds=round(time.perf_counter() - t4, 2),
+                status="ok",
+            )
+        )
+
+        all_sources = list(verified_sources_by_url.values())
         return ALSReversalsReport(
             instructions_file=str(cfg.path),
-            program_overview=program_overview,
-            reversals_overview=reversals_overview,
-            clinical_trials=clinical_trials,
-            total_sources_collected=len(all_docs),
-            sources_by_type=sources_by_type,
-            all_verified_sources=all_verified_sources,
+            primary_source_url=cfg.primary_page_url,
+            bedlack_reference=bedlack_ref,
+            summary_stats=summary_stats,
+            individuals=individuals,
+            total_sources_collected=len(all_sources),
+            all_verified_sources=all_sources,
             steps=steps,
-        )
-
-    @staticmethod
-    def _merge_docs(store: dict[str, SourceDocument], new_docs: list[SourceDocument]) -> int:
-        added = 0
-        for doc in new_docs:
-            key = doc.url.rstrip("/")
-            if key not in store:
-                store[key] = doc
-                added += 1
-        return added
-
-    def _enrich_preferred_web_pages(
-        self,
-        documents: list[SourceDocument],
-        preferred_domains: tuple[str, ...],
-        steps: list[AgentStepLog],
-    ) -> None:
-        candidates = [d for d in documents if d.source_type == "web" and not d.full_text]
-        candidates.sort(
-            key=lambda d: (
-                is_preferred_domain(d.domain, preferred_domains),
-                "reversal" in d.title.lower() or "bedlack" in d.combined_text.lower(),
-            ),
-            reverse=True,
-        )
-        selected = candidates[: self.max_web_pages_to_fetch]
-        if not selected:
-            return
-
-        t0 = time.perf_counter()
-        fetched_domains: list[str] = []
-        for doc in selected:
-            try:
-                text = self.page_tool.fetch_text(doc.url)
-                if len(text) >= 200:
-                    doc.full_text = text
-                    fetched_domains.append(doc.domain)
-            except Exception:  # noqa: BLE001
-                continue
-
-        steps.append(
-            AgentStepLog(
-                step="5b. Page Extraction",
-                tool="PageFetcherTool",
-                detail=(
-                    f"{len(fetched_domains)}/{len(selected)} web pages fetched "
-                    f"({', '.join(fetched_domains)})"
-                    if fetched_domains
-                    else f"0/{len(selected)} extra web pages fetched"
-                ),
-                items_found=len(fetched_domains),
-                duration_seconds=round(time.perf_counter() - t0, 2),
-                status="ok" if fetched_domains else "warning",
-            )
         )

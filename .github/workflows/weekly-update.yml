@@ -22,7 +22,7 @@ concurrency:
 jobs:
   update-and-publish:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 25
 
     steps:
       - name: Checkout repository
@@ -41,13 +41,16 @@ jobs:
           python -m pip install --upgrade pip
           pip install -r requirements.txt
 
-      - name: 1/4 Run ALS Causes Agent
+      - name: 1/5 Run ALS Causes Agent
         run: python central/agents/als_causes/main.py --output central/output/als_causes.json --no-trace
 
-      - name: 2/4 Run ALS Reversals Agent
+      - name: 2/5 Run ALS Reversals Agent (HealingALS.org + Bedlack cross-ref)
         run: python central/agents/als_reversals/main.py
 
-      - name: 3/4 Run Correlation Analysis Agent
+      - name: 3/5 Run Promising Treatments Agent (Dr. Bedlack / ST.A.R. / R.O.A.R. / ClinicalTrials)
+        run: python central/agents/promising_treatments/main.py
+
+      - name: 4/5 Run 3-Source Correlation Analysis Agent
         run: python central/agents/correlation_analysis/main.py
 
       - name: Validate agent outputs before publishing
@@ -58,30 +61,36 @@ jobs:
 
           causes_path = Path("central/output/als_causes.json")
           reversals_path = Path("central/output/als_reversals.json")
+          treatments_path = Path("central/output/promising_treatments.json")
           corr_path = Path("central/output/correlation_analysis.json")
 
-          for path in (causes_path, reversals_path, corr_path):
+          for path in (causes_path, reversals_path, treatments_path, corr_path):
               if not path.exists():
                   raise SystemExit(f"Missing required output file: {path}")
 
           causes = json.loads(causes_path.read_text(encoding="utf-8"))
           reversals = json.loads(reversals_path.read_text(encoding="utf-8"))
+          treatments = json.loads(treatments_path.read_text(encoding="utf-8"))
           corr = json.loads(corr_path.read_text(encoding="utf-8"))
 
           n_causes = len(causes.get("top_causes", []))
-          n_reversals = len(reversals.get("reversals_overview", []))
+          n_reversals = len(reversals.get("individuals", []))
+          n_treatments = len(treatments.get("treatments_overview", []))
           n_corr = len(corr.get("top_correlations", []))
 
-          print(f"Validated outputs: {n_causes} causes, {n_reversals} reversals entries, {n_corr} correlations.")
+          print(
+              f"Validated outputs: {n_causes} causes, {n_reversals} HealingALS reversals, "
+              f"{n_treatments} promising treatment cohorts/cases, {n_corr} correlations."
+          )
 
-          if n_causes == 0 or n_reversals == 0 or n_corr == 0:
+          if n_causes == 0 or n_reversals == 0 or n_treatments == 0 or n_corr == 0:
               raise SystemExit(
                   "Aborting publish: one or more agents returned empty results "
                   "(possible temporary search rate-limit)."
               )
           EOF
 
-      - name: 4/4 Run Web Presentation Agent (update docs/index.html)
+      - name: 5/5 Run Web Presentation Agent (update docs/index.html)
         run: python central/agents/web_presentation/main.py --output docs/index.html
 
       - name: Verify generated docs/index.html

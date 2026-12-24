@@ -1,8 +1,11 @@
-"""Standalone Pydantic models for reading the JSON outputs of ALS Causes, ALS Reversals, and Correlation Analysis."""
+"""Standalone Pydantic models for reading all four Central Agent Network JSON outputs."""
 
 from __future__ import annotations
 
 from pydantic import BaseModel, Field
+
+
+# --- 1. ALS Causes (als_causes.json) ---
 
 
 class CauseSource(BaseModel):
@@ -39,7 +42,66 @@ class CausesReportData(BaseModel):
     disclaimer: str = ""
 
 
-class ReversalSource(BaseModel):
+# --- 2. ALS Reversals (als_reversals.json — HealingALS Individual Directory) ---
+
+
+class ReversalDirectorySource(BaseModel):
+    title: str
+    url: str
+    source_type: str = ""
+    domain: str = ""
+    year: int | None = None
+
+
+class BedlackReferenceData(BaseModel):
+    registry_url: str = "https://alsreversals.com/"
+    confirmed_reversals_count: int | None = None
+    note: str = ""
+
+
+class ReversalIndividualItem(BaseModel):
+    id: str = ""
+    name: str
+    category: str = ""
+    categories: list[str] = Field(default_factory=list)
+    diagnosis_info: str = "Not specified"
+    recovery_approach: str = "Unknown — not found on public web sources"
+    approach_known: bool = False
+    approach_themes: list[str] = Field(default_factory=list)
+    bedlack_case_number: str | None = None
+    source_origin: str = "Not found"
+    source_url: str = ""
+    additional_sources: list[ReversalDirectorySource] = Field(default_factory=list)
+
+
+class ReversalsSummaryStatsData(BaseModel):
+    total_individuals: int = 0
+    by_category: dict[str, int] = Field(default_factory=dict)
+    approach_known_count: int = 0
+    approach_unknown_count: int = 0
+    bedlack_cross_referenced_count: int = 0
+    theme_counts: dict[str, int] = Field(default_factory=dict)
+
+
+class ALSReversalsDirectoryData(BaseModel):
+    schema_version: str = "2.0"
+    agent_name: str = "als_reversals"
+    generated_at: str = "Unknown"
+    primary_source_url: str = "https://healingals.org/als-reversals/"
+    data_policy: str = ""
+    topic: str = "Documented Individual ALS Reversals (HealingALS.org)"
+    bedlack_reference: BedlackReferenceData = Field(default_factory=BedlackReferenceData)
+    summary_stats: ReversalsSummaryStatsData = Field(default_factory=ReversalsSummaryStatsData)
+    individuals: list[ReversalIndividualItem] = Field(default_factory=list)
+    total_sources_collected: int = 0
+    all_verified_sources: list[ReversalDirectorySource] = Field(default_factory=list)
+    disclaimer: str = ""
+
+
+# --- 3. Promising Treatments & Medications (promising_treatments.json — Dr. Bedlack / ST.A.R. / R.O.A.R.) ---
+
+
+class TreatmentSource(BaseModel):
     title: str
     url: str
     source_type: str = ""
@@ -65,7 +127,7 @@ class ProgramOverviewData(BaseModel):
     collaborations: list[str] = Field(default_factory=list)
 
 
-class ReversalEntryItem(BaseModel):
+class TreatmentEntryItem(BaseModel):
     id: str = ""
     label: str
     entry_type: str = "clustered_cohort"
@@ -76,23 +138,26 @@ class ReversalEntryItem(BaseModel):
     clinical_validation_status: str = ""
     summary: str = ""
     evidence_excerpts: list[str] = Field(default_factory=list)
-    sources: list[ReversalSource] = Field(default_factory=list)
+    sources: list[TreatmentSource] = Field(default_factory=list)
 
 
-class ReversalsReportData(BaseModel):
+class PromisingTreatmentsReportData(BaseModel):
     schema_version: str = "1.0"
-    agent_name: str = "als_reversals"
+    agent_name: str = "promising_treatments"
     generated_at: str = "Unknown"
     data_policy: str = ""
-    topic: str = "Documented ALS Reversals & Case Reports"
+    topic: str = "Promising ALS Treatments, Supplements & Clinical Trials (Dr. Bedlack)"
     program_overview: ProgramOverviewData = Field(default_factory=ProgramOverviewData)
-    reversals_overview: list[ReversalEntryItem] = Field(default_factory=list)
+    treatments_overview: list[TreatmentEntryItem] = Field(default_factory=list)
     clinical_trials: list[ClinicalTrialItem] = Field(default_factory=list)
     total_sources_collected: int = 0
     sources_by_type: dict[str, int] = Field(default_factory=dict)
-    all_verified_sources: list[ReversalSource] = Field(default_factory=list)
+    all_verified_sources: list[TreatmentSource] = Field(default_factory=list)
     privacy_and_overlap_note: str = ""
     disclaimer: str = ""
+
+
+# --- 4. Correlation Analysis (correlation_analysis.json) ---
 
 
 class CorrelationSourceItem(BaseModel):
@@ -112,6 +177,7 @@ class CorrelationRankEntry(BaseModel):
     intended_effect_on_reversal: str = ""
     linked_cause: str = ""
     linked_reversal: str = ""
+    linked_treatment: str = ""
     substantiation: str = ""
     evidence_certainty_level: str = ""
     certainty_tier: str = "hypothetical"
@@ -121,7 +187,7 @@ class CorrelationRankEntry(BaseModel):
 
 
 class CorrelationReportData(BaseModel):
-    schema_version: str = "1.0"
+    schema_version: str = "2.0"
     agent_name: str = "correlation_analysis"
     generated_at: str = "Unknown"
     instructions_file: str = ""

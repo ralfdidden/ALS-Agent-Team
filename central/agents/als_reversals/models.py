@@ -1,4 +1,4 @@
-"""Pydantic v2 data models for structured JSON and Markdown output of the ALS Reversals Agent."""
+"""Pydantic v2 data models for the HealingALS + Bedlack ALS Reversals Research Agent."""
 
 from __future__ import annotations
 
@@ -8,72 +8,58 @@ from typing import Literal
 from pydantic import BaseModel, Field
 
 
-class SourceDocument(BaseModel):
-    """Internally fetched source document from the web, PubMed, or ClinicalTrials.gov."""
-
-    title: str
-    url: str
-    source_type: Literal["official_site", "pubmed", "clinical_trial", "web"]
-    domain: str
-    year: int | None = None
-    pmid: str | None = None
-    nct_id: str | None = None
-    snippet: str = ""
-    full_text: str = ""
-    query: str = ""
-
-    @property
-    def combined_text(self) -> str:
-        parts = [self.title, self.snippet, self.full_text]
-        return "\n".join(part for part in parts if part)
+UNKNOWN_APPROACH_LABEL = "Unknown — not found on public web sources"
 
 
 class SourceReference(BaseModel):
-    """Verified source reference for end users and downstream agents."""
+    """Verified public source reference."""
 
     title: str
     url: str
-    source_type: Literal["official_site", "pubmed", "clinical_trial", "web"]
+    source_type: Literal["healingals_directory", "bedlack_registry", "web"]
     domain: str
     year: int | None = None
-    identifier: str | None = None
 
 
-class ClinicalTrialInfo(BaseModel):
-    """Registered ALS reversal clinical study on ClinicalTrials.gov."""
+class BedlackReference(BaseModel):
+    """Supplementary cross-reference from Dr. Richard Bedlack's Duke ST.A.R. registry (alsreversals.com)."""
 
-    nct_id: str
-    title: str
-    status: str
-    summary: str
-    url: str
-
-
-class ProgramOverview(BaseModel):
-    """Live-fetched core details from the primary ALS reversals registry (Duke ST.A.R. / R.O.A.R.)."""
-
+    registry_url: str = "https://alsreversals.com/"
     confirmed_reversals_count: int | None = None
-    confirmed_count_source_url: str | None = None
-    official_definition: str = ""
-    proposed_explanations: list[str] = Field(default_factory=list)
-    roar_trials_listed: list[str] = Field(default_factory=list)
-    collaborations: list[str] = Field(default_factory=list)
+    note: str = (
+        "Dr. Richard Bedlack's Duke ALS Clinic (ST.A.R. program, alsreversals.com) tracks medically "
+        "verified ALS reversals under HIPAA privacy protections (individual patient identities are "
+        "generally not published by Duke). The individual table below originates from HealingALS "
+        "(healingals.org/als-reversals/), where some individuals also reference their ST.A.R. case number."
+    )
 
 
-class ReversalEntry(BaseModel):
-    """A publicly documented individual ALS reversal or clustered research cohort."""
+class ReversalIndividual(BaseModel):
+    """One individual listed on HealingALS (healingals.org/als-reversals/) and their documented recovery approach."""
 
     id: str
-    label: str
-    entry_type: Literal["individual_case", "clustered_cohort", "non_public_dossier"]
-    documented_cases_count: int | None = None
-    cohort_note: str = ""
-    primary_factor_category: str
-    suspected_or_associated_factors: list[str] = Field(default_factory=list)
-    clinical_validation_status: str
-    summary: str
-    evidence_excerpts: list[str] = Field(default_factory=list)
-    sources: list[SourceReference] = Field(default_factory=list)
+    name: str
+    category: str
+    categories: list[str] = Field(default_factory=list)
+    diagnosis_info: str = "Not specified"
+    recovery_approach: str = UNKNOWN_APPROACH_LABEL
+    approach_known: bool = False
+    approach_themes: list[str] = Field(default_factory=list)
+    bedlack_case_number: str | None = None
+    source_origin: Literal["HealingALS profile", "Public web search", "Not found"] = "Not found"
+    source_url: str
+    additional_sources: list[SourceReference] = Field(default_factory=list)
+
+
+class ReversalsSummaryStats(BaseModel):
+    """Aggregate counts across the HealingALS individual directory."""
+
+    total_individuals: int = 0
+    by_category: dict[str, int] = Field(default_factory=dict)
+    approach_known_count: int = 0
+    approach_unknown_count: int = 0
+    bedlack_cross_referenced_count: int = 0
+    theme_counts: dict[str, int] = Field(default_factory=dict)
 
 
 class AgentStepLog(BaseModel):
@@ -88,34 +74,30 @@ class AgentStepLog(BaseModel):
 
 
 class ALSReversalsReport(BaseModel):
-    """Complete machine- and human-readable ALS reversals report for downstream agents and end users."""
+    """Complete structured report of documented individual ALS reversals from HealingALS + Dr. Bedlack cross-reference."""
 
-    schema_version: str = "1.0"
+    schema_version: str = "2.0"
     agent_name: str = "als_reversals"
     generated_at: str = Field(
         default_factory=lambda: datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S UTC")
     )
     instructions_file: str
+    primary_source_url: str = "https://healingals.org/als-reversals/"
     data_policy: str = (
-        "No fabricated data. All counts, individual cases, cohort groups, clinical trials, and "
-        "associated factors are strictly based on live-fetched and verified public sources."
+        "No fabricated data. The individual list comes directly from healingals.org/als-reversals/. "
+        "Recovery approaches are extracted strictly from each person's public HealingALS profile or "
+        "verified public web search results; when unavailable, they are explicitly labeled "
+        "'Unknown — not found on public web sources'."
     )
-    topic: str = "Documented ALS Reversals & Case Reports (Primary Registry: Dr. Richard Bedlack / ST.A.R. / R.O.A.R.)"
-    program_overview: ProgramOverview = Field(default_factory=ProgramOverview)
-    reversals_overview: list[ReversalEntry] = Field(default_factory=list)
-    clinical_trials: list[ClinicalTrialInfo] = Field(default_factory=list)
+    topic: str = "Documented Individual ALS Reversals (Primary Directory: HealingALS.org; Supplementary: Dr. Richard Bedlack)"
+    bedlack_reference: BedlackReference = Field(default_factory=BedlackReference)
+    summary_stats: ReversalsSummaryStats = Field(default_factory=ReversalsSummaryStats)
+    individuals: list[ReversalIndividual] = Field(default_factory=list)
     total_sources_collected: int = 0
-    sources_by_type: dict[str, int] = Field(default_factory=dict)
     all_verified_sources: list[SourceReference] = Field(default_factory=list)
     steps: list[AgentStepLog] = Field(default_factory=list)
-    privacy_and_overlap_note: str = (
-        "Individual patient records in clinical reversal registries (such as the Duke/ST.A.R. database) "
-        "are largely not published individually due to medical privacy regulations (HIPAA). Counts in "
-        "ST.A.R. substudies (such as ST.A.R.-1, ST.A.R.-2, and StARLiTE) represent overlapping subgroups "
-        "within the same total pool of confirmed reversals and must not be added together."
-    )
     disclaimer: str = (
-        "Medical Disclaimer: A statistical or case-level association between a supplement or "
-        "intervention and an ALS reversal does not prove causality or clinical efficacy. This "
-        "report is for informational purposes only and does not constitute medical advice."
+        "Medical Disclaimer: Personal ALS reversal stories listed on HealingALS are self-reported or "
+        "community-documented accounts and do not constitute clinical proof or medical advice. "
+        "Always consult a treating neurologist before making treatment changes."
     )

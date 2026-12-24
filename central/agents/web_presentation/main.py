@@ -13,7 +13,6 @@ from rich.markup import escape
 from rich.panel import Panel
 from rich.table import Table
 
-# Ensure execution via `.venv/bin/python central/agents/web_presentation/main.py` always resolves package imports
 AGENT_DIR = Path(__file__).resolve().parent
 CENTRAL_ROOT = AGENT_DIR.parent.parent
 if str(CENTRAL_ROOT) not in sys.path:
@@ -26,9 +25,9 @@ from agents.web_presentation.config import DEFAULT_INSTRUCTIONS_PATH  # noqa: E4
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(
         description=(
-            "Reads the JSON output of ALS Causes (probable causes), ALS Reversals (documented reversals), "
-            "and Correlation Analysis (Top-10 ranking) and generates a clean, self-contained HTML web page "
-            "(central/output/als_overview.html)."
+            "Reads the JSON outputs of ALS Causes, ALS Reversals (HealingALS), Promising Treatments "
+            "(Dr. Bedlack / ST.A.R. / R.O.A.R. / ClinicalTrials), and Correlation Analysis and generates "
+            "a self-contained HTML web page (central/output/als_overview.html)."
         )
     )
     parser.add_argument(
@@ -37,35 +36,12 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         default=DEFAULT_INSTRUCTIONS_PATH,
         help="Path to instructions.md (default: central/agents/web_presentation/instructions.md).",
     )
-    parser.add_argument(
-        "--causes-json",
-        type=Path,
-        default=None,
-        help="Optional override path for ALS Causes JSON output.",
-    )
-    parser.add_argument(
-        "--reversals-json",
-        type=Path,
-        default=None,
-        help="Optional override path for ALS Reversals JSON output.",
-    )
-    parser.add_argument(
-        "--correlations-json",
-        type=Path,
-        default=None,
-        help="Optional override path for Correlation Analysis JSON output.",
-    )
-    parser.add_argument(
-        "--output",
-        type=Path,
-        default=None,
-        help="Optional override output path for the HTML page (default from instructions.md).",
-    )
-    parser.add_argument(
-        "--quiet",
-        action="store_true",
-        help="Suppress terminal output and only write the HTML file.",
-    )
+    parser.add_argument("--causes-json", type=Path, default=None, help="Override path for ALS Causes JSON.")
+    parser.add_argument("--reversals-json", type=Path, default=None, help="Override path for ALS Reversals JSON.")
+    parser.add_argument("--treatments-json", type=Path, default=None, help="Override path for Promising Treatments JSON.")
+    parser.add_argument("--correlations-json", type=Path, default=None, help="Override path for Correlation Analysis JSON.")
+    parser.add_argument("--output", type=Path, default=None, help="Override output path for the HTML page.")
+    parser.add_argument("--quiet", action="store_true", help="Suppress terminal output and only write the HTML file.")
     return parser.parse_args(argv)
 
 
@@ -77,6 +53,7 @@ def main(argv: list[str] | None = None) -> int:
         instructions_path=args.instructions,
         causes_json_override=args.causes_json,
         reversals_json_override=args.reversals_json,
+        treatments_json_override=args.treatments_json,
         correlations_json_override=args.correlations_json,
         output_html_override=args.output,
     )
@@ -98,34 +75,39 @@ def main(argv: list[str] | None = None) -> int:
         summary.add_column("Status / Count", style="green", ratio=4)
 
         summary.add_row(
-            "ALS Probable Causes",
+            "1. ALS Probable Causes",
             f"Loaded ({result.causes_count} causes)" if result.causes_loaded else "[yellow]Missing[/yellow]",
         )
         summary.add_row(
-            "ALS Reversals",
+            "2. ALS Reversals (HealingALS)",
+            f"Loaded ({result.reversals_individuals_count} individuals)"
+            if result.reversals_loaded
+            else "[yellow]Missing[/yellow]",
+        )
+        summary.add_row(
+            "3. Promising Treatments (Bedlack)",
             (
-                f"Loaded ({result.reversals_entries_count} case/cohort entries, "
+                f"Loaded ({result.treatments_entries_count} cohorts/cases, "
                 f"{result.clinical_trials_count} ClinicalTrials)"
-                if result.reversals_loaded
+                if result.treatments_loaded
                 else "[yellow]Missing[/yellow]"
             ),
         )
         summary.add_row(
-            "Correlation Analysis",
-            (
-                f"Loaded (Top-{result.correlations_count} correlations)"
-                if result.correlations_loaded
-                else "[yellow]Missing[/yellow]"
-            ),
+            "4. Correlation Analysis (3-Source)",
+            f"Loaded (Top-{result.correlations_count} correlations)"
+            if result.correlations_loaded
+            else "[yellow]Missing[/yellow]",
         )
-        summary.add_row("Transparently logged data gaps", str(len(result.gaps)))
-        summary.add_row("HTML file size", f"{result.html_size_bytes / 1024:.1f} KB")
+        summary.add_row("Audited Data Gaps", f"{len(result.gaps)} notices")
+        summary.add_row("HTML Output Size", f"{result.html_size_bytes / 1024:.1f} KB")
+
         console.print()
         console.print(summary)
         console.print(
             Panel(
-                f"[bold green]HTML overview saved to:[/bold green] {escape(str(result.output_html_path))}",
-                title="[bold white]Output File[/bold white]",
+                f"[bold green]HTML saved to:[/bold green] {escape(str(result.output_html_path))}",
+                title="[bold white]Web Presentation Ready[/bold white]",
                 border_style="green",
             )
         )

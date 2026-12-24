@@ -19,6 +19,7 @@ class CorrelationConfig:
     raw_text: str
     causes_json_path: Path
     reversals_json_path: Path
+    treatments_json_path: Path
     output_json_path: Path
     output_md_path: Path
     top_n: int
@@ -80,6 +81,9 @@ def load_correlation_config(path: Path = DEFAULT_INSTRUCTIONS_PATH) -> Correlati
         raw_text=raw_text,
         causes_json_path=_resolve_path(paths_kv.get("causes_json", "output/als_causes.json")),
         reversals_json_path=_resolve_path(paths_kv.get("reversals_json", "output/als_reversals.json")),
+        treatments_json_path=_resolve_path(
+            paths_kv.get("treatments_json", "output/promising_treatments.json")
+        ),
         output_json_path=_resolve_path(paths_kv.get("output_json", "output/correlation_analysis.json")),
         output_md_path=_resolve_path(paths_kv.get("output_md", "output/correlation_analysis.md")),
         top_n=top_n,

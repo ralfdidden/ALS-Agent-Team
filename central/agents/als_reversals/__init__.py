@@ -1,21 +1,23 @@
-"""ALS Reversals Research Agent: searches live for documented ALS reversals and case reports."""
+"""ALS Reversals Research Agent: catalogs individual ALS reversals from HealingALS.org with Dr. Bedlack cross-reference."""
 
 from .agent import ALSReversalsAgent
 from .models import (
     ALSReversalsReport,
     AgentStepLog,
-    ClinicalTrialInfo,
-    ProgramOverview,
-    ReversalEntry,
+    BedlackReference,
+    ReversalIndividual,
+    ReversalsSummaryStats,
     SourceReference,
+    UNKNOWN_APPROACH_LABEL,
 )
 
 __all__ = [
     "ALSReversalsAgent",
     "ALSReversalsReport",
     "AgentStepLog",
-    "ClinicalTrialInfo",
-    "ProgramOverview",
-    "ReversalEntry",
+    "BedlackReference",
+    "ReversalIndividual",
+    "ReversalsSummaryStats",
     "SourceReference",
+    "UNKNOWN_APPROACH_LABEL",
 ]

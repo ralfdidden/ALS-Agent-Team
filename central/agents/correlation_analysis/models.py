@@ -1,4 +1,4 @@
-"""Standalone Pydantic v2 models for Correlation Analysis between ALS Causes and ALS Reversals."""
+"""Standalone Pydantic v2 models for 3-source Correlation Analysis (ALS Causes + ALS Reversals + Promising Treatments)."""
 
 from __future__ import annotations
 
@@ -8,7 +8,7 @@ from typing import Literal
 from pydantic import BaseModel, Field
 
 
-# --- Standalone input models for ALS Causes (output/als_causes.json) ---
+# --- 1. Input models for ALS Causes (output/als_causes.json) ---
 
 
 class CauseSourceInput(BaseModel):
@@ -44,10 +44,65 @@ class CausesReportInput(BaseModel):
     disclaimer: str = ""
 
 
-# --- Standalone input models for ALS Reversals (output/als_reversals.json) ---
+# --- 2. Input models for ALS Reversals (output/als_reversals.json — HealingALS directory) ---
 
 
-class ReversalSourceInput(BaseModel):
+class ReversalIndividualSourceInput(BaseModel):
+    title: str
+    url: str
+    source_type: str = ""
+    domain: str = ""
+    year: int | None = None
+
+
+class BedlackRefInput(BaseModel):
+    registry_url: str = "https://alsreversals.com/"
+    confirmed_reversals_count: int | None = None
+    note: str = ""
+
+
+class ReversalIndividualInput(BaseModel):
+    id: str = ""
+    name: str
+    category: str = ""
+    categories: list[str] = Field(default_factory=list)
+    diagnosis_info: str = "Not specified"
+    recovery_approach: str = ""
+    approach_known: bool = False
+    approach_themes: list[str] = Field(default_factory=list)
+    bedlack_case_number: str | None = None
+    source_origin: str = ""
+    source_url: str = ""
+    additional_sources: list[ReversalIndividualSourceInput] = Field(default_factory=list)
+
+
+class ReversalsSummaryStatsInput(BaseModel):
+    total_individuals: int = 0
+    by_category: dict[str, int] = Field(default_factory=dict)
+    approach_known_count: int = 0
+    approach_unknown_count: int = 0
+    bedlack_cross_referenced_count: int = 0
+    theme_counts: dict[str, int] = Field(default_factory=dict)
+
+
+class ALSReversalsDirectoryInput(BaseModel):
+    schema_version: str = "2.0"
+    agent_name: str = "als_reversals"
+    generated_at: str = "Unknown"
+    primary_source_url: str = "https://healingals.org/als-reversals/"
+    data_policy: str = ""
+    topic: str = ""
+    bedlack_reference: BedlackRefInput = Field(default_factory=BedlackRefInput)
+    summary_stats: ReversalsSummaryStatsInput = Field(default_factory=ReversalsSummaryStatsInput)
+    individuals: list[ReversalIndividualInput] = Field(default_factory=list)
+    total_sources_collected: int = 0
+    disclaimer: str = ""
+
+
+# --- 3. Input models for Promising Treatments (output/promising_treatments.json — Dr. Bedlack / ST.A.R. / R.O.A.R.) ---
+
+
+class TreatmentSourceInput(BaseModel):
     title: str
     url: str
     source_type: str = ""
@@ -73,7 +128,7 @@ class ProgramOverviewInput(BaseModel):
     collaborations: list[str] = Field(default_factory=list)
 
 
-class ReversalEntryInput(BaseModel):
+class TreatmentEntryInput(BaseModel):
     id: str = ""
     label: str
     entry_type: str = ""
@@ -84,17 +139,17 @@ class ReversalEntryInput(BaseModel):
     clinical_validation_status: str = ""
     summary: str = ""
     evidence_excerpts: list[str] = Field(default_factory=list)
-    sources: list[ReversalSourceInput] = Field(default_factory=list)
+    sources: list[TreatmentSourceInput] = Field(default_factory=list)
 
 
-class ReversalsReportInput(BaseModel):
+class PromisingTreatmentsReportInput(BaseModel):
     schema_version: str = "1.0"
-    agent_name: str = "als_reversals"
+    agent_name: str = "promising_treatments"
     generated_at: str = "Unknown"
     data_policy: str = ""
     topic: str = ""
     program_overview: ProgramOverviewInput = Field(default_factory=ProgramOverviewInput)
-    reversals_overview: list[ReversalEntryInput] = Field(default_factory=list)
+    treatments_overview: list[TreatmentEntryInput] = Field(default_factory=list)
     clinical_trials: list[ClinicalTrialInput] = Field(default_factory=list)
     total_sources_collected: int = 0
     privacy_and_overlap_note: str = ""
@@ -115,18 +170,18 @@ CertaintyTier = Literal[
 
 
 class CorrelationSourceRef(BaseModel):
-    """Verified source reference originating from either the ALS Causes or ALS Reversals agent."""
+    """Verified source reference originating from ALS Causes, ALS Reversals, or Promising Treatments."""
 
     title: str
     url: str
-    origin_agent: Literal["als_causes", "als_reversals"]
+    origin_agent: Literal["als_causes", "als_reversals", "promising_treatments"]
     source_type: str = ""
     year: int | None = None
     identifier: str | None = None
 
 
 class CorrelationRankItem(BaseModel):
-    """A ranked correlation (rank 1 through 10) between an ALS probable cause and documented ALS reversals."""
+    """A ranked correlation (rank 1 through 10) across ALS Causes, HealingALS Reversals, and Promising Treatments."""
 
     rank: int = Field(ge=1, le=10)
     id: str
@@ -135,6 +190,7 @@ class CorrelationRankItem(BaseModel):
     intended_effect_on_reversal: str
     linked_cause: str
     linked_reversal: str
+    linked_treatment: str = ""
     substantiation: str
     evidence_certainty_level: str
     certainty_tier: CertaintyTier
@@ -144,9 +200,9 @@ class CorrelationRankItem(BaseModel):
 
 
 class CorrelationReport(BaseModel):
-    """Complete structured correlation report for downstream agents and end users."""
+    """Complete structured 3-source correlation report for downstream agents and end users."""
 
-    schema_version: str = "1.0"
+    schema_version: str = "2.0"
     agent_name: str = "correlation_analysis"
     generated_at: str = Field(
         default_factory=lambda: datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S UTC")
@@ -156,13 +212,16 @@ class CorrelationReport(BaseModel):
     data_policy: str = (
         "Strictly source-driven: no fabricated facts, patient records, or extra medical claims. "
         "All links, counts, and source references are drawn directly from the outputs of "
-        "als_causes (als_causes.json) and als_reversals (als_reversals.json)."
+        "als_causes (als_causes.json), als_reversals (als_reversals.json), and "
+        "promising_treatments (promising_treatments.json)."
     )
     methodology: str = (
-        "The Correlation Analysis agent cross-references the top 5 probable causes/risk factors of ALS "
-        "(als_causes) against documented ALS reversals, ST.A.R./R.O.A.R. cohorts, ALSUntangled cases, "
-        "peer-reviewed case reports, and ClinicalTrials.gov studies (als_reversals), ranking the top 10 "
-        "links in descending order of mechanistic overlap, cohort size, and clinical validation status."
+        "The Correlation Analysis agent cross-references three independent evidence streams: "
+        "(1) top probable causes & mechanisms of ALS (als_causes), "
+        "(2) documented individual ALS reversals and recovery approaches from HealingALS.org (als_reversals), and "
+        "(3) Dr. Richard Bedlack's ST.A.R./R.O.A.R./ALSUntangled cohorts and ClinicalTrials.gov studies "
+        "(promising_treatments), ranking the top 10 links in descending order of mechanistic overlap, "
+        "convergence across sources, and clinical validation status."
     )
     top_correlations: list[CorrelationRankItem] = Field(default_factory=list)
     global_limitations: list[str] = Field(default_factory=list)

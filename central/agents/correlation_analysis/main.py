@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""CLI entry point for the ALS Correlation Analysis Agent."""
+"""CLI entry point for the standalone 3-source ALS Correlation Analysis Agent."""
 
 from __future__ import annotations
 
@@ -9,7 +9,6 @@ from pathlib import Path
 
 from rich.console import Console
 
-# Ensure execution from any working directory on Windows, macOS, and Linux resolves package imports
 AGENT_DIR = Path(__file__).resolve().parent
 CENTRAL_ROOT = AGENT_DIR.parent.parent
 if str(CENTRAL_ROOT) not in sys.path:
@@ -23,8 +22,8 @@ from agents.correlation_analysis.exporter import render_terminal_summary  # noqa
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(
         description=(
-            "Correlates the outputs of the ALS Causes agent (probable causes of ALS) and the ALS Reversals "
-            "agent (documented ALS reversals) and writes a Top-10 ranking to "
+            "Correlates the outputs of ALS Causes, ALS Reversals (HealingALS), and Promising Treatments "
+            "(Dr. Bedlack / ST.A.R. / R.O.A.R. / ClinicalTrials) into a Top-10 ranking written to "
             "central/output/correlation_analysis.json and central/output/correlation_analysis.md."
         )
     )
@@ -44,7 +43,13 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         "--reversals-json",
         type=Path,
         default=None,
-        help="Optional override path for ALS Reversals JSON output.",
+        help="Optional override path for ALS Reversals (HealingALS) JSON output.",
+    )
+    parser.add_argument(
+        "--treatments-json",
+        type=Path,
+        default=None,
+        help="Optional override path for Promising Treatments (Bedlack) JSON output.",
     )
     parser.add_argument(
         "--json-output",
@@ -74,6 +79,7 @@ def main(argv: list[str] | None = None) -> int:
         instructions_path=args.instructions,
         causes_json_override=args.causes_json,
         reversals_json_override=args.reversals_json,
+        treatments_json_override=args.treatments_json,
         json_output_override=args.json_output,
         md_output_override=args.md_output,
     )

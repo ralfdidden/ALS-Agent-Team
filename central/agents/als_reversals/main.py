@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""CLI entry point for the ALS Reversals Research Agent."""
+"""CLI entry point for the ALS Reversals Research Agent (Primary Directory: HealingALS.org)."""
 
 from __future__ import annotations
 
@@ -9,7 +9,6 @@ from pathlib import Path
 
 from rich.console import Console
 
-# Ensure execution via `.venv/bin/python central/agents/als_reversals/main.py` always resolves package imports
 AGENT_DIR = Path(__file__).resolve().parent
 CENTRAL_ROOT = AGENT_DIR.parent.parent
 if str(CENTRAL_ROOT) not in sys.path:
@@ -30,28 +29,34 @@ DEFAULT_MD_PATH = CENTRAL_ROOT / "output" / "als_reversals.md"
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(
         description=(
-            "Searches live for documented ALS reversals, case reports, cohorts, and clinical trials "
-            "(with Dr. Richard Bedlack's Duke ST.A.R./R.O.A.R./ALSUntangled program as the primary registry) "
-            "and writes central/output/als_reversals.json and central/output/als_reversals.md."
+            "Fetches all individuals listed on healingals.org/als-reversals/ (with Dr. Richard Bedlack's "
+            "alsreversals.com as supplementary cross-reference), extracts each person's recovery approach "
+            "(or marks it unknown if not found online), and writes central/output/als_reversals.json and .md."
         )
     )
     parser.add_argument(
         "--instructions",
         type=Path,
         default=DEFAULT_INSTRUCTIONS_PATH,
-        help="Path to the instructions.md file (default: central/agents/als_reversals/instructions.md).",
+        help="Path to instructions.md (default: central/agents/als_reversals/instructions.md).",
     )
     parser.add_argument(
         "--json-output",
         type=Path,
         default=DEFAULT_JSON_PATH,
-        help="Output path for the JSON report (default: central/output/als_reversals.json).",
+        help="Output path for JSON report (default: central/output/als_reversals.json).",
     )
     parser.add_argument(
         "--md-output",
         type=Path,
         default=DEFAULT_MD_PATH,
-        help="Output path for the Markdown report (default: central/output/als_reversals.md).",
+        help="Output path for Markdown report (default: central/output/als_reversals.md).",
+    )
+    parser.add_argument(
+        "--max-web-lookups",
+        type=int,
+        default=None,
+        help="Optional override for maximum supplementary web searches for profiles missing approach details.",
     )
     parser.add_argument(
         "--quiet",
@@ -65,13 +70,16 @@ def main(argv: list[str] | None = None) -> int:
     args = parse_args(argv)
     console = Console(quiet=args.quiet)
 
-    agent = ALSReversalsAgent(instructions_path=args.instructions)
+    agent = ALSReversalsAgent(
+        instructions_path=args.instructions,
+        max_web_lookups_override=args.max_web_lookups,
+    )
     try:
         if args.quiet:
             report = agent.run()
         else:
             with console.status(
-                "[bold cyan]Starting ALS Reversals Research Agent...[/bold cyan]",
+                "[bold cyan]Starting ALS Reversals Agent (HealingALS.org)...[/bold cyan]",
                 spinner="dots",
             ) as status:
                 report = agent.run(

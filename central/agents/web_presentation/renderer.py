@@ -8,14 +8,15 @@ from datetime import datetime, timezone
 
 from .config import PresentationConfig
 from .models import (
+    ALSReversalsDirectoryData,
     CauseItem,
     CausesReportData,
     ClinicalTrialItem,
     CorrelationRankEntry,
     CorrelationReportData,
     DataGapNotice,
-    ReversalEntryItem,
-    ReversalsReportData,
+    PromisingTreatmentsReportData,
+    TreatmentEntryItem,
 )
 
 ENTRY_TYPE_LABELS: dict[str, str] = {
@@ -256,24 +257,193 @@ def _render_cause_card(cause: CauseItem, search_blob: str) -> str:
     """
 
 
-def _render_reversals_section(reversals_data: ReversalsReportData | None) -> str:
+def _render_healingals_reversals_section(reversals_data: ALSReversalsDirectoryData | None) -> str:
     if reversals_data is None:
         return """
-        <section id="reversals" class="domain-section domain-reversals" data-section="reversals">
-          <div class="section-banner reversals-banner">
-            <span class="section-kicker">ALS Reversals · Case Reports &amp; Cohorts</span>
-            <h2>Documented ALS Reversals</h2>
+        <section id="reversals" class="domain-section domain-healingals" data-section="reversals">
+          <div class="section-banner healingals-banner">
+            <span class="section-kicker">ALS Reversals · HealingALS Individual Directory</span>
+            <h2>Documented Individual ALS Reversals (HealingALS.org)</h2>
           </div>
           <div class="callout callout-warn">
             <strong>Source file unavailable:</strong> The output file from the ALS Reversals agent could not be loaded.
-            First run <code>.venv/bin/python central/agents/als_reversals/main.py</code>
-            (or on Windows: <code>.venv\\Scripts\\python.exe central\\agents\\als_reversals\\main.py</code>).
+            First run <code>.venv/bin/python central/agents/als_reversals/main.py</code>.
           </div>
         </section>
         """
 
-    entries = reversals_data.reversals_overview
-    po = reversals_data.program_overview
+    stats = reversals_data.summary_stats
+    bedlack = reversals_data.bedlack_reference
+    individuals = reversals_data.individuals
+
+    bedlack_badge = (
+        f'<strong>{bedlack.confirmed_reversals_count}</strong> medically confirmed reversals'
+        if bedlack.confirmed_reversals_count is not None
+        else "<strong>Live count unavailable</strong>"
+    )
+    bedlack_callout = f"""
+    <div class="callout callout-emerald">
+      <strong>Primary directory &amp; Dr. Richard Bedlack cross-reference:</strong>
+      The individual table below is sourced directly from
+      <a href="{_e(reversals_data.primary_source_url)}" target="_blank" rel="noopener noreferrer">healingals.org/als-reversals/ ↗</a>
+      (<strong>{stats.total_individuals}</strong> individuals: <strong>{stats.approach_known_count}</strong> with documented recovery approach,
+      <strong>{stats.approach_unknown_count}</strong> unknown / not found online).
+      As a supplementary registry reference, Dr. Richard Bedlack's Duke ST.A.R. program
+      (<a href="{_e(bedlack.registry_url)}" target="_blank" rel="noopener noreferrer">alsreversals.com ↗</a>)
+      currently tracks {bedlack_badge} under HIPAA privacy protections. Do not sum these two counts (individuals may overlap).
+    </div>
+    """
+
+    themes_strip = ""
+    if stats.theme_counts:
+        theme_chips = "".join(
+            f'<span class="chip chip-emerald">{_e(theme)} ({cnt})</span>'
+            for theme, cnt in stats.theme_counts.items()
+        )
+        themes_strip = f"""
+        <div class="program-strip">
+          <span class="strip-label">Most frequently reported recovery approach themes (HealingALS):</span>
+          <div class="chip-list">{theme_chips}</div>
+        </div>
+        """
+
+    cat_buttons = [
+        f'<button type="button" class="filter-pill active" data-healingals-filter="all">All ({len(individuals)})</button>',
+        f'<button type="button" class="filter-pill" data-healingals-filter="known">Approach Known ({stats.approach_known_count})</button>',
+        f'<button type="button" class="filter-pill" data-healingals-filter="unknown">Unknown Approach ({stats.approach_unknown_count})</button>',
+    ]
+    for cat_name, cat_count in stats.by_category.items():
+        cat_slug = re.sub(r"[^a-z0-9]+", "_", cat_name.lower()).strip("_")
+        cat_buttons.append(
+            f'<button type="button" class="filter-pill" data-healingals-filter="cat_{_e(cat_slug)}">'
+            f"{_e(cat_name)} ({cat_count})</button>"
+        )
+
+    rows_html: list[str] = []
+    for idx, person in enumerate(individuals, start=1):
+        cat_slug = re.sub(r"[^a-z0-9]+", "_", person.category.lower()).strip("_")
+        known_flag = "known" if person.approach_known else "unknown"
+        row_cls = "" if person.approach_known else "row-unspecified"
+
+        bedlack_tag = (
+            f' <span class="badge badge-blue">{_e(person.bedlack_case_number)}</span>'
+            if person.bedlack_case_number
+            else ""
+        )
+        if person.approach_known:
+            approach_cell = f"{_e(person.recovery_approach)}"
+            if person.source_origin == "Public web search":
+                approach_cell += ' <span class="badge badge-outline">via web search</span>'
+        else:
+            approach_cell = f'<span class="badge badge-amber">{_e(person.recovery_approach)}</span>'
+
+        if person.approach_themes:
+            themes_cell = "".join(
+                f'<span class="chip chip-small">{_e(t)}</span>' for t in person.approach_themes
+            )
+        else:
+            themes_cell = '<span class="muted">Unknown</span>'
+
+        source_links = [
+            f'<a href="{_e(person.source_url)}" target="_blank" rel="noopener noreferrer">HealingALS ↗</a>'
+        ]
+        for extra_src in person.additional_sources[:2]:
+            source_links.append(
+                f'<a href="{_e(extra_src.url)}" target="_blank" rel="noopener noreferrer">{_e(extra_src.domain or "Web")} ↗</a>'
+            )
+
+        search_blob = " ".join(
+            [
+                person.name,
+                person.category,
+                person.diagnosis_info,
+                person.recovery_approach,
+                *person.approach_themes,
+                person.bedlack_case_number or "",
+            ]
+        ).lower()
+
+        rows_html.append(
+            f"""
+            <tr data-healingals-item data-cat="cat_{_e(cat_slug)}" data-known="{known_flag}" data-search="{_e(search_blob)}" class="{row_cls}">
+              <td class="col-center">{idx}</td>
+              <td class="col-title"><strong>{_e(person.name)}</strong>{bedlack_tag}</td>
+              <td><span class="badge badge-emerald">{_e(person.category)}</span></td>
+              <td class="col-counts">{_e(person.diagnosis_info)}</td>
+              <td class="col-approach">{approach_cell}</td>
+              <td class="col-themes"><div class="chip-list">{themes_cell}</div></td>
+              <td class="col-counts">{'<br/>'.join(source_links)}</td>
+            </tr>
+            """
+        )
+
+    return f"""
+    <section id="reversals" class="domain-section domain-healingals" data-section="reversals">
+      <div class="section-banner healingals-banner">
+        <div>
+          <span class="section-kicker">ALS Reversals · HealingALS.org Individual Directory</span>
+          <h2>{_e(reversals_data.topic)}</h2>
+          <p class="section-meta">
+            Report generated: <strong>{_e(reversals_data.generated_at)}</strong> ·
+            Total individuals: <strong>{stats.total_individuals}</strong> ·
+            Documented approach: <strong>{stats.approach_known_count}</strong> ·
+            Unknown: <strong>{stats.approach_unknown_count}</strong>
+          </p>
+        </div>
+      </div>
+
+      {bedlack_callout}
+      {themes_strip}
+
+      <div class="toolbar">
+        <div class="filter-group" role="group" aria-label="Filter HealingALS reversals">
+          {''.join(cat_buttons)}
+        </div>
+        <div class="search-box">
+          <input type="search" id="healingals-search" placeholder="Search by name, diet, detox, amalgam, Lyme, mindset..." aria-label="Search ALS reversals" />
+        </div>
+      </div>
+
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>Name</th>
+              <th>Category</th>
+              <th>Diagnosis</th>
+              <th>Documented Approach for Recovery</th>
+              <th>Themes</th>
+              <th>Source</th>
+            </tr>
+          </thead>
+          <tbody>
+            {''.join(rows_html) if rows_html else '<tr><td colspan="7" class="empty-cell">No individuals loaded.</td></tr>'}
+          </tbody>
+        </table>
+      </div>
+      <p class="empty-filter-msg" id="healingals-empty" hidden>No individuals match the active filter.</p>
+    </section>
+    """
+
+
+def _render_treatments_section(treatments_data: PromisingTreatmentsReportData | None) -> str:
+    if treatments_data is None:
+        return """
+        <section id="treatments" class="domain-section domain-reversals" data-section="treatments">
+          <div class="section-banner reversals-banner">
+            <span class="section-kicker">Promising Treatments · Dr. Bedlack / ST.A.R. / R.O.A.R. / ALSUntangled</span>
+            <h2>Promising Treatments, Supplements &amp; Clinical Studies</h2>
+          </div>
+          <div class="callout callout-warn">
+            <strong>Source file unavailable:</strong> The output file from the Promising Treatments agent could not be loaded.
+            First run <code>.venv/bin/python central/agents/promising_treatments/main.py</code>.
+          </div>
+        </section>
+        """
+
+    entries = treatments_data.treatments_overview
+    po = treatments_data.program_overview
 
     count_indiv = sum(1 for e in entries if e.entry_type == "individual_case")
     count_cohort = sum(1 for e in entries if e.entry_type == "clustered_cohort")
@@ -301,10 +471,10 @@ def _render_reversals_section(reversals_data: ReversalsReportData | None) -> str
         """
 
     privacy_banner = ""
-    if reversals_data.privacy_and_overlap_note:
+    if treatments_data.privacy_and_overlap_note:
         privacy_banner = f"""
         <div class="callout callout-info">
-          <strong>Privacy &amp; overlapping cohorts:</strong> {_e(reversals_data.privacy_and_overlap_note)}
+          <strong>Privacy &amp; overlapping cohorts:</strong> {_e(treatments_data.privacy_and_overlap_note)}
         </div>
         """
 
@@ -356,15 +526,15 @@ def _render_reversals_section(reversals_data: ReversalsReportData | None) -> str
         cards_html.append(_render_reversal_card(idx, entry, type_label, is_unspecified, search_blob))
 
     return f"""
-    <section id="reversals" class="domain-section domain-reversals" data-section="reversals">
+    <section id="treatments" class="domain-section domain-reversals" data-section="treatments">
       <div class="section-banner reversals-banner">
         <div>
-          <span class="section-kicker">ALS Reversals · Case Reports &amp; Cohorts</span>
-          <h2>{_e(reversals_data.topic)}</h2>
+          <span class="section-kicker">Promising Treatments · Dr. Bedlack / ST.A.R. / R.O.A.R. / ALSUntangled</span>
+          <h2>{_e(treatments_data.topic)}</h2>
           <p class="section-meta">
-            Report generated: <strong>{_e(reversals_data.generated_at)}</strong> ·
+            Report generated: <strong>{_e(treatments_data.generated_at)}</strong> ·
             Official registry: {confirmed_badge} ·
-            Sources consulted: <strong>{reversals_data.total_sources_collected}</strong>
+            Sources consulted: <strong>{treatments_data.total_sources_collected}</strong>
           </p>
         </div>
       </div>
@@ -411,7 +581,7 @@ def _render_reversals_section(reversals_data: ReversalsReportData | None) -> str
 
 def _render_reversal_card(
     idx: int,
-    entry: ReversalEntryItem,
+    entry: TreatmentEntryItem,
     type_label: str,
     is_unspecified: bool,
     search_blob: str,
@@ -552,6 +722,7 @@ def _render_correlations_section(correlations_data: CorrelationReportData | None
                 item.intended_effect_on_reversal,
                 item.linked_cause,
                 item.linked_reversal,
+                item.linked_treatment,
                 item.substantiation,
                 item.evidence_certainty_level,
                 *item.missing_or_hypothetical_notes,
@@ -592,12 +763,12 @@ def _render_correlations_section(correlations_data: CorrelationReportData | None
     <section id="correlations" class="domain-section domain-correlations" data-section="correlations">
       <div class="section-banner correlations-banner">
         <div>
-          <span class="section-kicker">Correlation Analysis · Causes ↔ Recovery</span>
-          <h2>Top-{len(items)} Links Between ALS Causes and Documented Reversals</h2>
+          <span class="section-kicker">Correlation Analysis · 3-Source Synthesis</span>
+          <h2>Top-{len(items)} Correlations Across ALS Causes, ALS Reversals &amp; Promising Treatments</h2>
           <p class="section-meta">
             Report generated: <strong>{_e(correlations_data.generated_at)}</strong> ·
             Ranked by plausibility (1 to {len(items)}) ·
-            Sources: <strong>als_causes.json</strong> &amp; <strong>als_reversals.json</strong>
+            Sources: <strong>als_causes.json</strong>, <strong>als_reversals.json</strong> &amp; <strong>promising_treatments.json</strong>
           </p>
         </div>
       </div>
@@ -666,9 +837,12 @@ def _render_correlation_card(
     if item.sources:
         src_items = []
         for src in item.sources:
-            is_causes = src.origin_agent == "als_causes"
-            origin_label = "ALS Causes" if is_causes else "ALS Reversals"
-            origin_cls = "src-tag-teal" if is_causes else "src-tag-blue"
+            if src.origin_agent == "als_causes":
+                origin_label, origin_cls = "ALS Causes", "src-tag-teal"
+            elif src.origin_agent == "als_reversals":
+                origin_label, origin_cls = "ALS Reversals (HealingALS)", "src-tag-emerald"
+            else:
+                origin_label, origin_cls = "Promising Treatments (Bedlack)", "src-tag-blue"
             yr = f" ({src.year})" if src.year else ""
             ident = f' <code class="id-code">{_e(src.identifier)}</code>' if src.identifier else ""
             src_items.append(
@@ -696,14 +870,18 @@ def _render_correlation_card(
       </header>
 
       <div class="card-body">
-        <div class="two-col">
+        <div class="three-col">
           <div class="card-block">
-            <h4>Linked ALS Cause</h4>
+            <h4>1. Linked ALS Cause</h4>
             <p>{_e(item.linked_cause) or '<span class="muted">Not linked.</span>'}</p>
           </div>
           <div class="card-block">
-            <h4>Linked ALS Reversal</h4>
+            <h4>2. Linked ALS Reversals (HealingALS)</h4>
             <p>{_e(item.linked_reversal) or '<span class="muted">Not linked.</span>'}</p>
+          </div>
+          <div class="card-block">
+            <h4>3. Linked Promising Treatments (Bedlack)</h4>
+            <p>{_e(item.linked_treatment) or '<span class="muted">Not linked.</span>'}</p>
           </div>
         </div>
 
@@ -713,7 +891,7 @@ def _render_correlation_card(
         </div>
 
         <div class="card-block">
-          <h4>Substantiation from Both Source Files</h4>
+          <h4>3-Source Substantiation</h4>
           <p>{_e(item.substantiation)}</p>
         </div>
 
@@ -754,12 +932,12 @@ def _render_trials_section(trials: list[ClinicalTrialItem]) -> str:
         )
 
     return f"""
-    <section id="trials" class="domain-section domain-trials" data-section="reversals">
+    <section id="trials" class="domain-section domain-trials" data-section="treatments">
       <div class="section-banner trials-banner">
         <div>
-          <span class="section-kicker">ALS Reversals · ClinicalTrials.gov</span>
-          <h2>Registered ALS Reversal Studies</h2>
-          <p class="section-meta">Directly from the reversals source file ({len(trials)} registered studies)</p>
+          <span class="section-kicker">Promising Treatments · ClinicalTrials.gov</span>
+          <h2>Registered ALS Reversal &amp; Promising Treatment Studies</h2>
+          <p class="section-meta">Directly from the promising treatments source file ({len(trials)} registered studies)</p>
         </div>
       </div>
       <div class="table-wrap">
@@ -784,7 +962,8 @@ def _render_trials_section(trials: list[ClinicalTrialItem]) -> str:
 def _render_transparency_section(
     config: PresentationConfig,
     causes_data: CausesReportData | None,
-    reversals_data: ReversalsReportData | None,
+    reversals_data: ALSReversalsDirectoryData | None,
+    treatments_data: PromisingTreatmentsReportData | None,
     correlations_data: CorrelationReportData | None,
     gaps: list[DataGapNotice],
 ) -> str:
@@ -799,13 +978,17 @@ def _render_transparency_section(
 
     disclaimers: list[str] = []
     if reversals_data and reversals_data.data_policy:
-        disclaimers.append(f"<p><strong>Data Policy (ALS Reversals):</strong> {_e(reversals_data.data_policy)}</p>")
+        disclaimers.append(f"<p><strong>Data Policy (ALS Reversals / HealingALS):</strong> {_e(reversals_data.data_policy)}</p>")
+    if treatments_data and treatments_data.data_policy:
+        disclaimers.append(f"<p><strong>Data Policy (Promising Treatments / Bedlack):</strong> {_e(treatments_data.data_policy)}</p>")
     if correlations_data and correlations_data.data_policy:
         disclaimers.append(f"<p><strong>Data Policy (Correlation Analysis):</strong> {_e(correlations_data.data_policy)}</p>")
     if causes_data and causes_data.disclaimer:
         disclaimers.append(f"<p><strong>ALS Causes Disclaimer:</strong> {_e(causes_data.disclaimer)}</p>")
     if reversals_data and reversals_data.disclaimer:
         disclaimers.append(f"<p><strong>ALS Reversals Disclaimer:</strong> {_e(reversals_data.disclaimer)}</p>")
+    if treatments_data and treatments_data.disclaimer:
+        disclaimers.append(f"<p><strong>Promising Treatments Disclaimer:</strong> {_e(treatments_data.disclaimer)}</p>")
     if correlations_data and correlations_data.disclaimer:
         disclaimers.append(f"<p><strong>Correlation Analysis Disclaimer:</strong> {_e(correlations_data.disclaimer)}</p>")
 
@@ -814,15 +997,15 @@ def _render_transparency_section(
         lim_items = "".join(f"<li>{_e(lim)}</li>" for lim in correlations_data.global_limitations)
         limitations_html = f"""
         <div class="info-card" style="margin-top: 1.1rem;">
-          <h3>Overarching Limitations from Correlation Analysis</h3>
+          <h3>Overarching Limitations from 3-Source Correlation Analysis</h3>
           <ul class="gap-list">{lim_items}</ul>
         </div>
         """
 
     all_sources_details = ""
-    if reversals_data and reversals_data.all_verified_sources:
+    if treatments_data and treatments_data.all_verified_sources:
         items = []
-        for src in reversals_data.all_verified_sources:
+        for src in treatments_data.all_verified_sources:
             yr = f" ({src.year})" if src.year else ""
             ident = f' <code class="id-code">{_e(src.identifier)}</code>' if src.identifier else ""
             items.append(
@@ -832,7 +1015,7 @@ def _render_transparency_section(
             )
         all_sources_details = f"""
         <details class="sources-accordion">
-          <summary>View complete ALS Reversals source list ({len(reversals_data.all_verified_sources)} sources)</summary>
+          <summary>View complete Promising Treatments (Bedlack / PubMed / ClinicalTrials) source list ({len(treatments_data.all_verified_sources)} sources)</summary>
           <ul class="source-list">{''.join(items)}</ul>
         </details>
         """
@@ -844,7 +1027,7 @@ def _render_transparency_section(
           <span class="section-kicker">Transparency &amp; Source Provenance</span>
           <h2>Data Gaps, Limitations, and Medical Disclaimer</h2>
           <p class="section-meta">
-            This page adds no extra medical claims beyond the verified outputs of ALS Causes, ALS Reversals, and Correlation Analysis.
+            This page adds no extra medical claims beyond the verified outputs of ALS Causes, ALS Reversals (HealingALS), Promising Treatments (Dr. Bedlack), and Correlation Analysis.
           </p>
         </div>
       </div>
@@ -860,9 +1043,10 @@ def _render_transparency_section(
           {''.join(disclaimers) or '<p class="muted">No additional disclaimer recorded in the source files.</p>'}
           <div class="provenance-box">
             <div><strong>Instructions file:</strong> <code>{_e(config.instructions_path.name)}</code></div>
-            <div><strong>ALS Causes input:</strong> <code>{_e(config.causes_json_path.name)}</code> ({'loaded' if causes_data else 'missing'})</div>
-            <div><strong>ALS Reversals input:</strong> <code>{_e(config.reversals_json_path.name)}</code> ({'loaded' if reversals_data else 'missing'})</div>
-            <div><strong>Correlation Analysis input:</strong> <code>{_e(config.correlations_json_path.name)}</code> ({'loaded' if correlations_data else 'missing'})</div>
+            <div><strong>1. ALS Causes input:</strong> <code>{_e(config.causes_json_path.name)}</code> ({'loaded' if causes_data else 'missing'})</div>
+            <div><strong>2. ALS Reversals input:</strong> <code>{_e(config.reversals_json_path.name)}</code> ({'loaded' if reversals_data else 'missing'})</div>
+            <div><strong>3. Promising Treatments input:</strong> <code>{_e(config.treatments_json_path.name)}</code> ({'loaded' if treatments_data else 'missing'})</div>
+            <div><strong>4. Correlation Analysis input:</strong> <code>{_e(config.correlations_json_path.name)}</code> ({'loaded' if correlations_data else 'missing'})</div>
           </div>
         </div>
       </div>
@@ -876,32 +1060,40 @@ def _render_transparency_section(
 def render_html_page(
     config: PresentationConfig,
     causes_data: CausesReportData | None,
-    reversals_data: ReversalsReportData | None,
+    reversals_data: ALSReversalsDirectoryData | None,
+    treatments_data: PromisingTreatmentsReportData | None,
     correlations_data: CorrelationReportData | None,
     gaps: list[DataGapNotice],
 ) -> str:
-    """Build the complete self-contained HTML5 page from the loaded source reports."""
+    """Build the complete self-contained HTML5 page from all four loaded source reports."""
     built_at = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
 
     causes_count = len(causes_data.top_causes) if causes_data else 0
     causes_sources_total = (
         causes_data.total_web_sources + causes_data.total_scientific_sources if causes_data else 0
     )
-    confirmed_reversals = (
-        str(reversals_data.program_overview.confirmed_reversals_count)
-        if reversals_data and reversals_data.program_overview.confirmed_reversals_count is not None
-        else "Unknown"
+    healingals_total = reversals_data.summary_stats.total_individuals if reversals_data else 0
+    healingals_known = reversals_data.summary_stats.approach_known_count if reversals_data else 0
+    confirmed_bedlack = (
+        str(treatments_data.program_overview.confirmed_reversals_count)
+        if treatments_data and treatments_data.program_overview.confirmed_reversals_count is not None
+        else (
+            str(reversals_data.bedlack_reference.confirmed_reversals_count)
+            if reversals_data and reversals_data.bedlack_reference.confirmed_reversals_count is not None
+            else "Unknown"
+        )
     )
-    reversals_entries_count = len(reversals_data.reversals_overview) if reversals_data else 0
+    treatments_entries_count = len(treatments_data.treatments_overview) if treatments_data else 0
     correlations_count = len(correlations_data.top_correlations) if correlations_data else 0
-    trials_count = len(reversals_data.clinical_trials) if reversals_data else 0
+    trials_count = len(treatments_data.clinical_trials) if treatments_data else 0
 
     causes_html = _render_causes_section(causes_data)
-    reversals_html = _render_reversals_section(reversals_data)
+    reversals_html = _render_healingals_reversals_section(reversals_data)
+    treatments_html = _render_treatments_section(treatments_data)
     correlations_html = _render_correlations_section(correlations_data)
-    trials_html = _render_trials_section(reversals_data.clinical_trials if reversals_data else [])
+    trials_html = _render_trials_section(treatments_data.clinical_trials if treatments_data else [])
     transparency_html = _render_transparency_section(
-        config, causes_data, reversals_data, correlations_data, gaps
+        config, causes_data, reversals_data, treatments_data, correlations_data, gaps
     )
 
     return f"""<!DOCTYPE html>
@@ -1524,6 +1716,50 @@ def render_html_page(
       body {{ background: #ffffff; }}
       .detail-card, .table-wrap, .info-card {{ box-shadow: none; break-inside: avoid; }}
     }}
+
+    /* Emerald accent styles for ALS Reversals (HealingALS Directory) */
+    .healingals-banner {{
+      border-left: 5px solid #047857;
+      background: linear-gradient(135deg, #ecfdf5 0%, #ffffff 100%);
+    }}
+    .healingals-banner .section-kicker {{ color: #047857; }}
+    .callout-emerald {{
+      background: #ecfdf5;
+      border-left: 4px solid #047857;
+      color: #064e3b;
+    }}
+    .badge-emerald {{
+      background: #d1fae5;
+      color: #065f46;
+      border: 1px solid #a7f3d0;
+    }}
+    .chip-emerald {{
+      background: #ecfdf5;
+      color: #065f46;
+      border: 1px solid #a7f3d0;
+    }}
+    .chip-small {{
+      font-size: 0.72rem;
+      padding: 0.14rem 0.45rem;
+    }}
+    .src-tag-emerald {{
+      background: #d1fae5;
+      color: #065f46;
+    }}
+    .three-col {{
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 0.9rem;
+    }}
+    .col-approach {{
+      min-width: 260px;
+      max-width: 480px;
+      line-height: 1.48;
+      font-size: 0.87rem;
+    }}
+    .col-themes {{
+      min-width: 150px;
+    }}
   </style>
 </head>
 <body>
@@ -1532,14 +1768,16 @@ def render_html_page(
       <div class="brand">ALS-Agent-Team · Research Overview</div>
       <div class="view-switcher" role="group" aria-label="Show section">
         <button type="button" class="view-btn active" data-view="all">Show All</button>
-        <button type="button" class="view-btn" data-view="causes">Causes Only</button>
-        <button type="button" class="view-btn" data-view="reversals">Reversals Only</button>
-        <button type="button" class="view-btn" data-view="correlations">Correlations Only</button>
+        <button type="button" class="view-btn" data-view="causes">Causes</button>
+        <button type="button" class="view-btn" data-view="reversals">ALS Reversals</button>
+        <button type="button" class="view-btn" data-view="treatments">Promising Treatments</button>
+        <button type="button" class="view-btn" data-view="correlations">Correlations</button>
       </div>
       <div class="nav-links">
         <a href="#causes">Causes</a>
-        <a href="#reversals">Reversals</a>
-        <a href="#correlations">Top-10 Correlations</a>
+        <a href="#reversals">ALS Reversals</a>
+        <a href="#treatments">Treatments</a>
+        <a href="#correlations">Correlations</a>
         <a href="#trials">Trials</a>
         <a href="#transparency">Gaps &amp; Sources</a>
       </div>
@@ -1548,7 +1786,7 @@ def render_html_page(
 
   <main class="container">
     <header class="hero">
-      <span class="hero-tag">Combined source-driven report · No extra medical claims</span>
+      <span class="hero-tag">Combined 4-agent source-driven report · No extra medical claims</span>
       <h1>{_e(config.page_title)}</h1>
       <p>{_e(config.page_subtitle)}</p>
 
@@ -1559,43 +1797,39 @@ def render_html_page(
           <div class="kpi-sub">{causes_sources_total} sources consulted</div>
         </div>
         <div class="kpi-card">
-          <div class="kpi-label">Confirmed ALS Reversals</div>
-          <div class="kpi-value">{_e(confirmed_reversals)}</div>
-          <div class="kpi-sub">Primary registry via alsreversals.com</div>
+          <div class="kpi-label">HealingALS Reversals</div>
+          <div class="kpi-value">{healingals_total}</div>
+          <div class="kpi-sub">{healingals_known} with documented approach</div>
         </div>
         <div class="kpi-card">
-          <div class="kpi-label">Case &amp; Cohort Groups</div>
-          <div class="kpi-value">{reversals_entries_count}</div>
-          <div class="kpi-sub">Includes explicitly non-public dossiers</div>
+          <div class="kpi-label">Bedlack ST.A.R. Registry</div>
+          <div class="kpi-value">{_e(confirmed_bedlack)}</div>
+          <div class="kpi-sub">{treatments_entries_count} cohorts/cases · {trials_count} trials</div>
         </div>
         <div class="kpi-card">
-          <div class="kpi-label">Recovery Correlations</div>
+          <div class="kpi-label">3-Source Correlations</div>
           <div class="kpi-value">Top {correlations_count}</div>
-          <div class="kpi-sub">Ranked by plausibility</div>
-        </div>
-        <div class="kpi-card">
-          <div class="kpi-label">ClinicalTrials.gov Studies</div>
-          <div class="kpi-value">{trials_count}</div>
-          <div class="kpi-sub">ST.A.R., R.O.A.R. &amp; reversal trials</div>
+          <div class="kpi-sub">Causes ↔ Reversals ↔ Treatments</div>
         </div>
       </div>
     </header>
 
     {causes_html}
     {reversals_html}
+    {treatments_html}
     {correlations_html}
     {trials_html}
     {transparency_html}
 
     <footer>
       <span>Generated by <strong>central/agents/web_presentation</strong> on {_e(built_at)}</span>
-      <span>Strictly based on <code>central/output/als_causes.json</code>, <code>central/output/als_reversals.json</code>, and <code>central/output/correlation_analysis.json</code></span>
+      <span>Strictly based on <code>als_causes.json</code>, <code>als_reversals.json</code>, <code>promising_treatments.json</code>, and <code>correlation_analysis.json</code></span>
     </footer>
   </main>
 
   <script>
     (function () {{
-      // 1. Main view switcher (Show All / Causes Only / Reversals Only / Correlations Only)
+      // 1. Main view switcher
       const viewButtons = document.querySelectorAll('[data-view]');
       const sections = document.querySelectorAll('[data-section]');
       viewButtons.forEach((btn) => {{
@@ -1609,7 +1843,7 @@ def render_html_page(
         }});
       }});
 
-      // 2. Filter causes by evidence strength + search term
+      // 2. Filter causes
       let activeCauseFilter = 'all';
       const causeButtons = document.querySelectorAll('[data-cause-filter]');
       const causeSearch = document.getElementById('cause-search');
@@ -1640,7 +1874,44 @@ def render_html_page(
       }});
       if (causeSearch) causeSearch.addEventListener('input', applyCauseFilters);
 
-      // 3. Filter reversals by entry type + search term
+      // 3. Filter HealingALS reversals table
+      let activeHealingFilter = 'all';
+      const healingButtons = document.querySelectorAll('[data-healingals-filter]');
+      const healingSearch = document.getElementById('healingals-search');
+      const healingItems = document.querySelectorAll('[data-healingals-item]');
+      const healingEmpty = document.getElementById('healingals-empty');
+
+      function applyHealingFilters() {{
+        const q = (healingSearch ? healingSearch.value : '').trim().toLowerCase();
+        let visibleRows = 0;
+        healingItems.forEach((el) => {{
+          const cat = el.getAttribute('data-cat') || '';
+          const known = el.getAttribute('data-known') || '';
+          const haystack = el.getAttribute('data-search') || '';
+          let matchesPill = true;
+          if (activeHealingFilter === 'known' || activeHealingFilter === 'unknown') {{
+            matchesPill = known === activeHealingFilter;
+          }} else if (activeHealingFilter !== 'all') {{
+            matchesPill = cat === activeHealingFilter;
+          }}
+          const matchesQuery = !q || haystack.includes(q);
+          const show = matchesPill && matchesQuery;
+          el.hidden = !show;
+          if (show) visibleRows += 1;
+        }});
+        if (healingEmpty) healingEmpty.hidden = visibleRows > 0;
+      }}
+
+      healingButtons.forEach((btn) => {{
+        btn.addEventListener('click', () => {{
+          activeHealingFilter = btn.getAttribute('data-healingals-filter') || 'all';
+          healingButtons.forEach((b) => b.classList.toggle('active', b === btn));
+          applyHealingFilters();
+        }});
+      }});
+      if (healingSearch) healingSearch.addEventListener('input', applyHealingFilters);
+
+      // 4. Filter promising treatments (Bedlack / ST.A.R. / R.O.A.R.)
       let activeReversalFilter = 'all';
       const reversalButtons = document.querySelectorAll('[data-reversal-filter]');
       const reversalSearch = document.getElementById('reversal-search');
@@ -1671,7 +1942,7 @@ def render_html_page(
       }});
       if (reversalSearch) reversalSearch.addEventListener('input', applyReversalFilters);
 
-      // 4. Filter correlations by certainty tier + search term
+      // 5. Filter correlations
       let activeCorrFilter = 'all';
       const corrButtons = document.querySelectorAll('[data-correlation-filter]');
       const corrSearch = document.getElementById('correlation-search');
