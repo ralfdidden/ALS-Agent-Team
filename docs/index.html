@@ -662,6 +662,20 @@
     .col-themes {
       min-width: 150px;
     }
+    a.kpi-card {
+      display: block;
+      text-decoration: none;
+      color: inherit;
+      cursor: pointer;
+      transition: transform 0.16s ease, background 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease;
+    }
+    a.kpi-card:hover, a.kpi-card:focus-visible {
+      transform: translateY(-2px);
+      background: rgba(255, 255, 255, 0.16);
+      border-color: rgba(255, 255, 255, 0.38);
+      box-shadow: 0 8px 20px rgba(0, 0, 0, 0.18);
+      outline: none;
+    }
   </style>
 </head>
 <body>
@@ -693,26 +707,26 @@
       <p>Combined summary of probable ALS causes, HealingALS individual reversals &amp; recovery approaches, Dr. Bedlack promising treatments &amp; clinical trials, and 3-source Top-10 correlations — strictly based on verified source files.</p>
 
       <div class="kpi-grid">
-        <div class="kpi-card">
+        <a class="kpi-card" href="#causes" data-kpi-target="causes">
           <div class="kpi-label">Probable Causes</div>
           <div class="kpi-value">Top 5</div>
-          <div class="kpi-sub">24 sources consulted</div>
-        </div>
-        <div class="kpi-card">
+          <div class="kpi-sub">32 sources consulted</div>
+        </a>
+        <a class="kpi-card" href="#reversals" data-kpi-target="reversals">
           <div class="kpi-label">HealingALS Reversals</div>
           <div class="kpi-value">65</div>
           <div class="kpi-sub">41 with documented approach</div>
-        </div>
-        <div class="kpi-card">
+        </a>
+        <a class="kpi-card" href="#treatments" data-kpi-target="treatments">
           <div class="kpi-label">Bedlack ST.A.R. Registry</div>
           <div class="kpi-value">66</div>
           <div class="kpi-sub">8 cohorts/cases · 5 trials</div>
-        </div>
-        <div class="kpi-card">
+        </a>
+        <a class="kpi-card" href="#correlations" data-kpi-target="correlations">
           <div class="kpi-label">3-Source Correlations</div>
           <div class="kpi-value">Top 10</div>
           <div class="kpi-sub">Causes ↔ Reversals ↔ Treatments</div>
-        </div>
+        </a>
       </div>
     </header>
 
@@ -733,7 +747,7 @@
 
       <div class="toolbar">
         <div class="filter-group" role="group" aria-label="Filter causes by evidence strength">
-          <button type="button" class="filter-pill active" data-cause-filter="all">All causes (5)</button><button type="button" class="filter-pill" data-cause-filter="strongly supported">Strongly supported (1)</button><button type="button" class="filter-pill" data-cause-filter="moderate to strong">Moderate to strong (3)</button><button type="button" class="filter-pill" data-cause-filter="under investigation / exploratory">Under investigation / exploratory (1)</button>
+          <button type="button" class="filter-pill active" data-cause-filter="all">All causes (5)</button><button type="button" class="filter-pill" data-cause-filter="strongly supported">Strongly supported (3)</button><button type="button" class="filter-pill" data-cause-filter="moderate to strong">Moderate to strong (2)</button>
         </div>
         <div class="search-box">
           <input type="search" id="cause-search" placeholder="Search by cause, gene, or mechanism..." aria-label="Search causes" />
@@ -772,6 +786,20 @@
               <td class="col-rank"><span class="rank-badge">#2</span></td>
               <td class="col-title"><a href="#cause-2">Oxidative Stress and Mitochondrial Dysfunction</a></td>
               <td><span class="badge badge-teal">Metabolic / Cellular</span></td>
+              <td><span class="badge badge-neutral">Strongly supported</span></td>
+              <td class="col-score">
+                <div class="score-wrap">
+                  <span class="score-num">42.6</span>
+                  <div class="score-bar"><div class="score-fill" style="width:29%"></div></div>
+                </div>
+              </td>
+              <td class="col-counts">2 web / 5 lit.</td>
+            </tr>
+            
+            <tr data-cause-item data-strength="moderate to strong" data-search="glutamate excitotoxicity (neuronal overstimulation) neurochemical moderate to strong an excess of the neurotransmitter glutamate around motor neurons causes prolonged overstimulation and cellular injury; this pathway is also the target of the drug riluzole. reduced glutamate reuptake (including via the astrocytic eaat2 transporter) triggers excessive calcium influx into motor neurons and ultimately cell death. excess glutamate excitotoxicity riluzole mechanism eaat2 / glt-1 transporter calcium dysregulation">
+              <td class="col-rank"><span class="rank-badge">#4</span></td>
+              <td class="col-title"><a href="#cause-4">Glutamate Excitotoxicity (Neuronal Overstimulation)</a></td>
+              <td><span class="badge badge-teal">Neurochemical</span></td>
               <td><span class="badge badge-neutral">Moderate to strong</span></td>
               <td class="col-score">
                 <div class="score-wrap">
@@ -912,49 +940,8 @@
       </div>
     </article>
     
-    <article id="cause-3" class="detail-card card-cause" data-cause-item
-             data-strength="moderate to strong" data-search="environmental factors and toxic exposures environmental moderate to strong prolonged exposure to harmful environmental or occupational agents—such as pesticides, heavy metals, solvents, smoking, or cyanotoxins (bmaa)—is strongly suspected as a trigger in genetically susceptible individuals. neurotoxins and lifestyle exposures can directly injure neurons, amplify oxidative stress, and promote protein aggregation or neuroinflammation. heavy metals (e.g., lead/mercury) smoking bmaa / cyanobacterial toxin military service exposure pesticides / herbicides">
-      <header class="card-header">
-        <div class="card-title-row">
-          <span class="rank-badge">#3</span>
-          <h3>Environmental Factors and Toxic Exposures</h3>
-        </div>
-        <div class="badge-row">
-          <span class="badge badge-teal">Environmental</span>
-          <span class="badge badge-neutral">Moderate to strong</span>
-          <span class="badge badge-outline">Score 27.8</span>
-          <span class="badge badge-outline">6 web · 0 lit.</span>
-        </div>
-      </header>
-
-      <div class="card-body">
-        <div class="two-col">
-          <div class="card-block">
-            <h4>Summary</h4>
-            <p>Prolonged exposure to harmful environmental or occupational agents—such as pesticides, heavy metals, solvents, smoking, or cyanotoxins (BMAA)—is strongly suspected as a trigger in genetically susceptible individuals.</p>
-          </div>
-          <div class="card-block">
-            <h4>Biological Mechanism</h4>
-            <p>Neurotoxins and lifestyle exposures can directly injure neurons, amplify oxidative stress, and promote protein aggregation or neuroinflammation.</p>
-          </div>
-        </div>
-
-        <div class="card-block">
-          <h4>Key Factors Identified</h4>
-          <div class="chip-list"><span class="chip chip-teal">Heavy metals (e.g., lead/mercury)</span><span class="chip chip-teal">Smoking</span><span class="chip chip-teal">BMAA / cyanobacterial toxin</span><span class="chip chip-teal">Military service exposure</span><span class="chip chip-teal">Pesticides / herbicides</span></div>
-        </div>
-
-        <div class="card-block"><h4>Supporting Excerpts from Consulted Sources</h4><blockquote class="excerpt">“6 Later in life men are also more likely to be exposed to many environmental risk factors, including physical activity, head trauma, military service, heavy metal exposure, high field electromagne [pmc.ncbi.nlm.nih.gov]”</blockquote><blockquote class="excerpt">“The committee concluded that there was “a possible risk-conferring relationship between exposure to exhaust or solvents and ALS.&quot; More research is still needed to figure out exactly what aspects of military service increase ALS risk. [als.org]”</blockquote></div>
-
-        <div class="card-block">
-          <h4>Verified Sources</h4>
-          <ul class="source-list"><li><span class="src-tag">Web</span> <a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC4646848/" target="_blank" rel="noopener noreferrer">Potential Environmental Factors in Amyotrophic Lateral ...</a><span class="muted"> · pmc.ncbi.nlm.nih.gov</span></li><li><span class="src-tag">Web</span> <a href="https://www.als.org/research/our-awards-and-programs/impact-our-funding/als-research-topics/biomarkers/als-risk-factors" target="_blank" rel="noopener noreferrer">ALS Risk Factors - The ALS Association</a><span class="muted"> · als.org</span></li><li><span class="src-tag">Web</span> <a href="/go/v1/AZH_D1JDrZAnay0UgAFrr8snHJ3uVB5QLkPkOT0QghMQ5UhfgWL4g672zOZ9rF0hoSKI8sws0enKaBabE6APLH0MMZkwaP5aCByThlu7-P8Xzq6heaJuiQ9gmgF7P26IyJ8cfGj-Yv91Uk2ekQXu0QkhCxUB3R2f1FfSARdxvnP2PktN61D025HyvldDl22up4N6zeu8MssLkx8mt5lchtWC1_nIBgnAxwg" target="_blank" rel="noopener noreferrer">Amyotrophic Lateral Sclerosis (ALS): Background, Epidemiology, Etiology</a><span class="muted"> · </span></li></ul>
-        </div>
-      </div>
-    </article>
-    
     <article id="cause-4" class="detail-card card-cause" data-cause-item
-             data-strength="moderate to strong" data-search="glutamate excitotoxicity (neuronal overstimulation) neurochemical moderate to strong an excess of the neurotransmitter glutamate around motor neurons causes prolonged overstimulation and cellular injury; this pathway is also the target of the drug riluzole. reduced glutamate reuptake (including via the astrocytic eaat2 transporter) triggers excessive calcium influx into motor neurons and ultimately cell death. excess glutamate excitotoxicity eaat2 / glt-1 transporter calcium dysregulation">
+             data-strength="moderate to strong" data-search="glutamate excitotoxicity (neuronal overstimulation) neurochemical moderate to strong an excess of the neurotransmitter glutamate around motor neurons causes prolonged overstimulation and cellular injury; this pathway is also the target of the drug riluzole. reduced glutamate reuptake (including via the astrocytic eaat2 transporter) triggers excessive calcium influx into motor neurons and ultimately cell death. excess glutamate excitotoxicity riluzole mechanism eaat2 / glt-1 transporter calcium dysregulation">
       <header class="card-header">
         <div class="card-title-row">
           <span class="rank-badge">#4</span>
@@ -982,7 +969,7 @@
 
         <div class="card-block">
           <h4>Key Factors Identified</h4>
-          <div class="chip-list"><span class="chip chip-teal">Excess glutamate</span><span class="chip chip-teal">Excitotoxicity</span><span class="chip chip-teal">EAAT2 / GLT-1 transporter</span><span class="chip chip-teal">Calcium dysregulation</span></div>
+          <div class="chip-list"><span class="chip chip-teal">Excess glutamate</span><span class="chip chip-teal">Excitotoxicity</span><span class="chip chip-teal">Riluzole mechanism</span><span class="chip chip-teal">EAAT2 / GLT-1 transporter</span><span class="chip chip-teal">Calcium dysregulation</span></div>
         </div>
 
         <div class="card-block"><h4>Supporting Excerpts from Consulted Sources</h4><blockquote class="excerpt">“This review focuses on the origin and effects of glutamate-mediated excitotoxicity in ALS (the cortical hyperexcitability hypothesis), in which increased glutamatergic signaling causes motor neurons to become hyperexcitable and eventually die. [pubmed.ncbi.nlm.nih.gov]”</blockquote></div>
@@ -3048,7 +3035,7 @@
     
 
     <footer>
-      <span>Generated by <strong>central/agents/web_presentation</strong> on 2026-12-24 12:49 UTC</span>
+      <span>Generated by <strong>central/agents/web_presentation</strong> on 2026-12-24 12:58 UTC</span>
       <span>Strictly based on <code>als_causes.json</code>, <code>als_reversals.json</code>, <code>promising_treatments.json</code>, and <code>correlation_analysis.json</code></span>
     </footer>
   </main>
@@ -3058,14 +3045,27 @@
       // 1. Main view switcher
       const viewButtons = document.querySelectorAll('[data-view]');
       const sections = document.querySelectorAll('[data-section]');
+      function setActiveView(target) {
+        viewButtons.forEach((b) => b.classList.toggle('active', b.getAttribute('data-view') === target));
+        sections.forEach((sec) => {
+          const kind = sec.getAttribute('data-section');
+          sec.hidden = target !== 'all' && kind !== target;
+        });
+      }
       viewButtons.forEach((btn) => {
         btn.addEventListener('click', () => {
-          const target = btn.getAttribute('data-view');
-          viewButtons.forEach((b) => b.classList.toggle('active', b === btn));
-          sections.forEach((sec) => {
-            const kind = sec.getAttribute('data-section');
-            sec.hidden = target !== 'all' && kind !== target;
-          });
+          setActiveView(btn.getAttribute('data-view') || 'all');
+        });
+      });
+
+      // 1b. Clickable KPI cards: ensure target section is visible and jump cleanly
+      document.querySelectorAll('[data-kpi-target]').forEach((card) => {
+        card.addEventListener('click', () => {
+          const targetKind = card.getAttribute('data-kpi-target');
+          const targetSection = document.getElementById(targetKind);
+          if (targetSection && targetSection.hidden) {
+            setActiveView('all');
+          }
         });
       });
 

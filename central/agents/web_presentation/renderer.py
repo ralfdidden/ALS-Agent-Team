@@ -1760,6 +1760,20 @@ def render_html_page(
     .col-themes {{
       min-width: 150px;
     }}
+    a.kpi-card {{
+      display: block;
+      text-decoration: none;
+      color: inherit;
+      cursor: pointer;
+      transition: transform 0.16s ease, background 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease;
+    }}
+    a.kpi-card:hover, a.kpi-card:focus-visible {{
+      transform: translateY(-2px);
+      background: rgba(255, 255, 255, 0.16);
+      border-color: rgba(255, 255, 255, 0.38);
+      box-shadow: 0 8px 20px rgba(0, 0, 0, 0.18);
+      outline: none;
+    }}
   </style>
 </head>
 <body>
@@ -1791,26 +1805,26 @@ def render_html_page(
       <p>{_e(config.page_subtitle)}</p>
 
       <div class="kpi-grid">
-        <div class="kpi-card">
+        <a class="kpi-card" href="#causes" data-kpi-target="causes">
           <div class="kpi-label">Probable Causes</div>
           <div class="kpi-value">Top {causes_count}</div>
           <div class="kpi-sub">{causes_sources_total} sources consulted</div>
-        </div>
-        <div class="kpi-card">
+        </a>
+        <a class="kpi-card" href="#reversals" data-kpi-target="reversals">
           <div class="kpi-label">HealingALS Reversals</div>
           <div class="kpi-value">{healingals_total}</div>
           <div class="kpi-sub">{healingals_known} with documented approach</div>
-        </div>
-        <div class="kpi-card">
+        </a>
+        <a class="kpi-card" href="#treatments" data-kpi-target="treatments">
           <div class="kpi-label">Bedlack ST.A.R. Registry</div>
           <div class="kpi-value">{_e(confirmed_bedlack)}</div>
           <div class="kpi-sub">{treatments_entries_count} cohorts/cases · {trials_count} trials</div>
-        </div>
-        <div class="kpi-card">
+        </a>
+        <a class="kpi-card" href="#correlations" data-kpi-target="correlations">
           <div class="kpi-label">3-Source Correlations</div>
           <div class="kpi-value">Top {correlations_count}</div>
           <div class="kpi-sub">Causes ↔ Reversals ↔ Treatments</div>
-        </div>
+        </a>
       </div>
     </header>
 
@@ -1832,14 +1846,27 @@ def render_html_page(
       // 1. Main view switcher
       const viewButtons = document.querySelectorAll('[data-view]');
       const sections = document.querySelectorAll('[data-section]');
+      function setActiveView(target) {{
+        viewButtons.forEach((b) => b.classList.toggle('active', b.getAttribute('data-view') === target));
+        sections.forEach((sec) => {{
+          const kind = sec.getAttribute('data-section');
+          sec.hidden = target !== 'all' && kind !== target;
+        }});
+      }}
       viewButtons.forEach((btn) => {{
         btn.addEventListener('click', () => {{
-          const target = btn.getAttribute('data-view');
-          viewButtons.forEach((b) => b.classList.toggle('active', b === btn));
-          sections.forEach((sec) => {{
-            const kind = sec.getAttribute('data-section');
-            sec.hidden = target !== 'all' && kind !== target;
-          }});
+          setActiveView(btn.getAttribute('data-view') || 'all');
+        }});
+      }});
+
+      // 1b. Clickable KPI cards: ensure target section is visible and jump cleanly
+      document.querySelectorAll('[data-kpi-target]').forEach((card) => {{
+        card.addEventListener('click', () => {{
+          const targetKind = card.getAttribute('data-kpi-target');
+          const targetSection = document.getElementById(targetKind);
+          if (targetSection && targetSection.hidden) {{
+            setActiveView('all');
+          }}
         }});
       }});
 
