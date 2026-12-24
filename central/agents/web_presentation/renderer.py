@@ -1057,51 +1057,34 @@ def _render_transparency_section(
     """
 
 
-def render_html_page(
-    config: PresentationConfig,
-    causes_data: CausesReportData | None,
-    reversals_data: ALSReversalsDirectoryData | None,
-    treatments_data: PromisingTreatmentsReportData | None,
-    correlations_data: CorrelationReportData | None,
-    gaps: list[DataGapNotice],
+def _build_document_shell(
+    page_title: str,
+    language: str,
+    active_page: str,
+    home_filename: str,
+    main_content: str,
+    built_at: str,
 ) -> str:
-    """Build the complete self-contained HTML5 page from all four loaded source reports."""
-    built_at = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
-
-    causes_count = len(causes_data.top_causes) if causes_data else 0
-    causes_sources_total = (
-        causes_data.total_web_sources + causes_data.total_scientific_sources if causes_data else 0
-    )
-    healingals_total = reversals_data.summary_stats.total_individuals if reversals_data else 0
-    healingals_known = reversals_data.summary_stats.approach_known_count if reversals_data else 0
-    confirmed_bedlack = (
-        str(treatments_data.program_overview.confirmed_reversals_count)
-        if treatments_data and treatments_data.program_overview.confirmed_reversals_count is not None
-        else (
-            str(reversals_data.bedlack_reference.confirmed_reversals_count)
-            if reversals_data and reversals_data.bedlack_reference.confirmed_reversals_count is not None
-            else "Unknown"
-        )
-    )
-    treatments_entries_count = len(treatments_data.treatments_overview) if treatments_data else 0
-    correlations_count = len(correlations_data.top_correlations) if correlations_data else 0
-    trials_count = len(treatments_data.clinical_trials) if treatments_data else 0
-
-    causes_html = _render_causes_section(causes_data)
-    reversals_html = _render_healingals_reversals_section(reversals_data)
-    treatments_html = _render_treatments_section(treatments_data)
-    correlations_html = _render_correlations_section(correlations_data)
-    trials_html = _render_trials_section(treatments_data.clinical_trials if treatments_data else [])
-    transparency_html = _render_transparency_section(
-        config, causes_data, reversals_data, treatments_data, correlations_data, gaps
+    """Wrap page content in the shared self-contained HTML5 shell with multi-page navigation."""
+    nav_items = [
+        ("home", home_filename, "Overview"),
+        ("causes", "causes.html", "Causes"),
+        ("reversals", "reversals.html", "ALS Reversals"),
+        ("treatments", "treatments.html", "Promising Treatments"),
+        ("correlations", "correlations.html", "Correlations"),
+        ("transparency", "transparency.html", "Gaps & Sources"),
+    ]
+    nav_links_html = "".join(
+        f'<a class="page-nav-link{" active" if key == active_page else ""}" href="{_e(href)}">{_e(label)}</a>'
+        for key, href, label in nav_items
     )
 
     return f"""<!DOCTYPE html>
-<html lang="{_e(config.language)}">
+<html lang="{_e(language)}">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>{_e(config.page_title)}</title>
+  <title>{_e(page_title)}</title>
   <style>
     :root {{
       --bg: #f5f7fa;
@@ -1774,66 +1757,128 @@ def render_html_page(
       box-shadow: 0 8px 20px rgba(0, 0, 0, 0.18);
       outline: none;
     }}
+    .brand-link {{
+      text-decoration: none;
+      color: var(--ink);
+      font-weight: 700;
+      font-size: 0.96rem;
+      white-space: nowrap;
+    }}
+    .page-nav {{
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.35rem;
+      align-items: center;
+    }}
+    .page-nav-link {{
+      text-decoration: none;
+      color: var(--ink-secondary);
+      font-size: 0.85rem;
+      font-weight: 600;
+      padding: 0.4rem 0.78rem;
+      border-radius: 999px;
+      border: 1px solid transparent;
+      transition: background 0.14s ease, color 0.14s ease, border-color 0.14s ease;
+    }}
+    .page-nav-link:hover {{
+      background: var(--surface-soft);
+      color: var(--ink);
+      border-color: var(--border);
+    }}
+    .page-nav-link.active {{
+      background: var(--ink);
+      color: #ffffff;
+      border-color: var(--ink);
+    }}
+    .dashboard-grid {{
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
+      gap: 1.15rem;
+      margin-top: 1.6rem;
+    }}
+    .dashboard-card {{
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 1.25rem 1.35rem;
+      box-shadow: var(--shadow);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 0.85rem;
+    }}
+    .dashboard-card.accent-teal {{ border-top: 4px solid var(--teal); }}
+    .dashboard-card.accent-emerald {{ border-top: 4px solid #047857; }}
+    .dashboard-card.accent-blue {{ border-top: 4px solid var(--blue); }}
+    .dashboard-card.accent-violet {{ border-top: 4px solid var(--violet); }}
+    .dashboard-card h3 {{
+      margin: 0.25rem 0 0.45rem;
+      font-size: 1.08rem;
+      color: var(--ink);
+    }}
+    .dashboard-card p {{
+      margin: 0;
+      font-size: 0.9rem;
+      color: var(--ink-secondary);
+      line-height: 1.5;
+    }}
+    .dashboard-list {{
+      margin: 0.55rem 0 0;
+      padding-left: 1.15rem;
+      font-size: 0.88rem;
+      color: var(--ink-secondary);
+      line-height: 1.5;
+    }}
+    .dashboard-list li {{ margin-bottom: 0.28rem; }}
+    .dashboard-cta {{
+      display: inline-flex;
+      align-items: center;
+      gap: 0.35rem;
+      align-self: flex-start;
+      text-decoration: none;
+      font-weight: 600;
+      font-size: 0.86rem;
+      color: var(--blue);
+      padding: 0.42rem 0.82rem;
+      border-radius: 8px;
+      background: var(--blue-soft);
+      border: 1px solid var(--blue-border);
+      transition: background 0.14s ease, transform 0.14s ease;
+    }}
+    .dashboard-cta:hover {{
+      transform: translateX(2px);
+      background: #dbeafe;
+    }}
+    .back-bar {{
+      margin-bottom: 1rem;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+      font-size: 0.85rem;
+      color: var(--muted);
+    }}
+    .back-bar a {{
+      text-decoration: none;
+      color: var(--blue);
+      font-weight: 600;
+    }}
+    .back-bar a:hover {{ text-decoration: underline; }}
   </style>
 </head>
 <body>
   <nav class="topbar" aria-label="Main navigation">
     <div class="topbar-inner">
-      <div class="brand">ALS-Agent-Team · Research Overview</div>
-      <div class="view-switcher" role="group" aria-label="Show section">
-        <button type="button" class="view-btn active" data-view="all">Show All</button>
-        <button type="button" class="view-btn" data-view="causes">Causes</button>
-        <button type="button" class="view-btn" data-view="reversals">ALS Reversals</button>
-        <button type="button" class="view-btn" data-view="treatments">Promising Treatments</button>
-        <button type="button" class="view-btn" data-view="correlations">Correlations</button>
-      </div>
-      <div class="nav-links">
-        <a href="#causes">Causes</a>
-        <a href="#reversals">ALS Reversals</a>
-        <a href="#treatments">Treatments</a>
-        <a href="#correlations">Correlations</a>
-        <a href="#trials">Trials</a>
-        <a href="#transparency">Gaps &amp; Sources</a>
+      <a class="brand-link" href="{_e(home_filename)}">ALS-Agent-Team · Research Overview</a>
+      <div class="page-nav" role="navigation" aria-label="Pages">
+        {nav_links_html}
       </div>
     </div>
   </nav>
 
   <main class="container">
-    <header class="hero">
-      <span class="hero-tag">Combined 4-agent source-driven report · No extra medical claims</span>
-      <h1>{_e(config.page_title)}</h1>
-      <p>{_e(config.page_subtitle)}</p>
-
-      <div class="kpi-grid">
-        <a class="kpi-card" href="#causes" data-kpi-target="causes">
-          <div class="kpi-label">Probable Causes</div>
-          <div class="kpi-value">Top {causes_count}</div>
-          <div class="kpi-sub">{causes_sources_total} sources consulted</div>
-        </a>
-        <a class="kpi-card" href="#reversals" data-kpi-target="reversals">
-          <div class="kpi-label">HealingALS Reversals</div>
-          <div class="kpi-value">{healingals_total}</div>
-          <div class="kpi-sub">{healingals_known} with documented approach</div>
-        </a>
-        <a class="kpi-card" href="#treatments" data-kpi-target="treatments">
-          <div class="kpi-label">Bedlack ST.A.R. Registry</div>
-          <div class="kpi-value">{_e(confirmed_bedlack)}</div>
-          <div class="kpi-sub">{treatments_entries_count} cohorts/cases · {trials_count} trials</div>
-        </a>
-        <a class="kpi-card" href="#correlations" data-kpi-target="correlations">
-          <div class="kpi-label">3-Source Correlations</div>
-          <div class="kpi-value">Top {correlations_count}</div>
-          <div class="kpi-sub">Causes ↔ Reversals ↔ Treatments</div>
-        </a>
-      </div>
-    </header>
-
-    {causes_html}
-    {reversals_html}
-    {treatments_html}
-    {correlations_html}
-    {trials_html}
-    {transparency_html}
+    {main_content}
 
     <footer>
       <span>Generated by <strong>central/agents/web_presentation</strong> on {_e(built_at)}</span>
@@ -1843,34 +1888,7 @@ def render_html_page(
 
   <script>
     (function () {{
-      // 1. Main view switcher
-      const viewButtons = document.querySelectorAll('[data-view]');
-      const sections = document.querySelectorAll('[data-section]');
-      function setActiveView(target) {{
-        viewButtons.forEach((b) => b.classList.toggle('active', b.getAttribute('data-view') === target));
-        sections.forEach((sec) => {{
-          const kind = sec.getAttribute('data-section');
-          sec.hidden = target !== 'all' && kind !== target;
-        }});
-      }}
-      viewButtons.forEach((btn) => {{
-        btn.addEventListener('click', () => {{
-          setActiveView(btn.getAttribute('data-view') || 'all');
-        }});
-      }});
-
-      // 1b. Clickable KPI cards: ensure target section is visible and jump cleanly
-      document.querySelectorAll('[data-kpi-target]').forEach((card) => {{
-        card.addEventListener('click', () => {{
-          const targetKind = card.getAttribute('data-kpi-target');
-          const targetSection = document.getElementById(targetKind);
-          if (targetSection && targetSection.hidden) {{
-            setActiveView('all');
-          }}
-        }});
-      }});
-
-      // 2. Filter causes
+      // 1. Filter causes
       let activeCauseFilter = 'all';
       const causeButtons = document.querySelectorAll('[data-cause-filter]');
       const causeSearch = document.getElementById('cause-search');
@@ -1901,7 +1919,7 @@ def render_html_page(
       }});
       if (causeSearch) causeSearch.addEventListener('input', applyCauseFilters);
 
-      // 3. Filter HealingALS reversals table
+      // 2. Filter HealingALS reversals table
       let activeHealingFilter = 'all';
       const healingButtons = document.querySelectorAll('[data-healingals-filter]');
       const healingSearch = document.getElementById('healingals-search');
@@ -1938,7 +1956,7 @@ def render_html_page(
       }});
       if (healingSearch) healingSearch.addEventListener('input', applyHealingFilters);
 
-      // 4. Filter promising treatments (Bedlack / ST.A.R. / R.O.A.R.)
+      // 3. Filter promising treatments (Bedlack / ST.A.R. / R.O.A.R.)
       let activeReversalFilter = 'all';
       const reversalButtons = document.querySelectorAll('[data-reversal-filter]');
       const reversalSearch = document.getElementById('reversal-search');
@@ -1969,7 +1987,7 @@ def render_html_page(
       }});
       if (reversalSearch) reversalSearch.addEventListener('input', applyReversalFilters);
 
-      // 5. Filter correlations
+      // 4. Filter correlations
       let activeCorrFilter = 'all';
       const corrButtons = document.querySelectorAll('[data-correlation-filter]');
       const corrSearch = document.getElementById('correlation-search');
@@ -2004,3 +2022,193 @@ def render_html_page(
 </body>
 </html>
 """
+
+
+def _render_home_dashboard(
+    config: PresentationConfig,
+    causes_data: CausesReportData | None,
+    reversals_data: ALSReversalsDirectoryData | None,
+    treatments_data: PromisingTreatmentsReportData | None,
+    correlations_data: CorrelationReportData | None,
+    gaps: list[DataGapNotice],
+) -> str:
+    causes_count = len(causes_data.top_causes) if causes_data else 0
+    causes_sources_total = (
+        causes_data.total_web_sources + causes_data.total_scientific_sources if causes_data else 0
+    )
+    healingals_total = reversals_data.summary_stats.total_individuals if reversals_data else 0
+    healingals_known = reversals_data.summary_stats.approach_known_count if reversals_data else 0
+    healingals_unknown = reversals_data.summary_stats.approach_unknown_count if reversals_data else 0
+    confirmed_bedlack = (
+        str(treatments_data.program_overview.confirmed_reversals_count)
+        if treatments_data and treatments_data.program_overview.confirmed_reversals_count is not None
+        else (
+            str(reversals_data.bedlack_reference.confirmed_reversals_count)
+            if reversals_data and reversals_data.bedlack_reference.confirmed_reversals_count is not None
+            else "Unknown"
+        )
+    )
+    treatments_entries_count = len(treatments_data.treatments_overview) if treatments_data else 0
+    correlations_count = len(correlations_data.top_correlations) if correlations_data else 0
+    trials_count = len(treatments_data.clinical_trials) if treatments_data else 0
+
+    top_causes_li = "".join(
+        f"<li><strong>#{c.rank} {_e(c.name)}</strong> ({_e(c.evidence_strength)})</li>"
+        for c in (causes_data.top_causes[:3] if causes_data else [])
+    )
+    top_themes_li = "".join(
+        f"<li><strong>{_e(theme)}</strong> — {cnt} individuals</li>"
+        for theme, cnt in list((reversals_data.summary_stats.theme_counts if reversals_data else {}).items())[:4]
+    )
+    top_treatments_li = "".join(
+        f"<li><strong>{_e(e.label)}</strong> ({_e(e.primary_factor_category)})</li>"
+        for e in (treatments_data.treatments_overview[:3] if treatments_data else [])
+    )
+    top_corrs_li = "".join(
+        f"<li><strong>#{c.rank} {_e(c.cause_or_factor)}</strong> (score {c.plausibility_score:.1f})</li>"
+        for c in (correlations_data.top_correlations[:3] if correlations_data else [])
+    )
+
+    return f"""
+    <header class="hero">
+      <span class="hero-tag">Multi-page source-driven report · No extra medical claims</span>
+      <h1>{_e(config.page_title)}</h1>
+      <p>{_e(config.page_subtitle)}</p>
+
+      <div class="kpi-grid">
+        <a class="kpi-card" href="causes.html">
+          <div class="kpi-label">Probable Causes</div>
+          <div class="kpi-value">Top {causes_count}</div>
+          <div class="kpi-sub">{causes_sources_total} sources consulted →</div>
+        </a>
+        <a class="kpi-card" href="reversals.html">
+          <div class="kpi-label">HealingALS Reversals</div>
+          <div class="kpi-value">{healingals_total}</div>
+          <div class="kpi-sub">{healingals_known} documented · {healingals_unknown} unknown →</div>
+        </a>
+        <a class="kpi-card" href="treatments.html">
+          <div class="kpi-label">Bedlack ST.A.R. Registry</div>
+          <div class="kpi-value">{_e(confirmed_bedlack)}</div>
+          <div class="kpi-sub">{treatments_entries_count} cohorts/cases · {trials_count} trials →</div>
+        </a>
+        <a class="kpi-card" href="correlations.html">
+          <div class="kpi-label">3-Source Correlations</div>
+          <div class="kpi-value">Top {correlations_count}</div>
+          <div class="kpi-sub">Causes ↔ Reversals ↔ Treatments →</div>
+        </a>
+      </div>
+    </header>
+
+    <section class="dashboard-grid" aria-label="Research sections overview">
+      <article class="dashboard-card accent-teal">
+        <div>
+          <span class="badge badge-teal">Agent 1 · ALS Causes</span>
+          <h3>Probable Causes &amp; Risk Factors</h3>
+          <p>Live web and PubMed synthesis of the top suspected biological causes and mechanisms of ALS.</p>
+          <ul class="dashboard-list">{top_causes_li or '<li class="muted">No causes loaded.</li>'}</ul>
+        </div>
+        <a class="dashboard-cta" href="causes.html">Open Causes ({causes_count}) →</a>
+      </article>
+
+      <article class="dashboard-card accent-emerald">
+        <div>
+          <span class="badge badge-emerald">Agent 2 · HealingALS Directory</span>
+          <h3>Documented Individual ALS Reversals</h3>
+          <p>Complete searchable table of all {healingals_total} individuals from healingals.org/als-reversals/ and their stated approach to recovery.</p>
+          <ul class="dashboard-list">{top_themes_li or '<li class="muted">No reversals loaded.</li>'}</ul>
+        </div>
+        <a class="dashboard-cta" href="reversals.html">Open ALS Reversals Table ({healingals_total}) →</a>
+      </article>
+
+      <article class="dashboard-card accent-blue">
+        <div>
+          <span class="badge badge-blue">Agent 3 · Dr. Bedlack / ST.A.R. / R.O.A.R.</span>
+          <h3>Promising Treatments &amp; Clinical Trials</h3>
+          <p>Overview of Dr. Richard Bedlack's ST.A.R. &amp; R.O.A.R. programs, ALSUntangled reviews, and {trials_count} ClinicalTrials.gov studies.</p>
+          <ul class="dashboard-list">{top_treatments_li or '<li class="muted">No treatments loaded.</li>'}</ul>
+        </div>
+        <a class="dashboard-cta" href="treatments.html">Open Treatments &amp; Trials →</a>
+      </article>
+
+      <article class="dashboard-card accent-violet">
+        <div>
+          <span class="badge badge-violet">Agent 4 · 3-Source Synthesis</span>
+          <h3>Top-{correlations_count} Recovery Correlations</h3>
+          <p>Plausibility-ranked cross-reference connecting ALS Causes, HealingALS Reversals, and Promising Treatments.</p>
+          <ul class="dashboard-list">{top_corrs_li or '<li class="muted">No correlations loaded.</li>'}</ul>
+        </div>
+        <a class="dashboard-cta" href="correlations.html">Open Top-{correlations_count} Correlations →</a>
+      </article>
+    </section>
+
+    <div class="callout callout-info" style="margin-top: 1.5rem;">
+      <strong>Transparency, Data Gaps &amp; Medical Disclaimer:</strong>
+      This report audits <strong>{len(gaps)}</strong> data gap notices (including HIPAA-protected Duke/ST.A.R. dossiers and HealingALS profiles with unknown recovery approaches) and makes no medical claims beyond the verified source files.
+      <a href="transparency.html" style="font-weight:700; margin-left:0.35rem;">View full Data Gaps, Disclaimers &amp; Sources →</a>
+    </div>
+    """
+
+
+def render_multipage_site(
+    config: PresentationConfig,
+    causes_data: CausesReportData | None,
+    reversals_data: ALSReversalsDirectoryData | None,
+    treatments_data: PromisingTreatmentsReportData | None,
+    correlations_data: CorrelationReportData | None,
+    gaps: list[DataGapNotice],
+    home_filename: str = "index.html",
+) -> dict[str, str]:
+    """Render the complete 6-page static HTML5 site (Overview + 5 dedicated pages)."""
+    built_at = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
+    back_link = f'<div class="back-bar"><a href="{_e(home_filename)}">← Back to Overview Dashboard</a><span>Updated {_e(built_at)}</span></div>'
+
+    home_body = _render_home_dashboard(
+        config, causes_data, reversals_data, treatments_data, correlations_data, gaps
+    )
+    causes_body = back_link + _render_causes_section(causes_data)
+    reversals_body = back_link + _render_healingals_reversals_section(reversals_data)
+    treatments_body = (
+        back_link
+        + _render_treatments_section(treatments_data)
+        + _render_trials_section(treatments_data.clinical_trials if treatments_data else [])
+    )
+    correlations_body = back_link + _render_correlations_section(correlations_data)
+    transparency_body = back_link + _render_transparency_section(
+        config, causes_data, reversals_data, treatments_data, correlations_data, gaps
+    )
+
+    return {
+        home_filename: _build_document_shell(
+            config.page_title, config.language, "home", home_filename, home_body, built_at
+        ),
+        "causes.html": _build_document_shell(
+            f"Probable Causes — {config.page_title}", config.language, "causes", home_filename, causes_body, built_at
+        ),
+        "reversals.html": _build_document_shell(
+            f"ALS Reversals (HealingALS) — {config.page_title}", config.language, "reversals", home_filename, reversals_body, built_at
+        ),
+        "treatments.html": _build_document_shell(
+            f"Promising Treatments & Trials — {config.page_title}", config.language, "treatments", home_filename, treatments_body, built_at
+        ),
+        "correlations.html": _build_document_shell(
+            f"Top-10 Correlations — {config.page_title}", config.language, "correlations", home_filename, correlations_body, built_at
+        ),
+        "transparency.html": _build_document_shell(
+            f"Transparency & Sources — {config.page_title}", config.language, "transparency", home_filename, transparency_body, built_at
+        ),
+    }
+
+
+def render_html_page(
+    config: PresentationConfig,
+    causes_data: CausesReportData | None,
+    reversals_data: ALSReversalsDirectoryData | None,
+    treatments_data: PromisingTreatmentsReportData | None,
+    correlations_data: CorrelationReportData | None,
+    gaps: list[DataGapNotice],
+) -> str:
+    """Backward-compatible helper returning the Overview dashboard HTML page."""
+    pages = render_multipage_site(
+        config, causes_data, reversals_data, treatments_data, correlations_data, gaps, home_filename="index.html"
+    )
+    return pages["index.html"]

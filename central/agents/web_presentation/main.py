@@ -100,14 +100,19 @@ def main(argv: list[str] | None = None) -> int:
             else "[yellow]Missing[/yellow]",
         )
         summary.add_row("Audited Data Gaps", f"{len(result.gaps)} notices")
-        summary.add_row("HTML Output Size", f"{result.html_size_bytes / 1024:.1f} KB")
+        summary.add_row(
+            "Generated Pages",
+            f"{len(result.generated_files)} HTML pages ({result.html_size_bytes / 1024:.1f} KB total)",
+        )
 
         console.print()
         console.print(summary)
+        pages_lines = "\n".join(f"  • {escape(str(p))}" for p in result.generated_files)
         console.print(
             Panel(
-                f"[bold green]HTML saved to:[/bold green] {escape(str(result.output_html_path))}",
-                title="[bold white]Web Presentation Ready[/bold white]",
+                f"[bold green]Entry page:[/bold green] {escape(str(result.output_html_path))}\n"
+                f"[bold cyan]All generated pages:[/bold cyan]\n{pages_lines}",
+                title="[bold white]Multi-Page Web Presentation Ready[/bold white]",
                 border_style="green",
             )
         )

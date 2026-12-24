@@ -1,0 +1,986 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Transparency &amp; Sources — ALS Research Overview — Causes, ALS Reversals, Promising Treatments &amp; Top-10 Correlations</title>
+  <style>
+    :root {
+      --bg: #f5f7fa;
+      --surface: #ffffff;
+      --surface-soft: #f8fafc;
+      --ink: #0f172a;
+      --ink-secondary: #334155;
+      --muted: #64748b;
+      --border: #e2e8f0;
+      --teal: #0f766e;
+      --teal-soft: #f0fdfa;
+      --teal-border: #99f6e4;
+      --blue: #1d4ed8;
+      --blue-soft: #eff6ff;
+      --blue-border: #bfdbfe;
+      --amber: #b45309;
+      --amber-soft: #fffbeb;
+      --amber-border: #fde68a;
+      --violet: #6d28d9;
+      --violet-soft: #f5f3ff;
+      --violet-border: #ddd6fe;
+      --rose: #be123c;
+      --rose-soft: #fff1f2;
+      --rose-border: #fecdd3;
+      --radius: 14px;
+      --shadow: 0 1px 3px rgba(15, 23, 42, 0.06), 0 6px 18px rgba(15, 23, 42, 0.04);
+    }
+
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      background: var(--bg);
+      color: var(--ink);
+      line-height: 1.65;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    a { color: var(--blue); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      background: rgba(255, 255, 255, 0.94);
+      backdrop-filter: blur(8px);
+      border-bottom: 1px solid var(--border);
+    }
+    .topbar-inner {
+      max-width: 1180px;
+      margin: 0 auto;
+      padding: 0.75rem 1.25rem;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+    }
+    .brand {
+      font-weight: 700;
+      font-size: 0.95rem;
+      letter-spacing: -0.01em;
+      color: var(--ink);
+    }
+    .view-switcher {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.4rem;
+    }
+    .view-btn {
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--ink-secondary);
+      padding: 0.4rem 0.85rem;
+      border-radius: 999px;
+      font-size: 0.84rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .view-btn:hover { background: var(--surface-soft); }
+    .view-btn.active {
+      background: var(--ink);
+      color: #ffffff;
+      border-color: var(--ink);
+    }
+    .nav-links {
+      display: flex;
+      gap: 1rem;
+      font-size: 0.85rem;
+      font-weight: 500;
+    }
+    .nav-links a { color: var(--ink-secondary); }
+
+    .container {
+      max-width: 1180px;
+      margin: 0 auto;
+      padding: 2rem 1.25rem 4rem;
+    }
+
+    .hero {
+      background: linear-gradient(135deg, #0f172a 0%, #1e293b 55%, #0f766e 100%);
+      color: #ffffff;
+      border-radius: 20px;
+      padding: 2.25rem 2.25rem 2rem;
+      box-shadow: var(--shadow);
+      margin-bottom: 1.75rem;
+    }
+    .hero-tag {
+      display: inline-block;
+      font-size: 0.76rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      background: rgba(255, 255, 255, 0.14);
+      padding: 0.25rem 0.7rem;
+      border-radius: 999px;
+      margin-bottom: 0.85rem;
+    }
+    .hero h1 {
+      margin: 0 0 0.65rem;
+      font-size: clamp(1.55rem, 2.8vw, 2.25rem);
+      line-height: 1.2;
+      letter-spacing: -0.02em;
+    }
+    .hero p {
+      margin: 0;
+      max-width: 78ch;
+      color: rgba(255, 255, 255, 0.86);
+      font-size: 0.98rem;
+    }
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: 0.9rem;
+      margin-top: 1.6rem;
+    }
+    .kpi-card {
+      background: rgba(255, 255, 255, 0.1);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      border-radius: 12px;
+      padding: 0.95rem 1.1rem;
+    }
+    .kpi-label {
+      font-size: 0.76rem;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: rgba(255, 255, 255, 0.76);
+    }
+    .kpi-value {
+      font-size: 1.55rem;
+      font-weight: 800;
+      line-height: 1.2;
+      margin-top: 0.2rem;
+    }
+    .kpi-sub {
+      font-size: 0.8rem;
+      color: rgba(255, 255, 255, 0.75);
+      margin-top: 0.15rem;
+    }
+
+    .domain-section {
+      margin-top: 2.5rem;
+    }
+    .section-banner {
+      border-radius: var(--radius);
+      padding: 1.35rem 1.5rem;
+      margin-bottom: 1.15rem;
+      border: 1px solid var(--border);
+    }
+    .causes-banner {
+      background: var(--teal-soft);
+      border-color: var(--teal-border);
+      border-left: 6px solid var(--teal);
+    }
+    .reversals-banner {
+      background: var(--blue-soft);
+      border-color: var(--blue-border);
+      border-left: 6px solid var(--blue);
+    }
+    .correlations-banner {
+      background: var(--violet-soft);
+      border-color: var(--violet-border);
+      border-left: 6px solid var(--violet);
+    }
+    .trials-banner {
+      background: #f8fafc;
+      border-left: 6px solid #475569;
+    }
+    .neutral-banner {
+      background: var(--surface);
+      border-left: 6px solid #64748b;
+    }
+    .section-kicker {
+      display: inline-block;
+      font-size: 0.75rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.07em;
+      color: var(--ink-secondary);
+      margin-bottom: 0.25rem;
+    }
+    .section-banner h2 {
+      margin: 0;
+      font-size: clamp(1.25rem, 2.1vw, 1.6rem);
+      line-height: 1.25;
+      letter-spacing: -0.015em;
+    }
+    .section-meta {
+      margin: 0.45rem 0 0;
+      font-size: 0.88rem;
+      color: var(--ink-secondary);
+    }
+
+    .callout {
+      border-radius: 12px;
+      padding: 0.95rem 1.15rem;
+      margin-bottom: 1rem;
+      font-size: 0.92rem;
+      border: 1px solid var(--border);
+    }
+    .callout-info {
+      background: #eff6ff;
+      border-color: var(--blue-border);
+      color: #1e3a8a;
+    }
+    .callout-violet {
+      background: var(--violet-soft);
+      border-color: var(--violet-border);
+      color: #4c1d95;
+    }
+    .callout-warn {
+      background: var(--amber-soft);
+      border-color: var(--amber-border);
+      color: #78350f;
+    }
+
+    .program-strip {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 0.9rem 1.15rem;
+      margin-bottom: 1rem;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.7rem;
+    }
+    .strip-label {
+      font-size: 0.84rem;
+      font-weight: 700;
+      color: var(--ink-secondary);
+    }
+
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+      margin-bottom: 1rem;
+    }
+    .filter-group {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.45rem;
+    }
+    .filter-pill {
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--ink-secondary);
+      padding: 0.42rem 0.82rem;
+      border-radius: 999px;
+      font-size: 0.83rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .filter-pill:hover { border-color: #94a3b8; }
+    .domain-causes .filter-pill.active {
+      background: var(--teal);
+      border-color: var(--teal);
+      color: #ffffff;
+    }
+    .domain-reversals .filter-pill.active {
+      background: var(--blue);
+      border-color: var(--blue);
+      color: #ffffff;
+    }
+    .domain-correlations .filter-pill.active {
+      background: var(--violet);
+      border-color: var(--violet);
+      color: #ffffff;
+    }
+    .search-box input {
+      width: 280px;
+      max-width: 100%;
+      padding: 0.5rem 0.85rem;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      font-size: 0.88rem;
+      color: var(--ink);
+    }
+    .search-box input:focus {
+      outline: 2px solid var(--blue-border);
+      border-color: var(--blue);
+    }
+
+    .table-wrap {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      overflow-x: auto;
+      margin-bottom: 1.4rem;
+    }
+    .data-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.9rem;
+    }
+    .data-table th {
+      text-align: left;
+      font-size: 0.76rem;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--muted);
+      background: var(--surface-soft);
+      padding: 0.8rem 0.95rem;
+      border-bottom: 1px solid var(--border);
+      white-space: nowrap;
+    }
+    .data-table td {
+      padding: 0.85rem 0.95rem;
+      border-bottom: 1px solid var(--border);
+      vertical-align: top;
+    }
+    .data-table tbody tr:last-child td { border-bottom: none; }
+    .data-table tbody tr:hover { background: #fafcff; }
+    .row-unspecified { background: #fffdf5; }
+    .row-refuted { background: #fff7f8; }
+    .col-rank, .col-center { text-align: center; white-space: nowrap; }
+    .col-title { font-weight: 600; min-width: 210px; }
+    .col-counts, .col-nct { white-space: nowrap; }
+    .col-factors { max-width: 340px; font-size: 0.86rem; color: var(--ink-secondary); }
+    .col-summary { font-size: 0.86rem; color: var(--ink-secondary); }
+    .empty-cell { text-align: center; color: var(--muted); padding: 1.5rem; }
+
+    .score-wrap {
+      display: flex;
+      align-items: center;
+      gap: 0.55rem;
+      min-width: 115px;
+    }
+    .score-num { font-weight: 700; font-variant-numeric: tabular-nums; width: 3.1rem; }
+    .score-bar {
+      flex: 1;
+      height: 7px;
+      border-radius: 999px;
+      background: #e2e8f0;
+      overflow: hidden;
+    }
+    .score-fill {
+      height: 100%;
+      background: var(--teal);
+      border-radius: 999px;
+    }
+    .score-fill-violet { background: var(--violet); }
+
+    .cards-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 1.15rem;
+    }
+    .detail-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      overflow: hidden;
+    }
+    .card-cause { border-top: 4px solid var(--teal); }
+    .card-reversal { border-top: 4px solid var(--blue); }
+    .card-correlation { border-top: 4px solid var(--violet); }
+    .card-unspecified {
+      border-top: 4px solid var(--amber);
+      background: #fffefa;
+    }
+    .card-refuted {
+      border-top: 4px solid var(--rose);
+      background: #fffafb;
+    }
+    .card-header {
+      padding: 1.15rem 1.35rem 0.9rem;
+      border-bottom: 1px solid var(--border);
+      background: var(--surface-soft);
+    }
+    .card-title-row {
+      display: flex;
+      align-items: center;
+      gap: 0.65rem;
+      flex-wrap: wrap;
+    }
+    .card-header h3 {
+      margin: 0;
+      font-size: 1.12rem;
+      line-height: 1.35;
+    }
+    .badge-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.45rem;
+      margin-top: 0.65rem;
+    }
+    .card-body {
+      padding: 1.2rem 1.35rem 1.3rem;
+      display: flex;
+      flex-direction: column;
+      gap: 1rem;
+    }
+    .card-block h4 {
+      margin: 0 0 0.35rem;
+      font-size: 0.8rem;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--muted);
+    }
+    .card-block p {
+      margin: 0;
+      color: var(--ink-secondary);
+      font-size: 0.94rem;
+    }
+
+    .two-col {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+      gap: 1rem 1.4rem;
+    }
+
+    .rank-badge {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      background: var(--teal);
+      color: #ffffff;
+      font-weight: 800;
+      font-size: 0.82rem;
+      padding: 0.18rem 0.55rem;
+      border-radius: 8px;
+    }
+    .rank-badge-violet { background: var(--violet); }
+    .badge {
+      display: inline-block;
+      padding: 0.2rem 0.62rem;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      font-weight: 600;
+      line-height: 1.35;
+    }
+    .badge-teal { background: var(--teal-soft); color: var(--teal); border: 1px solid var(--teal-border); }
+    .badge-blue { background: var(--blue-soft); color: var(--blue); border: 1px solid var(--blue-border); }
+    .badge-violet { background: var(--violet-soft); color: var(--violet); border: 1px solid var(--violet-border); }
+    .badge-rose { background: var(--rose-soft); color: var(--rose); border: 1px solid var(--rose-border); }
+    .badge-amber { background: var(--amber-soft); color: var(--amber); border: 1px solid var(--amber-border); }
+    .badge-amber-outline { background: #ffffff; color: var(--amber); border: 1px solid var(--amber-border); }
+    .badge-neutral { background: #f1f5f9; color: #334155; border: 1px solid #cbd5e1; }
+    .badge-outline { background: #ffffff; color: var(--ink-secondary); border: 1px solid var(--border); }
+    .status-completed { background: #ecfdf5; color: #047857; border: 1px solid #a7f3d0; }
+    .status-active { background: var(--blue-soft); color: var(--blue); border: 1px solid var(--blue-border); }
+    .status-pending { background: var(--amber-soft); color: var(--amber); border: 1px solid var(--amber-border); }
+
+    .chip-list {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.45rem;
+    }
+    .chip, .chip-link {
+      display: inline-block;
+      font-size: 0.82rem;
+      padding: 0.26rem 0.65rem;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--surface-soft);
+      color: var(--ink-secondary);
+      font-weight: 500;
+    }
+    .chip-teal { background: #f0fdfa; border-color: #ccfbf1; color: #115e59; }
+    .chip-blue { background: #eff6ff; border-color: #dbeafe; color: #1e40af; }
+    .chip-amber { background: #fffbeb; border-color: #fde68a; color: #92400e; }
+    .chip-link { color: var(--blue); border-color: var(--blue-border); background: var(--blue-soft); }
+
+    .excerpt {
+      margin: 0.35rem 0 0;
+      padding: 0.65rem 0.9rem;
+      border-left: 3px solid #cbd5e1;
+      background: var(--surface-soft);
+      border-radius: 0 8px 8px 0;
+      font-size: 0.88rem;
+      font-style: italic;
+      color: var(--ink-secondary);
+    }
+
+    .source-list, .gap-list {
+      margin: 0.35rem 0 0;
+      padding-left: 1.1rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.45rem;
+      font-size: 0.88rem;
+    }
+    .src-tag {
+      display: inline-block;
+      font-size: 0.72rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      background: #f1f5f9;
+      color: #475569;
+      padding: 0.1rem 0.45rem;
+      border-radius: 5px;
+      margin-right: 0.3rem;
+    }
+    .src-tag-teal { background: var(--teal-soft); color: var(--teal); }
+    .src-tag-blue { background: var(--blue-soft); color: var(--blue); }
+    .gap-box {
+      background: #fafaf9;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 0.85rem 1rem;
+    }
+    .id-code {
+      font-size: 0.78rem;
+      background: #f1f5f9;
+      padding: 0.08rem 0.35rem;
+      border-radius: 4px;
+      color: var(--ink-secondary);
+    }
+    .muted { color: var(--muted); }
+
+    .info-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 1.25rem 1.4rem;
+      box-shadow: var(--shadow);
+    }
+    .info-card h3 {
+      margin: 0 0 0.75rem;
+      font-size: 1rem;
+    }
+    .info-card p {
+      font-size: 0.9rem;
+      color: var(--ink-secondary);
+      margin: 0 0 0.7rem;
+    }
+    .provenance-box {
+      margin-top: 0.9rem;
+      padding-top: 0.8rem;
+      border-top: 1px solid var(--border);
+      font-size: 0.83rem;
+      color: var(--muted);
+      display: flex;
+      flex-direction: column;
+      gap: 0.25rem;
+    }
+
+    .sources-accordion {
+      margin-top: 1.1rem;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 0.95rem 1.25rem;
+    }
+    .sources-accordion summary {
+      cursor: pointer;
+      font-weight: 600;
+      font-size: 0.92rem;
+      color: var(--ink);
+    }
+
+    .empty-filter-msg {
+      text-align: center;
+      padding: 1.5rem;
+      color: var(--muted);
+      background: var(--surface);
+      border: 1px dashed var(--border);
+      border-radius: var(--radius);
+    }
+
+    footer {
+      margin-top: 2.5rem;
+      padding-top: 1.2rem;
+      border-top: 1px solid var(--border);
+      font-size: 0.82rem;
+      color: var(--muted);
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 0.5rem;
+    }
+
+    @media (max-width: 720px) {
+      .hero { padding: 1.5rem 1.25rem; }
+      .search-box { width: 100%; }
+      .search-box input { width: 100%; }
+      .nav-links { display: none; }
+    }
+    @media print {
+      .topbar, .toolbar { display: none !important; }
+      body { background: #ffffff; }
+      .detail-card, .table-wrap, .info-card { box-shadow: none; break-inside: avoid; }
+    }
+
+    /* Emerald accent styles for ALS Reversals (HealingALS Directory) */
+    .healingals-banner {
+      border-left: 5px solid #047857;
+      background: linear-gradient(135deg, #ecfdf5 0%, #ffffff 100%);
+    }
+    .healingals-banner .section-kicker { color: #047857; }
+    .callout-emerald {
+      background: #ecfdf5;
+      border-left: 4px solid #047857;
+      color: #064e3b;
+    }
+    .badge-emerald {
+      background: #d1fae5;
+      color: #065f46;
+      border: 1px solid #a7f3d0;
+    }
+    .chip-emerald {
+      background: #ecfdf5;
+      color: #065f46;
+      border: 1px solid #a7f3d0;
+    }
+    .chip-small {
+      font-size: 0.72rem;
+      padding: 0.14rem 0.45rem;
+    }
+    .src-tag-emerald {
+      background: #d1fae5;
+      color: #065f46;
+    }
+    .three-col {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 0.9rem;
+    }
+    .col-approach {
+      min-width: 260px;
+      max-width: 480px;
+      line-height: 1.48;
+      font-size: 0.87rem;
+    }
+    .col-themes {
+      min-width: 150px;
+    }
+    a.kpi-card {
+      display: block;
+      text-decoration: none;
+      color: inherit;
+      cursor: pointer;
+      transition: transform 0.16s ease, background 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease;
+    }
+    a.kpi-card:hover, a.kpi-card:focus-visible {
+      transform: translateY(-2px);
+      background: rgba(255, 255, 255, 0.16);
+      border-color: rgba(255, 255, 255, 0.38);
+      box-shadow: 0 8px 20px rgba(0, 0, 0, 0.18);
+      outline: none;
+    }
+    .brand-link {
+      text-decoration: none;
+      color: var(--ink);
+      font-weight: 700;
+      font-size: 0.96rem;
+      white-space: nowrap;
+    }
+    .page-nav {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.35rem;
+      align-items: center;
+    }
+    .page-nav-link {
+      text-decoration: none;
+      color: var(--ink-secondary);
+      font-size: 0.85rem;
+      font-weight: 600;
+      padding: 0.4rem 0.78rem;
+      border-radius: 999px;
+      border: 1px solid transparent;
+      transition: background 0.14s ease, color 0.14s ease, border-color 0.14s ease;
+    }
+    .page-nav-link:hover {
+      background: var(--surface-soft);
+      color: var(--ink);
+      border-color: var(--border);
+    }
+    .page-nav-link.active {
+      background: var(--ink);
+      color: #ffffff;
+      border-color: var(--ink);
+    }
+    .dashboard-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
+      gap: 1.15rem;
+      margin-top: 1.6rem;
+    }
+    .dashboard-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 1.25rem 1.35rem;
+      box-shadow: var(--shadow);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 0.85rem;
+    }
+    .dashboard-card.accent-teal { border-top: 4px solid var(--teal); }
+    .dashboard-card.accent-emerald { border-top: 4px solid #047857; }
+    .dashboard-card.accent-blue { border-top: 4px solid var(--blue); }
+    .dashboard-card.accent-violet { border-top: 4px solid var(--violet); }
+    .dashboard-card h3 {
+      margin: 0.25rem 0 0.45rem;
+      font-size: 1.08rem;
+      color: var(--ink);
+    }
+    .dashboard-card p {
+      margin: 0;
+      font-size: 0.9rem;
+      color: var(--ink-secondary);
+      line-height: 1.5;
+    }
+    .dashboard-list {
+      margin: 0.55rem 0 0;
+      padding-left: 1.15rem;
+      font-size: 0.88rem;
+      color: var(--ink-secondary);
+      line-height: 1.5;
+    }
+    .dashboard-list li { margin-bottom: 0.28rem; }
+    .dashboard-cta {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.35rem;
+      align-self: flex-start;
+      text-decoration: none;
+      font-weight: 600;
+      font-size: 0.86rem;
+      color: var(--blue);
+      padding: 0.42rem 0.82rem;
+      border-radius: 8px;
+      background: var(--blue-soft);
+      border: 1px solid var(--blue-border);
+      transition: background 0.14s ease, transform 0.14s ease;
+    }
+    .dashboard-cta:hover {
+      transform: translateX(2px);
+      background: #dbeafe;
+    }
+    .back-bar {
+      margin-bottom: 1rem;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+      font-size: 0.85rem;
+      color: var(--muted);
+    }
+    .back-bar a {
+      text-decoration: none;
+      color: var(--blue);
+      font-weight: 600;
+    }
+    .back-bar a:hover { text-decoration: underline; }
+  </style>
+</head>
+<body>
+  <nav class="topbar" aria-label="Main navigation">
+    <div class="topbar-inner">
+      <a class="brand-link" href="index.html">ALS-Agent-Team · Research Overview</a>
+      <div class="page-nav" role="navigation" aria-label="Pages">
+        <a class="page-nav-link" href="index.html">Overview</a><a class="page-nav-link" href="causes.html">Causes</a><a class="page-nav-link" href="reversals.html">ALS Reversals</a><a class="page-nav-link" href="treatments.html">Promising Treatments</a><a class="page-nav-link" href="correlations.html">Correlations</a><a class="page-nav-link active" href="transparency.html">Gaps &amp; Sources</a>
+      </div>
+    </div>
+  </nav>
+
+  <main class="container">
+    <div class="back-bar"><a href="index.html">← Back to Overview Dashboard</a><span>Updated 2026-12-24 14:26 UTC</span></div>
+    <section id="transparency" class="domain-section domain-transparency">
+      <div class="section-banner neutral-banner">
+        <div>
+          <span class="section-kicker">Transparency &amp; Source Provenance</span>
+          <h2>Data Gaps, Limitations, and Medical Disclaimer</h2>
+          <p class="section-meta">
+            This page adds no extra medical claims beyond the verified outputs of ALS Causes, ALS Reversals (HealingALS), Promising Treatments (Dr. Bedlack), and Correlation Analysis.
+          </p>
+        </div>
+      </div>
+
+      <div class="two-col">
+        <div class="info-card">
+          <h3>Where Specific Reasons, Counts, or Source Fields Are Missing</h3>
+          <ul class="gap-list"><li><span class="src-tag">ALS Reversals (HealingALS)</span> <strong>24 of 65 individuals without public recovery approach:</strong> No verifiable recovery approach was found on their HealingALS profile or via public web search; explicitly labeled &#x27;Unknown — not found on public web sources&#x27;.</li><li><span class="src-tag">Promising Treatments (Dr. Bedlack)</span> <strong>ST.A.R.-1 Subgroup: Immune Response / Possible ALS Mimicker (within n=36 cohort):</strong> Exact case count within this subcohort is omitted in the public abstract.</li><li><span class="src-tag">Promising Treatments (Dr. Bedlack)</span> <strong>Other Individual Dossiers in Primary Registry — Duke/ST.A.R. Database (total registered: 66):</strong> Individual patient dossiers in Duke/ST.A.R. are not publicly specified due to medical privacy regulations (HIPAA).</li><li><span class="src-tag">Correlation Analysis</span> <strong>Rank #9: Unknown / Non-Public Individual Recovery Factors (HealingALS Unknowns &amp; HIPAA Dossiers):</strong> Unknown / not publicly specified (privacy protections &amp; missing public profiles)</li><li><span class="src-tag">Correlation Analysis</span> <strong>Rank #10: Lunasin (Soy Peptide / Histone Acetylation) — No Demonstrated Clinical Effect:</strong> Refuted / negative clinical evidence (R.O.A.R. trial showed no effect)</li></ul>
+        </div>
+
+        <div class="info-card">
+          <h3>Medical Disclaimer &amp; Data Policy</h3>
+          <p><strong>Data Policy (ALS Reversals / HealingALS):</strong> No fabricated data. The individual list comes directly from healingals.org/als-reversals/. Recovery approaches are extracted strictly from each person&#x27;s public HealingALS profile or verified public web search results; when unavailable, they are explicitly labeled &#x27;Unknown — not found on public web sources&#x27;.</p><p><strong>Data Policy (Promising Treatments / Bedlack):</strong> No fabricated data. All candidate treatments, cohorts, clinical trials, and associated factors are strictly based on live-fetched and verified public sources.</p><p><strong>Data Policy (Correlation Analysis):</strong> Strictly source-driven: no fabricated facts, patient records, or extra medical claims. All links, counts, and source references are drawn directly from the outputs of als_causes (als_causes.json), als_reversals (als_reversals.json), and promising_treatments (promising_treatments.json).</p><p><strong>ALS Causes Disclaimer:</strong> Note: The exact cause of most (sporadic) cases of ALS has not yet been definitively established scientifically. This overview is automatically compiled from current public web and literature sources and does not constitute medical advice.</p><p><strong>ALS Reversals Disclaimer:</strong> Medical Disclaimer: Personal ALS reversal stories listed on HealingALS are self-reported or community-documented accounts and do not constitute clinical proof or medical advice. Always consult a treating neurologist before making treatment changes.</p><p><strong>Promising Treatments Disclaimer:</strong> Medical Disclaimer: A statistical or case-level association between a supplement, medication, or intervention and ALS stabilization/reversal does not prove causality or clinical efficacy. This report is for informational purposes only and does not constitute medical advice.</p><p><strong>Correlation Analysis Disclaimer:</strong> Medical Disclaimer: This correlation overview is an analytical cross-comparison of existing research outputs. Correlation does not imply causation, and this report does not constitute medical advice or proof of therapeutic efficacy.</p>
+          <div class="provenance-box">
+            <div><strong>Instructions file:</strong> <code>instructions.md</code></div>
+            <div><strong>1. ALS Causes input:</strong> <code>als_causes.json</code> (loaded)</div>
+            <div><strong>2. ALS Reversals input:</strong> <code>als_reversals.json</code> (loaded)</div>
+            <div><strong>3. Promising Treatments input:</strong> <code>promising_treatments.json</code> (loaded)</div>
+            <div><strong>4. Correlation Analysis input:</strong> <code>correlation_analysis.json</code> (loaded)</div>
+          </div>
+        </div>
+      </div>
+
+      
+        <div class="info-card" style="margin-top: 1.1rem;">
+          <h3>Overarching Limitations from 3-Source Correlation Analysis</h3>
+          <ul class="gap-list"><li>Do not sum directories or cohorts: HealingALS lists 65 public individuals (41 with documented approach, 24 unknown), while Dr. Bedlack&#x27;s Duke ST.A.R. registry reports 66 medically confirmed reversals (with overlapping subcohorts ST.A.R.-1 n=36, ST.A.R.-2 n=22, StARLiTE n=25). Individuals may appear in both.</li><li>Self-reported vs. medically audited cases: HealingALS profiles are community-cataloged personal narratives without standardized clinical trial controls, whereas Duke ST.A.R. dossiers are HIPAA-protected.</li><li>Correlation does not imply causation: recurring patient-reported approaches (diet, detox, supplements, mind-body) and observational cohort differences are research hypotheses — not proven clinical treatments (as illustrated by the negative Lunasin R.O.A.R. trial NCT02709330).</li></ul>
+        </div>
+        
+      
+        <details class="sources-accordion">
+          <summary>View complete Promising Treatments (Bedlack / PubMed / ClinicalTrials) source list (33 sources)</summary>
+          <ul class="source-list"><li><span class="src-tag">official_site</span> <a href="https://alsreversals.com/" target="_blank" rel="noopener noreferrer">ALS Reversals</a><span class="muted"></span></li><li><span class="src-tag">official_site</span> <a href="https://alsreversals.com/about/" target="_blank" rel="noopener noreferrer">ABOUT - ALS Reversals</a><span class="muted"></span></li><li><span class="src-tag">official_site</span> <a href="https://alsreversals.com/st-a-r-program/" target="_blank" rel="noopener noreferrer">ST.A.R. Program - ALS Reversals</a><span class="muted"></span></li><li><span class="src-tag">official_site</span> <a href="https://alsreversals.com/r-o-a-r-program/" target="_blank" rel="noopener noreferrer">R.O.A.R. PROGRAM - ALS Reversals</a><span class="muted"></span></li><li><span class="src-tag">pubmed</span> <a href="https://pubmed.ncbi.nlm.nih.gov/36694292/" target="_blank" rel="noopener noreferrer">ALSUntangled # 69: astaxanthin</a><span class="muted"> (2023)</span> <code class="id-code">PMID:36694292</code></li><li><span class="src-tag">pubmed</span> <a href="https://pubmed.ncbi.nlm.nih.gov/36398749/" target="_blank" rel="noopener noreferrer">ALSUntangled #68: ozone therapy</a><span class="muted"> (2023)</span> <code class="id-code">PMID:36398749</code></li><li><span class="src-tag">pubmed</span> <a href="https://pubmed.ncbi.nlm.nih.gov/30663902/" target="_blank" rel="noopener noreferrer">Lunasin does not slow ALS progression: results of an open-label, single-center, hybrid-virtual 12-month trial</a><span class="muted"> (2019)</span> <code class="id-code">PMID:30663902</code></li><li><span class="src-tag">pubmed</span> <a href="https://pubmed.ncbi.nlm.nih.gov/29607695/" target="_blank" rel="noopener noreferrer">&quot;ALS reversals&quot;: demographics, disease characteristics, treatments, and co-morbidities</a><span class="muted"> (2018)</span> <code class="id-code">PMID:29607695</code></li><li><span class="src-tag">pubmed</span> <a href="https://pubmed.ncbi.nlm.nih.gov/26658909/" target="_blank" rel="noopener noreferrer">How common are ALS plateaus and reversals?</a><span class="muted"> (2016)</span> <code class="id-code">PMID:26658909</code></li><li><span class="src-tag">pubmed</span> <a href="https://pubmed.ncbi.nlm.nih.gov/39079071/" target="_blank" rel="noopener noreferrer">Genetic Associations With an Amyotrophic Lateral Sclerosis Reversal Phenotype</a><span class="muted"> (2024)</span> <code class="id-code">PMID:39079071</code></li><li><span class="src-tag">pubmed</span> <a href="https://pubmed.ncbi.nlm.nih.gov/35775279/" target="_blank" rel="noopener noreferrer">Study of &quot;ALS reversals&quot;: LifeTime environmental exposures (StARLiTE)</a><span class="muted"> (2023)</span> <code class="id-code">PMID:35775279</code></li><li><span class="src-tag">pubmed</span> <a href="https://pubmed.ncbi.nlm.nih.gov/40944442/" target="_blank" rel="noopener noreferrer">Examining IGFBP7 as a potential therapeutic target in people with ALS</a><span class="muted"> (2026)</span> <code class="id-code">PMID:40944442</code></li><li><span class="src-tag">pubmed</span> <a href="https://pubmed.ncbi.nlm.nih.gov/41043093/" target="_blank" rel="noopener noreferrer">Author Response: Genetic Associations With an Amyotrophic Lateral Sclerosis Reversal Phenotype</a><span class="muted"> (2025)</span> <code class="id-code">PMID:41043093</code></li><li><span class="src-tag">pubmed</span> <a href="https://pubmed.ncbi.nlm.nih.gov/29493344/" target="_blank" rel="noopener noreferrer">ALSUntangled 44: curcumin</a><span class="muted"> (2018)</span> <code class="id-code">PMID:29493344</code></li><li><span class="src-tag">pubmed</span> <a href="https://pubmed.ncbi.nlm.nih.gov/40772638/" target="_blank" rel="noopener noreferrer">Genetics of ALS - genes and modifier</a><span class="muted"> (2025)</span> <code class="id-code">PMID:40772638</code></li><li><span class="src-tag">pubmed</span> <a href="https://pubmed.ncbi.nlm.nih.gov/35074582/" target="_blank" rel="noopener noreferrer">Plateaus and reversals evaluated by different methods in patients with limb-onset amyotrophic lateral sclerosis</a><span class="muted"> (2022)</span> <code class="id-code">PMID:35074582</code></li><li><span class="src-tag">pubmed</span> <a href="https://pubmed.ncbi.nlm.nih.gov/11332188/" target="_blank" rel="noopener noreferrer">[A patient with motor neuron syndrome clinically similar to amyotrophic lateral sclerosis, presenting spontaneous recovery]</a><span class="muted"> (2000)</span> <code class="id-code">PMID:11332188</code></li><li><span class="src-tag">clinical_trial</span> <a href="https://clinicaltrials.gov/study/NCT02709330" target="_blank" rel="noopener noreferrer">NCT02709330: ALS Reversals - Lunasin Regimen</a><span class="muted"></span> <code class="id-code">NCT02709330</code></li><li><span class="src-tag">clinical_trial</span> <a href="https://clinicaltrials.gov/study/NCT07589764" target="_blank" rel="noopener noreferrer">NCT07589764: Pilot Trial Utilizing β-hydroxy-β-methylbutyrate to Lower IGFBP7 Levels in People With ALS</a><span class="muted"></span> <code class="id-code">NCT07589764</code></li><li><span class="src-tag">clinical_trial</span> <a href="https://clinicaltrials.gov/study/NCT04499963" target="_blank" rel="noopener noreferrer">NCT04499963: Trial of Theracurmin for Patients With Amyotrophic Lateral Sclerosis (ALS)</a><span class="muted"></span> <code class="id-code">NCT04499963</code></li><li><span class="src-tag">clinical_trial</span> <a href="https://clinicaltrials.gov/study/NCT03464903" target="_blank" rel="noopener noreferrer">NCT03464903: Study of ALS Reversals 2: Genetic Analyses</a><span class="muted"></span> <code class="id-code">NCT03464903</code></li><li><span class="src-tag">clinical_trial</span> <a href="https://clinicaltrials.gov/study/NCT03706391" target="_blank" rel="noopener noreferrer">NCT03706391: Study of ALS Reversals 4: LifeTime Exposures</a><span class="muted"></span> <code class="id-code">NCT03706391</code></li><li><span class="src-tag">web</span> <a href="https://www.beat-als.org/" target="_blank" rel="noopener noreferrer">ALS Reversals</a><span class="muted"></span></li><li><span class="src-tag">web</span> <a href="https://lvhalsfoundation.org/als-reversals/" target="_blank" rel="noopener noreferrer">ALS Reversals - The LVH ALS Foundation</a><span class="muted"></span></li><li><span class="src-tag">web</span> <a href="https://www.youtube.com/watch?v=Lhs4T5NhdUc" target="_blank" rel="noopener noreferrer">ALS Reversals - The 48 documented cases with Dr Richard ...Reversals - ALS Heroes</a><span class="muted"></span></li><li><span class="src-tag">web</span> <a href="https://alsheroes.com/resources/reversals/" target="_blank" rel="noopener noreferrer">Reversals - ALS Heroes</a><span class="muted"></span></li><li><span class="src-tag">web</span> <a href="https://www.alsuntangled.com/" target="_blank" rel="noopener noreferrer">ALS Untangled®</a><span class="muted"></span></li><li><span class="src-tag">web</span> <a href="https://www.alsuntangled.com/review/hyperbaric-oxygen/" target="_blank" rel="noopener noreferrer">Hyperbaric Oxygen - ALS Untangled®</a><span class="muted"></span></li><li><span class="src-tag">web</span> <a href="https://www.als.org/blog/als-reversals-what-are-they-and-how-can-we-make-them-happen-more-often" target="_blank" rel="noopener noreferrer">ALS Reversals: What Are They and How Can We Make Them Happen ...</a><span class="muted"></span></li><li><span class="src-tag">web</span> <a href="https://healingals.org/als-reversals/" target="_blank" rel="noopener noreferrer">ALS Reversals - Healing ALS</a><span class="muted"></span></li><li><span class="src-tag">web</span> <a href="https://www.tandfonline.com/doi/full/10.1080/21678421.2025.2582830" target="_blank" rel="noopener noreferrer">Full article: ALSUntangled #81: Pyridostigmine (mestinon®)</a><span class="muted"></span></li><li><span class="src-tag">web</span> <a href="https://alsclinic.duke.edu/our-team/" target="_blank" rel="noopener noreferrer">Our Team - Duke ALS Clinic</a><span class="muted"></span></li><li><span class="src-tag">web</span> <a href="https://www.iamals.org/als-calendar/promising-alternative-and-off-label-treatments-for-als/" target="_blank" rel="noopener noreferrer">Promising Alternative and Off-Label Treatments for ALS</a><span class="muted"></span></li></ul>
+        </details>
+        
+    </section>
+    
+
+    <footer>
+      <span>Generated by <strong>central/agents/web_presentation</strong> on 2026-12-24 14:26 UTC</span>
+      <span>Strictly based on <code>als_causes.json</code>, <code>als_reversals.json</code>, <code>promising_treatments.json</code>, and <code>correlation_analysis.json</code></span>
+    </footer>
+  </main>
+
+  <script>
+    (function () {
+      // 1. Filter causes
+      let activeCauseFilter = 'all';
+      const causeButtons = document.querySelectorAll('[data-cause-filter]');
+      const causeSearch = document.getElementById('cause-search');
+      const causeItems = document.querySelectorAll('[data-cause-item]');
+      const causesEmpty = document.getElementById('causes-empty');
+
+      function applyCauseFilters() {
+        const q = (causeSearch ? causeSearch.value : '').trim().toLowerCase();
+        let visibleCards = 0;
+        causeItems.forEach((el) => {
+          const strength = el.getAttribute('data-strength') || '';
+          const haystack = el.getAttribute('data-search') || '';
+          const matchesPill = activeCauseFilter === 'all' || strength === activeCauseFilter;
+          const matchesQuery = !q || haystack.includes(q);
+          const show = matchesPill && matchesQuery;
+          el.hidden = !show;
+          if (show && el.tagName === 'ARTICLE') visibleCards += 1;
+        });
+        if (causesEmpty) causesEmpty.hidden = visibleCards > 0;
+      }
+
+      causeButtons.forEach((btn) => {
+        btn.addEventListener('click', () => {
+          activeCauseFilter = btn.getAttribute('data-cause-filter') || 'all';
+          causeButtons.forEach((b) => b.classList.toggle('active', b === btn));
+          applyCauseFilters();
+        });
+      });
+      if (causeSearch) causeSearch.addEventListener('input', applyCauseFilters);
+
+      // 2. Filter HealingALS reversals table
+      let activeHealingFilter = 'all';
+      const healingButtons = document.querySelectorAll('[data-healingals-filter]');
+      const healingSearch = document.getElementById('healingals-search');
+      const healingItems = document.querySelectorAll('[data-healingals-item]');
+      const healingEmpty = document.getElementById('healingals-empty');
+
+      function applyHealingFilters() {
+        const q = (healingSearch ? healingSearch.value : '').trim().toLowerCase();
+        let visibleRows = 0;
+        healingItems.forEach((el) => {
+          const cat = el.getAttribute('data-cat') || '';
+          const known = el.getAttribute('data-known') || '';
+          const haystack = el.getAttribute('data-search') || '';
+          let matchesPill = true;
+          if (activeHealingFilter === 'known' || activeHealingFilter === 'unknown') {
+            matchesPill = known === activeHealingFilter;
+          } else if (activeHealingFilter !== 'all') {
+            matchesPill = cat === activeHealingFilter;
+          }
+          const matchesQuery = !q || haystack.includes(q);
+          const show = matchesPill && matchesQuery;
+          el.hidden = !show;
+          if (show) visibleRows += 1;
+        });
+        if (healingEmpty) healingEmpty.hidden = visibleRows > 0;
+      }
+
+      healingButtons.forEach((btn) => {
+        btn.addEventListener('click', () => {
+          activeHealingFilter = btn.getAttribute('data-healingals-filter') || 'all';
+          healingButtons.forEach((b) => b.classList.toggle('active', b === btn));
+          applyHealingFilters();
+        });
+      });
+      if (healingSearch) healingSearch.addEventListener('input', applyHealingFilters);
+
+      // 3. Filter promising treatments (Bedlack / ST.A.R. / R.O.A.R.)
+      let activeReversalFilter = 'all';
+      const reversalButtons = document.querySelectorAll('[data-reversal-filter]');
+      const reversalSearch = document.getElementById('reversal-search');
+      const reversalItems = document.querySelectorAll('[data-reversal-item]');
+      const reversalsEmpty = document.getElementById('reversals-empty');
+
+      function applyReversalFilters() {
+        const q = (reversalSearch ? reversalSearch.value : '').trim().toLowerCase();
+        let visibleCards = 0;
+        reversalItems.forEach((el) => {
+          const etype = el.getAttribute('data-entry-type') || '';
+          const haystack = el.getAttribute('data-search') || '';
+          const matchesPill = activeReversalFilter === 'all' || etype === activeReversalFilter;
+          const matchesQuery = !q || haystack.includes(q);
+          const show = matchesPill && matchesQuery;
+          el.hidden = !show;
+          if (show && el.tagName === 'ARTICLE') visibleCards += 1;
+        });
+        if (reversalsEmpty) reversalsEmpty.hidden = visibleCards > 0;
+      }
+
+      reversalButtons.forEach((btn) => {
+        btn.addEventListener('click', () => {
+          activeReversalFilter = btn.getAttribute('data-reversal-filter') || 'all';
+          reversalButtons.forEach((b) => b.classList.toggle('active', b === btn));
+          applyReversalFilters();
+        });
+      });
+      if (reversalSearch) reversalSearch.addEventListener('input', applyReversalFilters);
+
+      // 4. Filter correlations
+      let activeCorrFilter = 'all';
+      const corrButtons = document.querySelectorAll('[data-correlation-filter]');
+      const corrSearch = document.getElementById('correlation-search');
+      const corrItems = document.querySelectorAll('[data-correlation-item]');
+      const corrEmpty = document.getElementById('correlations-empty');
+
+      function applyCorrelationFilters() {
+        const q = (corrSearch ? corrSearch.value : '').trim().toLowerCase();
+        let visibleCards = 0;
+        corrItems.forEach((el) => {
+          const tgroup = el.getAttribute('data-tier-group') || '';
+          const haystack = el.getAttribute('data-search') || '';
+          const matchesPill = activeCorrFilter === 'all' || tgroup === activeCorrFilter;
+          const matchesQuery = !q || haystack.includes(q);
+          const show = matchesPill && matchesQuery;
+          el.hidden = !show;
+          if (show && el.tagName === 'ARTICLE') visibleCards += 1;
+        });
+        if (corrEmpty) corrEmpty.hidden = visibleCards > 0;
+      }
+
+      corrButtons.forEach((btn) => {
+        btn.addEventListener('click', () => {
+          activeCorrFilter = btn.getAttribute('data-correlation-filter') || 'all';
+          corrButtons.forEach((b) => b.classList.toggle('active', b === btn));
+          applyCorrelationFilters();
+        });
+      });
+      if (corrSearch) corrSearch.addEventListener('input', applyCorrelationFilters);
+    })();
+  </script>
+</body>
+</html>

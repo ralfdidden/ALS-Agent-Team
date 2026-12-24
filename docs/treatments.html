@@ -1,0 +1,1486 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Promising Treatments &amp; Trials — ALS Research Overview — Causes, ALS Reversals, Promising Treatments &amp; Top-10 Correlations</title>
+  <style>
+    :root {
+      --bg: #f5f7fa;
+      --surface: #ffffff;
+      --surface-soft: #f8fafc;
+      --ink: #0f172a;
+      --ink-secondary: #334155;
+      --muted: #64748b;
+      --border: #e2e8f0;
+      --teal: #0f766e;
+      --teal-soft: #f0fdfa;
+      --teal-border: #99f6e4;
+      --blue: #1d4ed8;
+      --blue-soft: #eff6ff;
+      --blue-border: #bfdbfe;
+      --amber: #b45309;
+      --amber-soft: #fffbeb;
+      --amber-border: #fde68a;
+      --violet: #6d28d9;
+      --violet-soft: #f5f3ff;
+      --violet-border: #ddd6fe;
+      --rose: #be123c;
+      --rose-soft: #fff1f2;
+      --rose-border: #fecdd3;
+      --radius: 14px;
+      --shadow: 0 1px 3px rgba(15, 23, 42, 0.06), 0 6px 18px rgba(15, 23, 42, 0.04);
+    }
+
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      background: var(--bg);
+      color: var(--ink);
+      line-height: 1.65;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    a { color: var(--blue); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      background: rgba(255, 255, 255, 0.94);
+      backdrop-filter: blur(8px);
+      border-bottom: 1px solid var(--border);
+    }
+    .topbar-inner {
+      max-width: 1180px;
+      margin: 0 auto;
+      padding: 0.75rem 1.25rem;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+    }
+    .brand {
+      font-weight: 700;
+      font-size: 0.95rem;
+      letter-spacing: -0.01em;
+      color: var(--ink);
+    }
+    .view-switcher {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.4rem;
+    }
+    .view-btn {
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--ink-secondary);
+      padding: 0.4rem 0.85rem;
+      border-radius: 999px;
+      font-size: 0.84rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .view-btn:hover { background: var(--surface-soft); }
+    .view-btn.active {
+      background: var(--ink);
+      color: #ffffff;
+      border-color: var(--ink);
+    }
+    .nav-links {
+      display: flex;
+      gap: 1rem;
+      font-size: 0.85rem;
+      font-weight: 500;
+    }
+    .nav-links a { color: var(--ink-secondary); }
+
+    .container {
+      max-width: 1180px;
+      margin: 0 auto;
+      padding: 2rem 1.25rem 4rem;
+    }
+
+    .hero {
+      background: linear-gradient(135deg, #0f172a 0%, #1e293b 55%, #0f766e 100%);
+      color: #ffffff;
+      border-radius: 20px;
+      padding: 2.25rem 2.25rem 2rem;
+      box-shadow: var(--shadow);
+      margin-bottom: 1.75rem;
+    }
+    .hero-tag {
+      display: inline-block;
+      font-size: 0.76rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      background: rgba(255, 255, 255, 0.14);
+      padding: 0.25rem 0.7rem;
+      border-radius: 999px;
+      margin-bottom: 0.85rem;
+    }
+    .hero h1 {
+      margin: 0 0 0.65rem;
+      font-size: clamp(1.55rem, 2.8vw, 2.25rem);
+      line-height: 1.2;
+      letter-spacing: -0.02em;
+    }
+    .hero p {
+      margin: 0;
+      max-width: 78ch;
+      color: rgba(255, 255, 255, 0.86);
+      font-size: 0.98rem;
+    }
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: 0.9rem;
+      margin-top: 1.6rem;
+    }
+    .kpi-card {
+      background: rgba(255, 255, 255, 0.1);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      border-radius: 12px;
+      padding: 0.95rem 1.1rem;
+    }
+    .kpi-label {
+      font-size: 0.76rem;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: rgba(255, 255, 255, 0.76);
+    }
+    .kpi-value {
+      font-size: 1.55rem;
+      font-weight: 800;
+      line-height: 1.2;
+      margin-top: 0.2rem;
+    }
+    .kpi-sub {
+      font-size: 0.8rem;
+      color: rgba(255, 255, 255, 0.75);
+      margin-top: 0.15rem;
+    }
+
+    .domain-section {
+      margin-top: 2.5rem;
+    }
+    .section-banner {
+      border-radius: var(--radius);
+      padding: 1.35rem 1.5rem;
+      margin-bottom: 1.15rem;
+      border: 1px solid var(--border);
+    }
+    .causes-banner {
+      background: var(--teal-soft);
+      border-color: var(--teal-border);
+      border-left: 6px solid var(--teal);
+    }
+    .reversals-banner {
+      background: var(--blue-soft);
+      border-color: var(--blue-border);
+      border-left: 6px solid var(--blue);
+    }
+    .correlations-banner {
+      background: var(--violet-soft);
+      border-color: var(--violet-border);
+      border-left: 6px solid var(--violet);
+    }
+    .trials-banner {
+      background: #f8fafc;
+      border-left: 6px solid #475569;
+    }
+    .neutral-banner {
+      background: var(--surface);
+      border-left: 6px solid #64748b;
+    }
+    .section-kicker {
+      display: inline-block;
+      font-size: 0.75rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.07em;
+      color: var(--ink-secondary);
+      margin-bottom: 0.25rem;
+    }
+    .section-banner h2 {
+      margin: 0;
+      font-size: clamp(1.25rem, 2.1vw, 1.6rem);
+      line-height: 1.25;
+      letter-spacing: -0.015em;
+    }
+    .section-meta {
+      margin: 0.45rem 0 0;
+      font-size: 0.88rem;
+      color: var(--ink-secondary);
+    }
+
+    .callout {
+      border-radius: 12px;
+      padding: 0.95rem 1.15rem;
+      margin-bottom: 1rem;
+      font-size: 0.92rem;
+      border: 1px solid var(--border);
+    }
+    .callout-info {
+      background: #eff6ff;
+      border-color: var(--blue-border);
+      color: #1e3a8a;
+    }
+    .callout-violet {
+      background: var(--violet-soft);
+      border-color: var(--violet-border);
+      color: #4c1d95;
+    }
+    .callout-warn {
+      background: var(--amber-soft);
+      border-color: var(--amber-border);
+      color: #78350f;
+    }
+
+    .program-strip {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 0.9rem 1.15rem;
+      margin-bottom: 1rem;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.7rem;
+    }
+    .strip-label {
+      font-size: 0.84rem;
+      font-weight: 700;
+      color: var(--ink-secondary);
+    }
+
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+      margin-bottom: 1rem;
+    }
+    .filter-group {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.45rem;
+    }
+    .filter-pill {
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--ink-secondary);
+      padding: 0.42rem 0.82rem;
+      border-radius: 999px;
+      font-size: 0.83rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .filter-pill:hover { border-color: #94a3b8; }
+    .domain-causes .filter-pill.active {
+      background: var(--teal);
+      border-color: var(--teal);
+      color: #ffffff;
+    }
+    .domain-reversals .filter-pill.active {
+      background: var(--blue);
+      border-color: var(--blue);
+      color: #ffffff;
+    }
+    .domain-correlations .filter-pill.active {
+      background: var(--violet);
+      border-color: var(--violet);
+      color: #ffffff;
+    }
+    .search-box input {
+      width: 280px;
+      max-width: 100%;
+      padding: 0.5rem 0.85rem;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      font-size: 0.88rem;
+      color: var(--ink);
+    }
+    .search-box input:focus {
+      outline: 2px solid var(--blue-border);
+      border-color: var(--blue);
+    }
+
+    .table-wrap {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      overflow-x: auto;
+      margin-bottom: 1.4rem;
+    }
+    .data-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.9rem;
+    }
+    .data-table th {
+      text-align: left;
+      font-size: 0.76rem;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--muted);
+      background: var(--surface-soft);
+      padding: 0.8rem 0.95rem;
+      border-bottom: 1px solid var(--border);
+      white-space: nowrap;
+    }
+    .data-table td {
+      padding: 0.85rem 0.95rem;
+      border-bottom: 1px solid var(--border);
+      vertical-align: top;
+    }
+    .data-table tbody tr:last-child td { border-bottom: none; }
+    .data-table tbody tr:hover { background: #fafcff; }
+    .row-unspecified { background: #fffdf5; }
+    .row-refuted { background: #fff7f8; }
+    .col-rank, .col-center { text-align: center; white-space: nowrap; }
+    .col-title { font-weight: 600; min-width: 210px; }
+    .col-counts, .col-nct { white-space: nowrap; }
+    .col-factors { max-width: 340px; font-size: 0.86rem; color: var(--ink-secondary); }
+    .col-summary { font-size: 0.86rem; color: var(--ink-secondary); }
+    .empty-cell { text-align: center; color: var(--muted); padding: 1.5rem; }
+
+    .score-wrap {
+      display: flex;
+      align-items: center;
+      gap: 0.55rem;
+      min-width: 115px;
+    }
+    .score-num { font-weight: 700; font-variant-numeric: tabular-nums; width: 3.1rem; }
+    .score-bar {
+      flex: 1;
+      height: 7px;
+      border-radius: 999px;
+      background: #e2e8f0;
+      overflow: hidden;
+    }
+    .score-fill {
+      height: 100%;
+      background: var(--teal);
+      border-radius: 999px;
+    }
+    .score-fill-violet { background: var(--violet); }
+
+    .cards-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 1.15rem;
+    }
+    .detail-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      overflow: hidden;
+    }
+    .card-cause { border-top: 4px solid var(--teal); }
+    .card-reversal { border-top: 4px solid var(--blue); }
+    .card-correlation { border-top: 4px solid var(--violet); }
+    .card-unspecified {
+      border-top: 4px solid var(--amber);
+      background: #fffefa;
+    }
+    .card-refuted {
+      border-top: 4px solid var(--rose);
+      background: #fffafb;
+    }
+    .card-header {
+      padding: 1.15rem 1.35rem 0.9rem;
+      border-bottom: 1px solid var(--border);
+      background: var(--surface-soft);
+    }
+    .card-title-row {
+      display: flex;
+      align-items: center;
+      gap: 0.65rem;
+      flex-wrap: wrap;
+    }
+    .card-header h3 {
+      margin: 0;
+      font-size: 1.12rem;
+      line-height: 1.35;
+    }
+    .badge-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.45rem;
+      margin-top: 0.65rem;
+    }
+    .card-body {
+      padding: 1.2rem 1.35rem 1.3rem;
+      display: flex;
+      flex-direction: column;
+      gap: 1rem;
+    }
+    .card-block h4 {
+      margin: 0 0 0.35rem;
+      font-size: 0.8rem;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--muted);
+    }
+    .card-block p {
+      margin: 0;
+      color: var(--ink-secondary);
+      font-size: 0.94rem;
+    }
+
+    .two-col {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+      gap: 1rem 1.4rem;
+    }
+
+    .rank-badge {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      background: var(--teal);
+      color: #ffffff;
+      font-weight: 800;
+      font-size: 0.82rem;
+      padding: 0.18rem 0.55rem;
+      border-radius: 8px;
+    }
+    .rank-badge-violet { background: var(--violet); }
+    .badge {
+      display: inline-block;
+      padding: 0.2rem 0.62rem;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      font-weight: 600;
+      line-height: 1.35;
+    }
+    .badge-teal { background: var(--teal-soft); color: var(--teal); border: 1px solid var(--teal-border); }
+    .badge-blue { background: var(--blue-soft); color: var(--blue); border: 1px solid var(--blue-border); }
+    .badge-violet { background: var(--violet-soft); color: var(--violet); border: 1px solid var(--violet-border); }
+    .badge-rose { background: var(--rose-soft); color: var(--rose); border: 1px solid var(--rose-border); }
+    .badge-amber { background: var(--amber-soft); color: var(--amber); border: 1px solid var(--amber-border); }
+    .badge-amber-outline { background: #ffffff; color: var(--amber); border: 1px solid var(--amber-border); }
+    .badge-neutral { background: #f1f5f9; color: #334155; border: 1px solid #cbd5e1; }
+    .badge-outline { background: #ffffff; color: var(--ink-secondary); border: 1px solid var(--border); }
+    .status-completed { background: #ecfdf5; color: #047857; border: 1px solid #a7f3d0; }
+    .status-active { background: var(--blue-soft); color: var(--blue); border: 1px solid var(--blue-border); }
+    .status-pending { background: var(--amber-soft); color: var(--amber); border: 1px solid var(--amber-border); }
+
+    .chip-list {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.45rem;
+    }
+    .chip, .chip-link {
+      display: inline-block;
+      font-size: 0.82rem;
+      padding: 0.26rem 0.65rem;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--surface-soft);
+      color: var(--ink-secondary);
+      font-weight: 500;
+    }
+    .chip-teal { background: #f0fdfa; border-color: #ccfbf1; color: #115e59; }
+    .chip-blue { background: #eff6ff; border-color: #dbeafe; color: #1e40af; }
+    .chip-amber { background: #fffbeb; border-color: #fde68a; color: #92400e; }
+    .chip-link { color: var(--blue); border-color: var(--blue-border); background: var(--blue-soft); }
+
+    .excerpt {
+      margin: 0.35rem 0 0;
+      padding: 0.65rem 0.9rem;
+      border-left: 3px solid #cbd5e1;
+      background: var(--surface-soft);
+      border-radius: 0 8px 8px 0;
+      font-size: 0.88rem;
+      font-style: italic;
+      color: var(--ink-secondary);
+    }
+
+    .source-list, .gap-list {
+      margin: 0.35rem 0 0;
+      padding-left: 1.1rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.45rem;
+      font-size: 0.88rem;
+    }
+    .src-tag {
+      display: inline-block;
+      font-size: 0.72rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      background: #f1f5f9;
+      color: #475569;
+      padding: 0.1rem 0.45rem;
+      border-radius: 5px;
+      margin-right: 0.3rem;
+    }
+    .src-tag-teal { background: var(--teal-soft); color: var(--teal); }
+    .src-tag-blue { background: var(--blue-soft); color: var(--blue); }
+    .gap-box {
+      background: #fafaf9;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 0.85rem 1rem;
+    }
+    .id-code {
+      font-size: 0.78rem;
+      background: #f1f5f9;
+      padding: 0.08rem 0.35rem;
+      border-radius: 4px;
+      color: var(--ink-secondary);
+    }
+    .muted { color: var(--muted); }
+
+    .info-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 1.25rem 1.4rem;
+      box-shadow: var(--shadow);
+    }
+    .info-card h3 {
+      margin: 0 0 0.75rem;
+      font-size: 1rem;
+    }
+    .info-card p {
+      font-size: 0.9rem;
+      color: var(--ink-secondary);
+      margin: 0 0 0.7rem;
+    }
+    .provenance-box {
+      margin-top: 0.9rem;
+      padding-top: 0.8rem;
+      border-top: 1px solid var(--border);
+      font-size: 0.83rem;
+      color: var(--muted);
+      display: flex;
+      flex-direction: column;
+      gap: 0.25rem;
+    }
+
+    .sources-accordion {
+      margin-top: 1.1rem;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 0.95rem 1.25rem;
+    }
+    .sources-accordion summary {
+      cursor: pointer;
+      font-weight: 600;
+      font-size: 0.92rem;
+      color: var(--ink);
+    }
+
+    .empty-filter-msg {
+      text-align: center;
+      padding: 1.5rem;
+      color: var(--muted);
+      background: var(--surface);
+      border: 1px dashed var(--border);
+      border-radius: var(--radius);
+    }
+
+    footer {
+      margin-top: 2.5rem;
+      padding-top: 1.2rem;
+      border-top: 1px solid var(--border);
+      font-size: 0.82rem;
+      color: var(--muted);
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 0.5rem;
+    }
+
+    @media (max-width: 720px) {
+      .hero { padding: 1.5rem 1.25rem; }
+      .search-box { width: 100%; }
+      .search-box input { width: 100%; }
+      .nav-links { display: none; }
+    }
+    @media print {
+      .topbar, .toolbar { display: none !important; }
+      body { background: #ffffff; }
+      .detail-card, .table-wrap, .info-card { box-shadow: none; break-inside: avoid; }
+    }
+
+    /* Emerald accent styles for ALS Reversals (HealingALS Directory) */
+    .healingals-banner {
+      border-left: 5px solid #047857;
+      background: linear-gradient(135deg, #ecfdf5 0%, #ffffff 100%);
+    }
+    .healingals-banner .section-kicker { color: #047857; }
+    .callout-emerald {
+      background: #ecfdf5;
+      border-left: 4px solid #047857;
+      color: #064e3b;
+    }
+    .badge-emerald {
+      background: #d1fae5;
+      color: #065f46;
+      border: 1px solid #a7f3d0;
+    }
+    .chip-emerald {
+      background: #ecfdf5;
+      color: #065f46;
+      border: 1px solid #a7f3d0;
+    }
+    .chip-small {
+      font-size: 0.72rem;
+      padding: 0.14rem 0.45rem;
+    }
+    .src-tag-emerald {
+      background: #d1fae5;
+      color: #065f46;
+    }
+    .three-col {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 0.9rem;
+    }
+    .col-approach {
+      min-width: 260px;
+      max-width: 480px;
+      line-height: 1.48;
+      font-size: 0.87rem;
+    }
+    .col-themes {
+      min-width: 150px;
+    }
+    a.kpi-card {
+      display: block;
+      text-decoration: none;
+      color: inherit;
+      cursor: pointer;
+      transition: transform 0.16s ease, background 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease;
+    }
+    a.kpi-card:hover, a.kpi-card:focus-visible {
+      transform: translateY(-2px);
+      background: rgba(255, 255, 255, 0.16);
+      border-color: rgba(255, 255, 255, 0.38);
+      box-shadow: 0 8px 20px rgba(0, 0, 0, 0.18);
+      outline: none;
+    }
+    .brand-link {
+      text-decoration: none;
+      color: var(--ink);
+      font-weight: 700;
+      font-size: 0.96rem;
+      white-space: nowrap;
+    }
+    .page-nav {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.35rem;
+      align-items: center;
+    }
+    .page-nav-link {
+      text-decoration: none;
+      color: var(--ink-secondary);
+      font-size: 0.85rem;
+      font-weight: 600;
+      padding: 0.4rem 0.78rem;
+      border-radius: 999px;
+      border: 1px solid transparent;
+      transition: background 0.14s ease, color 0.14s ease, border-color 0.14s ease;
+    }
+    .page-nav-link:hover {
+      background: var(--surface-soft);
+      color: var(--ink);
+      border-color: var(--border);
+    }
+    .page-nav-link.active {
+      background: var(--ink);
+      color: #ffffff;
+      border-color: var(--ink);
+    }
+    .dashboard-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
+      gap: 1.15rem;
+      margin-top: 1.6rem;
+    }
+    .dashboard-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 1.25rem 1.35rem;
+      box-shadow: var(--shadow);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 0.85rem;
+    }
+    .dashboard-card.accent-teal { border-top: 4px solid var(--teal); }
+    .dashboard-card.accent-emerald { border-top: 4px solid #047857; }
+    .dashboard-card.accent-blue { border-top: 4px solid var(--blue); }
+    .dashboard-card.accent-violet { border-top: 4px solid var(--violet); }
+    .dashboard-card h3 {
+      margin: 0.25rem 0 0.45rem;
+      font-size: 1.08rem;
+      color: var(--ink);
+    }
+    .dashboard-card p {
+      margin: 0;
+      font-size: 0.9rem;
+      color: var(--ink-secondary);
+      line-height: 1.5;
+    }
+    .dashboard-list {
+      margin: 0.55rem 0 0;
+      padding-left: 1.15rem;
+      font-size: 0.88rem;
+      color: var(--ink-secondary);
+      line-height: 1.5;
+    }
+    .dashboard-list li { margin-bottom: 0.28rem; }
+    .dashboard-cta {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.35rem;
+      align-self: flex-start;
+      text-decoration: none;
+      font-weight: 600;
+      font-size: 0.86rem;
+      color: var(--blue);
+      padding: 0.42rem 0.82rem;
+      border-radius: 8px;
+      background: var(--blue-soft);
+      border: 1px solid var(--blue-border);
+      transition: background 0.14s ease, transform 0.14s ease;
+    }
+    .dashboard-cta:hover {
+      transform: translateX(2px);
+      background: #dbeafe;
+    }
+    .back-bar {
+      margin-bottom: 1rem;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+      font-size: 0.85rem;
+      color: var(--muted);
+    }
+    .back-bar a {
+      text-decoration: none;
+      color: var(--blue);
+      font-weight: 600;
+    }
+    .back-bar a:hover { text-decoration: underline; }
+  </style>
+</head>
+<body>
+  <nav class="topbar" aria-label="Main navigation">
+    <div class="topbar-inner">
+      <a class="brand-link" href="index.html">ALS-Agent-Team · Research Overview</a>
+      <div class="page-nav" role="navigation" aria-label="Pages">
+        <a class="page-nav-link" href="index.html">Overview</a><a class="page-nav-link" href="causes.html">Causes</a><a class="page-nav-link" href="reversals.html">ALS Reversals</a><a class="page-nav-link active" href="treatments.html">Promising Treatments</a><a class="page-nav-link" href="correlations.html">Correlations</a><a class="page-nav-link" href="transparency.html">Gaps &amp; Sources</a>
+      </div>
+    </div>
+  </nav>
+
+  <main class="container">
+    <div class="back-bar"><a href="index.html">← Back to Overview Dashboard</a><span>Updated 2026-12-24 14:26 UTC</span></div>
+    <section id="treatments" class="domain-section domain-reversals" data-section="treatments">
+      <div class="section-banner reversals-banner">
+        <div>
+          <span class="section-kicker">Promising Treatments · Dr. Bedlack / ST.A.R. / R.O.A.R. / ALSUntangled</span>
+          <h2>Promising ALS Treatments, Supplements &amp; Clinical Trials (Primary Source: Dr. Richard Bedlack / ST.A.R. / R.O.A.R. / ALSUntangled)</h2>
+          <p class="section-meta">
+            Report generated: <strong>2026-12-24 12:28:30 UTC</strong> ·
+            Official registry: <strong>66</strong> confirmed ALS reversals (<a href="https://alsreversals.com/" target="_blank" rel="noopener noreferrer">alsreversals.com ↗</a>) ·
+            Sources consulted: <strong>33</strong>
+          </p>
+        </div>
+      </div>
+
+      
+        <div class="callout callout-info">
+          <strong>Privacy &amp; overlapping cohorts:</strong> Individual patient records in clinical registries (such as the Duke/ST.A.R. database) are largely not published individually due to medical privacy regulations (HIPAA). Counts in ST.A.R. substudies (such as ST.A.R.-1, ST.A.R.-2, and StARLiTE) represent overlapping subgroups within the same total pool of confirmed reversals and must not be added together.
+        </div>
+        
+      
+        <div class="program-strip">
+          <span class="strip-label">Listed R.O.A.R. trials (alsreversals.com):</span>
+          <div class="chip-list"><a class="chip-link" href="https://alsreversals.com/wp-content/uploads/2024/02/NEALSTheracurmin2.pdf" target="_blank" rel="noopener noreferrer">THERACURMIN / CURCUMIN ↗</a><a class="chip-link" href="https://alsreversals.com/wp-content/uploads/2021/06/Lunasin-does-not-slow-ALS-progression-results-of-an-open-label-single-center-hybrid-virtual-12-month-trial.pdf" target="_blank" rel="noopener noreferrer">LUNASIN ↗</a><a class="chip-link" href="https://onlinelibrary.wiley.com/doi/epdf/10.1002/mus.70018" target="_blank" rel="noopener noreferrer">DIGAP ↗</a><a class="chip-link" href="https://alsreversals.com/wp-content/uploads/2026/10/ROAR_HMB_Protocol_08312026.pdf" target="_blank" rel="noopener noreferrer">ROAR-HMB ↗</a></div>
+        </div>
+        
+
+      <div class="toolbar">
+        <div class="filter-group" role="group" aria-label="Filter reversals by entry type">
+          <button type="button" class="filter-pill active" data-reversal-filter="all">All entries (8)</button>
+          <button type="button" class="filter-pill" data-reversal-filter="individual_case">Individual cases (3)</button>
+          <button type="button" class="filter-pill" data-reversal-filter="clustered_cohort">Clustered cohorts (4)</button>
+          <button type="button" class="filter-pill" data-reversal-filter="non_public_dossier">Non-public / unknown (1)</button>
+        </div>
+        <div class="search-box">
+          <input type="search" id="reversal-search" placeholder="Search by supplement, gene, cohort, or case..." aria-label="Search ALS reversals" />
+        </div>
+      </div>
+
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Type</th>
+              <th>Case / Clustered Group</th>
+              <th>Count</th>
+              <th>Primary Factor / Reason</th>
+              <th>Key Associated Factors</th>
+            </tr>
+          </thead>
+          <tbody>
+            
+            <tr data-reversal-item data-entry-type="clustered_cohort" data-search="st.a.r.-1 cohort: supplements &amp; off-label treatments (n=36) clustered cohort supplements / off-label treatments overlapping cohort within the overall duke/st.a.r. registry; 36 confirmed reversals compared against pro-act and national als registry (selected from 89 possible cases). statistical association in a case-control study (not proven causality). follow-up in r.o.a.r.: nct04499963 (completed). in the st.a.r.-1 case-control study (duke als clinic), patients with a confirmed als reversal reported significantly higher odds of taking specific supplements and compounds compared with control patients with typically progressive als. individual patient regimens are not published per person. curcumin / theracurmin luteolin cannabidiol (cbd) azathioprine (immunosuppressant) copper glutathione vitamin d fish oil"
+                class="">
+              <td><span class="badge badge-outline">Clustered cohort</span></td>
+              <td class="col-title"><a href="#reversal-1">ST.A.R.-1 Cohort: Supplements &amp; Off-Label Treatments (n=36)</a></td>
+              <td class="col-center">36</td>
+              <td><span class="badge badge-blue">Supplements / off-label treatments</span></td>
+              <td class="col-factors">Curcumin / Theracurmin; Luteolin; Cannabidiol (CBD) (+5)</td>
+            </tr>
+            
+            <tr data-reversal-item data-entry-type="clustered_cohort" data-search="st.a.r.-1 subgroup: immune response / possible als mimicker (within n=36 cohort) clustered cohort immune response / als mimicker exact number of patients with mg/immune factors within the st.a.r.-1 cohort is not separately reported in the public abstract; overlaps with st.a.r.-1. hypothesis under investigation; authors note that clinical and emg findings make a classic mimicker unlikely in most cases, though immune mechanisms remain relevant. within the st.a.r.-1 cohort, myasthenia gravis and purely lower motor neuron presentations occurred more frequently than expected in the general population. dr. bedlack cites an unrecognized als mimicker or an endogenous immune/resistance response as one of four primary explanations. higher prevalence of myasthenia gravis (mg) hypothesis of a rare antibody-mediated als mimicker higher frequency of purely lower motor neuron (lmn) presentation higher use of azathioprine (immunomodulator)"
+                class="">
+              <td><span class="badge badge-outline">Clustered cohort</span></td>
+              <td class="col-title"><a href="#reversal-2">ST.A.R.-1 Subgroup: Immune Response / Possible ALS Mimicker (within n=36 cohort)</a></td>
+              <td class="col-center"><span class="muted">Not specified</span></td>
+              <td><span class="badge badge-blue">Immune response / ALS mimicker</span></td>
+              <td class="col-factors">Higher prevalence of myasthenia gravis (MG); Hypothesis of a rare antibody-mediated ALS mimicker; Higher frequency of purely lower motor neuron (LMN) presentation (+1)</td>
+            </tr>
+            
+            <tr data-reversal-item data-entry-type="clustered_cohort" data-search="st.a.r.-2 genetic cohort: igfbp7 variant (n=22 wgs) clustered cohort genetics overlapping subcohort of 22 documented als reversals compared against create pgb (n=103) and target als (n=140) controls (nct03464903). genome-wide association replicated in a validation cohort (small sample size; igfbp7 further supported as a therapeutic target in 2026). active/planned r.o.a.r. follow-up trial using hmb to reduce igfbp7: nct07589764 (not_yet_recruiting). whole-genome sequencing in the st.a.r.-2 program significantly linked the als reversal phenotype to a non-coding variant in the igfbp7 gene (rs4242007), which lowers brain igfbp7 expression and may enhance neuroprotective igf-1 signaling. igfbp7 variant rs4242007 (or = 12.0; lowers igfbp7 expression) 3 reversals homozygous for rs4242007 (vs. 0/243 typical als controls) potentially enhanced neuroprotective igf-1 signaling igfbp7-as1 associated with als resistance (2026 follow-up study) secondary locus near grip1 (significance still uncertain)"
+                class="">
+              <td><span class="badge badge-outline">Clustered cohort</span></td>
+              <td class="col-title"><a href="#reversal-3">ST.A.R.-2 Genetic Cohort: IGFBP7 Variant (n=22 WGS)</a></td>
+              <td class="col-center">22</td>
+              <td><span class="badge badge-blue">Genetics</span></td>
+              <td class="col-factors">IGFBP7 variant rs4242007 (OR = 12.0; lowers IGFBP7 expression); 3 reversals homozygous for rs4242007 (vs. 0/243 typical ALS controls); Potentially enhanced neuroprotective IGF-1 signaling (+2)</td>
+            </tr>
+            
+            <tr data-reversal-item data-entry-type="clustered_cohort" data-search="starlite cohort: environmental exposures (n=25) clustered cohort environmental factors overlapping subcohort of 25 als reversals compared against 6,187 typical als controls. observational questionnaire study; no single uniform environmental factor explains the cohort. in the starlite study, als reversal participants completed comprehensive lifetime environmental exposure questionnaires. overall exposure profiles were largely comparable to the large control group, with substantial heterogeneity among reversal cases. highly heterogeneous lifetime environmental exposures (largely similar to controls) several specific differences flagged for follow-up research (not detailed in public abstract)"
+                class="">
+              <td><span class="badge badge-outline">Clustered cohort</span></td>
+              <td class="col-title"><a href="#reversal-4">StARLiTE Cohort: Environmental Exposures (n=25)</a></td>
+              <td class="col-center">25</td>
+              <td><span class="badge badge-blue">Environmental factors</span></td>
+              <td class="col-factors">Highly heterogeneous lifetime environmental exposures (largely similar to controls); Several specific differences flagged for follow-up research (not detailed in public abstract)</td>
+            </tr>
+            
+            <tr data-reversal-item data-entry-type="individual_case" data-search="publicly documented case: lunasin (soy peptide) — tested in r.o.a.r. individual case supplements / diet 1 widely publicized als reversal that prompted an official r.o.a.r. trial (nct02709330). not replicated: a 12-month open-label r.o.a.r. trial (nct02709330) demonstrated that lunasin did not slow als disease progression. a widely publicized individual als reversal was associated with taking the soy peptide lunasin. dr. bedlack&#x27;s r.o.a.r. team evaluated lunasin in an open-label clinical trial and found no slowing of als progression. lunasin (soy peptide; associated with histone acetylation in vitro)"
+                class="">
+              <td><span class="badge badge-outline">Individual case</span></td>
+              <td class="col-title"><a href="#reversal-5">Publicly Documented Case: Lunasin (Soy Peptide) — Tested in R.O.A.R.</a></td>
+              <td class="col-center">1</td>
+              <td><span class="badge badge-blue">Supplements / Diet</span></td>
+              <td class="col-factors">Lunasin (soy peptide; associated with histone acetylation in vitro)</td>
+            </tr>
+            
+            <tr data-reversal-item data-entry-type="individual_case" data-search="publicly documented case (alsuntangled # 69: astaxanthin) individual case supplements / alternative combination 1 verified als reversal reported in alsuntangled # 69: astaxanthin (occurred during use of a combination/cocktail of alternative therapies). single verified case within a multi-agent combination regimen; no clinical als trial establishing causality (alsuntangled). according to peer-reviewed alsuntangled reporting (2023), one verified als reversal occurred in an individual using a cocktail of alternative treatments including astaxanthin. a single case within a combination regimen does not establish a causal relationship. combination of alternative therapies including astaxanthin"
+                class="">
+              <td><span class="badge badge-outline">Individual case</span></td>
+              <td class="col-title"><a href="#reversal-6">Publicly Documented Case (ALSUntangled # 69: astaxanthin)</a></td>
+              <td class="col-center">1</td>
+              <td><span class="badge badge-blue">Supplements / alternative combination</span></td>
+              <td class="col-factors">Combination of alternative therapies including astaxanthin</td>
+            </tr>
+            
+            <tr data-reversal-item data-entry-type="individual_case" data-search="publicly documented case (alsuntangled #68: ozone therapy) individual case alternative therapy / combination 1 verified als reversal reported in alsuntangled #68: ozone therapy (occurred during use of a combination/cocktail of alternative therapies). single verified case within a multi-agent combination regimen; no clinical als trial establishing causality (alsuntangled). according to peer-reviewed alsuntangled reporting (2023), one verified als reversal occurred in an individual using a cocktail of alternative treatments including ozone therapy. a single case within a combination regimen does not establish a causal relationship. combination of alternative therapies including ozone therapy"
+                class="">
+              <td><span class="badge badge-outline">Individual case</span></td>
+              <td class="col-title"><a href="#reversal-7">Publicly Documented Case (ALSUntangled #68: ozone therapy)</a></td>
+              <td class="col-center">1</td>
+              <td><span class="badge badge-blue">Alternative therapy / combination</span></td>
+              <td class="col-factors">Combination of alternative therapies including ozone therapy</td>
+            </tr>
+            
+            <tr data-reversal-item data-entry-type="non_public_dossier" data-search="other individual dossiers in primary registry — duke/st.a.r. database (total registered: 66) non-public dossier not publicly specified current official counter on alsreversals.com (duke st.a.r. registry): 66 confirmed als reversals. individual medical records are not published per patient online due to medical privacy laws (hipaa); the st.a.r. cohorts above represent overlapping sub-analyses within this overall total. ongoing multidisciplinary investigation through the duke st.a.r. program (genetics, microbiome, neuroimaging, tissue analysis, environmental exposures) and r.o.a.r. pilot trials. the complete list of individual confirmed als reversals (including patient-specific interventions or suspected reasons per person) is not publicly accessible. as the most prominent international registry, dr. bedlack&#x27;s st.a.r. program investigates these de-identified records across four main hypotheses: an als mimicker, an unusual form of als, an innate compensatory mechanism, or an effective external intervention. not publicly specified per individual dossier (medical privacy / hipaa)"
+                class="row-unspecified">
+              <td><span class="badge badge-amber-outline">Non-public dossier</span></td>
+              <td class="col-title"><a href="#reversal-8">Other Individual Dossiers in Primary Registry — Duke/ST.A.R. Database (total registered: 66)</a></td>
+              <td class="col-center">66</td>
+              <td><span class="badge badge-amber">Not publicly specified</span></td>
+              <td class="col-factors">Not publicly specified per individual dossier (medical privacy / HIPAA)</td>
+            </tr>
+            
+          </tbody>
+        </table>
+      </div>
+
+      <div class="cards-grid" id="reversals-cards">
+        
+    <article id="reversal-1" class="detail-card card-reversal" data-reversal-item
+             data-entry-type="clustered_cohort" data-search="st.a.r.-1 cohort: supplements &amp; off-label treatments (n=36) clustered cohort supplements / off-label treatments overlapping cohort within the overall duke/st.a.r. registry; 36 confirmed reversals compared against pro-act and national als registry (selected from 89 possible cases). statistical association in a case-control study (not proven causality). follow-up in r.o.a.r.: nct04499963 (completed). in the st.a.r.-1 case-control study (duke als clinic), patients with a confirmed als reversal reported significantly higher odds of taking specific supplements and compounds compared with control patients with typically progressive als. individual patient regimens are not published per person. curcumin / theracurmin luteolin cannabidiol (cbd) azathioprine (immunosuppressant) copper glutathione vitamin d fish oil">
+      <header class="card-header">
+        <div class="card-title-row">
+          <h3>ST.A.R.-1 Cohort: Supplements &amp; Off-Label Treatments (n=36)</h3>
+        </div>
+        <div class="badge-row">
+          <span class="badge badge-blue">Supplements / off-label treatments</span>
+          <span class="badge badge-neutral">Clustered cohort</span>
+          <span class="badge badge-outline">36 cases</span>
+        </div>
+      </header>
+
+      <div class="card-body">
+        <div class="card-block">
+          <h4>Summary</h4>
+          <p>In the ST.A.R.-1 case-control study (Duke ALS Clinic), patients with a confirmed ALS reversal reported significantly higher odds of taking specific supplements and compounds compared with control patients with typically progressive ALS. Individual patient regimens are not published per person.</p>
+        </div>
+
+        <div class="two-col">
+          <div class="card-block">
+            <h4>Cohort / Case Context</h4>
+            <p>Overlapping cohort within the overall Duke/ST.A.R. registry; 36 confirmed reversals compared against PRO-ACT and National ALS Registry (selected from 89 possible cases).</p>
+          </div>
+          <div class="card-block">
+            <h4>Clinical Validation Status</h4>
+            <p>Statistical association in a case-control study (not proven causality). Follow-up in R.O.A.R.: NCT04499963 (COMPLETED).</p>
+          </div>
+        </div>
+
+        <div class="card-block">
+          <h4>Suspected / Associated Factors</h4>
+          <div class="chip-list"><span class="chip chip-blue">Curcumin / Theracurmin</span><span class="chip chip-blue">Luteolin</span><span class="chip chip-blue">Cannabidiol (CBD)</span><span class="chip chip-blue">Azathioprine (immunosuppressant)</span><span class="chip chip-blue">Copper</span><span class="chip chip-blue">Glutathione</span><span class="chip chip-blue">Vitamin D</span><span class="chip chip-blue">Fish oil</span></div>
+        </div>
+
+        <div class="card-block"><h4>Verbatim Supporting Excerpts from Sources</h4><blockquote class="excerpt">“Of 89 possible reversals identified, 36 cases were included because chart or literature review confirmed their diagnosis and a robust, sustained improvement in at least one objective measure. [PMID:29607695]”</blockquote></div>
+
+        <div class="card-block">
+          <h4>Verified Sources</h4>
+          <ul class="source-list"><li><span class="src-tag">pubmed</span> <a href="https://pubmed.ncbi.nlm.nih.gov/29607695/" target="_blank" rel="noopener noreferrer">&quot;ALS reversals&quot;: demographics, disease characteristics, treatments, and co-morbidities</a><span class="muted"> (2018)</span> <code class="id-code">PMID:29607695</code></li><li><span class="src-tag">official_site</span> <a href="https://alsreversals.com/st-a-r-program/" target="_blank" rel="noopener noreferrer">ST.A.R. Program - ALS Reversals</a><span class="muted"></span></li><li><span class="src-tag">pubmed</span> <a href="https://pubmed.ncbi.nlm.nih.gov/29493344/" target="_blank" rel="noopener noreferrer">ALSUntangled 44: curcumin</a><span class="muted"> (2018)</span> <code class="id-code">PMID:29493344</code></li><li><span class="src-tag">clinical_trial</span> <a href="https://clinicaltrials.gov/study/NCT04499963" target="_blank" rel="noopener noreferrer">NCT04499963: Trial of Theracurmin for Patients With Amyotrophic Lateral Sclerosis (ALS)</a><span class="muted"></span> <code class="id-code">NCT04499963</code></li></ul>
+        </div>
+      </div>
+    </article>
+    
+    <article id="reversal-2" class="detail-card card-reversal" data-reversal-item
+             data-entry-type="clustered_cohort" data-search="st.a.r.-1 subgroup: immune response / possible als mimicker (within n=36 cohort) clustered cohort immune response / als mimicker exact number of patients with mg/immune factors within the st.a.r.-1 cohort is not separately reported in the public abstract; overlaps with st.a.r.-1. hypothesis under investigation; authors note that clinical and emg findings make a classic mimicker unlikely in most cases, though immune mechanisms remain relevant. within the st.a.r.-1 cohort, myasthenia gravis and purely lower motor neuron presentations occurred more frequently than expected in the general population. dr. bedlack cites an unrecognized als mimicker or an endogenous immune/resistance response as one of four primary explanations. higher prevalence of myasthenia gravis (mg) hypothesis of a rare antibody-mediated als mimicker higher frequency of purely lower motor neuron (lmn) presentation higher use of azathioprine (immunomodulator)">
+      <header class="card-header">
+        <div class="card-title-row">
+          <h3>ST.A.R.-1 Subgroup: Immune Response / Possible ALS Mimicker (within n=36 cohort)</h3>
+        </div>
+        <div class="badge-row">
+          <span class="badge badge-blue">Immune response / ALS mimicker</span>
+          <span class="badge badge-neutral">Clustered cohort</span>
+          <span class="badge badge-outline">Count not separately specified publicly</span>
+        </div>
+      </header>
+
+      <div class="card-body">
+        <div class="card-block">
+          <h4>Summary</h4>
+          <p>Within the ST.A.R.-1 cohort, myasthenia gravis and purely lower motor neuron presentations occurred more frequently than expected in the general population. Dr. Bedlack cites an unrecognized ALS mimicker or an endogenous immune/resistance response as one of four primary explanations.</p>
+        </div>
+
+        <div class="two-col">
+          <div class="card-block">
+            <h4>Cohort / Case Context</h4>
+            <p>Exact number of patients with MG/immune factors within the ST.A.R.-1 cohort is not separately reported in the public abstract; overlaps with ST.A.R.-1.</p>
+          </div>
+          <div class="card-block">
+            <h4>Clinical Validation Status</h4>
+            <p>Hypothesis under investigation; authors note that clinical and EMG findings make a classic mimicker unlikely in most cases, though immune mechanisms remain relevant.</p>
+          </div>
+        </div>
+
+        <div class="card-block">
+          <h4>Suspected / Associated Factors</h4>
+          <div class="chip-list"><span class="chip chip-blue">Higher prevalence of myasthenia gravis (MG)</span><span class="chip chip-blue">Hypothesis of a rare antibody-mediated ALS mimicker</span><span class="chip chip-blue">Higher frequency of purely lower motor neuron (LMN) presentation</span><span class="chip chip-blue">Higher use of azathioprine (immunomodulator)</span></div>
+        </div>
+
+        <div class="card-block"><h4>Verbatim Supporting Excerpts from Sources</h4><blockquote class="excerpt">“The prevalences of myasthenia gravis (MG) and purely lower motor neuron disease in cases were higher than estimates of these prevalences in the general population. [PMID:29607695]”</blockquote><blockquote class="excerpt">“In this program, we will be looking for mimickers and endogenous mechanisms that might make someone more resistant to ALS. [alsreversals.com]”</blockquote></div>
+
+        <div class="card-block">
+          <h4>Verified Sources</h4>
+          <ul class="source-list"><li><span class="src-tag">pubmed</span> <a href="https://pubmed.ncbi.nlm.nih.gov/29607695/" target="_blank" rel="noopener noreferrer">&quot;ALS reversals&quot;: demographics, disease characteristics, treatments, and co-morbidities</a><span class="muted"> (2018)</span> <code class="id-code">PMID:29607695</code></li><li><span class="src-tag">official_site</span> <a href="https://alsreversals.com/st-a-r-program/" target="_blank" rel="noopener noreferrer">ST.A.R. Program - ALS Reversals</a><span class="muted"></span></li></ul>
+        </div>
+      </div>
+    </article>
+    
+    <article id="reversal-3" class="detail-card card-reversal" data-reversal-item
+             data-entry-type="clustered_cohort" data-search="st.a.r.-2 genetic cohort: igfbp7 variant (n=22 wgs) clustered cohort genetics overlapping subcohort of 22 documented als reversals compared against create pgb (n=103) and target als (n=140) controls (nct03464903). genome-wide association replicated in a validation cohort (small sample size; igfbp7 further supported as a therapeutic target in 2026). active/planned r.o.a.r. follow-up trial using hmb to reduce igfbp7: nct07589764 (not_yet_recruiting). whole-genome sequencing in the st.a.r.-2 program significantly linked the als reversal phenotype to a non-coding variant in the igfbp7 gene (rs4242007), which lowers brain igfbp7 expression and may enhance neuroprotective igf-1 signaling. igfbp7 variant rs4242007 (or = 12.0; lowers igfbp7 expression) 3 reversals homozygous for rs4242007 (vs. 0/243 typical als controls) potentially enhanced neuroprotective igf-1 signaling igfbp7-as1 associated with als resistance (2026 follow-up study) secondary locus near grip1 (significance still uncertain)">
+      <header class="card-header">
+        <div class="card-title-row">
+          <h3>ST.A.R.-2 Genetic Cohort: IGFBP7 Variant (n=22 WGS)</h3>
+        </div>
+        <div class="badge-row">
+          <span class="badge badge-blue">Genetics</span>
+          <span class="badge badge-neutral">Clustered cohort</span>
+          <span class="badge badge-outline">22 cases</span>
+        </div>
+      </header>
+
+      <div class="card-body">
+        <div class="card-block">
+          <h4>Summary</h4>
+          <p>Whole-genome sequencing in the ST.A.R.-2 program significantly linked the ALS reversal phenotype to a non-coding variant in the IGFBP7 gene (rs4242007), which lowers brain IGFBP7 expression and may enhance neuroprotective IGF-1 signaling.</p>
+        </div>
+
+        <div class="two-col">
+          <div class="card-block">
+            <h4>Cohort / Case Context</h4>
+            <p>Overlapping subcohort of 22 documented ALS reversals compared against CReATe PGB (n=103) and Target ALS (n=140) controls (NCT03464903).</p>
+          </div>
+          <div class="card-block">
+            <h4>Clinical Validation Status</h4>
+            <p>Genome-wide association replicated in a validation cohort (small sample size; IGFBP7 further supported as a therapeutic target in 2026). Active/planned R.O.A.R. follow-up trial using HMB to reduce IGFBP7: NCT07589764 (NOT_YET_RECRUITING).</p>
+          </div>
+        </div>
+
+        <div class="card-block">
+          <h4>Suspected / Associated Factors</h4>
+          <div class="chip-list"><span class="chip chip-blue">IGFBP7 variant rs4242007 (OR = 12.0; lowers IGFBP7 expression)</span><span class="chip chip-blue">3 reversals homozygous for rs4242007 (vs. 0/243 typical ALS controls)</span><span class="chip chip-blue">Potentially enhanced neuroprotective IGF-1 signaling</span><span class="chip chip-blue">IGFBP7-AS1 associated with ALS resistance (2026 follow-up study)</span><span class="chip chip-blue">Secondary locus near GRIP1 (significance still uncertain)</span></div>
+        </div>
+
+        <div class="card-block"><h4>Verbatim Supporting Excerpts from Sources</h4><blockquote class="excerpt">“The lead single nucleotide variant (SNV) from the first locus was rs4242007 (primary cohort GWAS OR = 12.0, 95% CI 4.1 to 34.6), which is in an IGFBP7 intron and is in near-perfect linkage disequilibrium with a SNV in the IGFBP7 promoter region. [PMID:39079071]”</blockquote><blockquote class="excerpt">“A single nucleotide variant in an insulin-like growth factor (IGFBP7) promotor, which reduces IGFBP7 levels in brain, was previously associated with an ALS &quot;reversal&quot; phenotype. [PMID:40944442]”</blockquote></div>
+
+        <div class="card-block">
+          <h4>Verified Sources</h4>
+          <ul class="source-list"><li><span class="src-tag">pubmed</span> <a href="https://pubmed.ncbi.nlm.nih.gov/39079071/" target="_blank" rel="noopener noreferrer">Genetic Associations With an Amyotrophic Lateral Sclerosis Reversal Phenotype</a><span class="muted"> (2024)</span> <code class="id-code">PMID:39079071</code></li><li><span class="src-tag">pubmed</span> <a href="https://pubmed.ncbi.nlm.nih.gov/40944442/" target="_blank" rel="noopener noreferrer">Examining IGFBP7 as a potential therapeutic target in people with ALS</a><span class="muted"> (2026)</span> <code class="id-code">PMID:40944442</code></li><li><span class="src-tag">pubmed</span> <a href="https://pubmed.ncbi.nlm.nih.gov/40772638/" target="_blank" rel="noopener noreferrer">Genetics of ALS - genes and modifier</a><span class="muted"> (2025)</span> <code class="id-code">PMID:40772638</code></li></ul>
+        </div>
+      </div>
+    </article>
+    
+    <article id="reversal-4" class="detail-card card-reversal" data-reversal-item
+             data-entry-type="clustered_cohort" data-search="starlite cohort: environmental exposures (n=25) clustered cohort environmental factors overlapping subcohort of 25 als reversals compared against 6,187 typical als controls. observational questionnaire study; no single uniform environmental factor explains the cohort. in the starlite study, als reversal participants completed comprehensive lifetime environmental exposure questionnaires. overall exposure profiles were largely comparable to the large control group, with substantial heterogeneity among reversal cases. highly heterogeneous lifetime environmental exposures (largely similar to controls) several specific differences flagged for follow-up research (not detailed in public abstract)">
+      <header class="card-header">
+        <div class="card-title-row">
+          <h3>StARLiTE Cohort: Environmental Exposures (n=25)</h3>
+        </div>
+        <div class="badge-row">
+          <span class="badge badge-blue">Environmental factors</span>
+          <span class="badge badge-neutral">Clustered cohort</span>
+          <span class="badge badge-outline">25 cases</span>
+        </div>
+      </header>
+
+      <div class="card-body">
+        <div class="card-block">
+          <h4>Summary</h4>
+          <p>In the StARLiTE study, ALS reversal participants completed comprehensive lifetime environmental exposure questionnaires. Overall exposure profiles were largely comparable to the large control group, with substantial heterogeneity among reversal cases.</p>
+        </div>
+
+        <div class="two-col">
+          <div class="card-block">
+            <h4>Cohort / Case Context</h4>
+            <p>Overlapping subcohort of 25 ALS reversals compared against 6,187 typical ALS controls.</p>
+          </div>
+          <div class="card-block">
+            <h4>Clinical Validation Status</h4>
+            <p>Observational questionnaire study; no single uniform environmental factor explains the cohort.</p>
+          </div>
+        </div>
+
+        <div class="card-block">
+          <h4>Suspected / Associated Factors</h4>
+          <div class="chip-list"><span class="chip chip-blue">Highly heterogeneous lifetime environmental exposures (largely similar to controls)</span><span class="chip chip-blue">Several specific differences flagged for follow-up research (not detailed in public abstract)</span></div>
+        </div>
+
+        <div class="card-block"><h4>Verbatim Supporting Excerpts from Sources</h4><blockquote class="excerpt">“For this study, twenty-five of these &quot;ALS Reversals&quot; completed extensive environmental exposure questionnaires. [PMID:35775279]”</blockquote></div>
+
+        <div class="card-block">
+          <h4>Verified Sources</h4>
+          <ul class="source-list"><li><span class="src-tag">pubmed</span> <a href="https://pubmed.ncbi.nlm.nih.gov/35775279/" target="_blank" rel="noopener noreferrer">Study of &quot;ALS reversals&quot;: LifeTime environmental exposures (StARLiTE)</a><span class="muted"> (2023)</span> <code class="id-code">PMID:35775279</code></li></ul>
+        </div>
+      </div>
+    </article>
+    
+    <article id="reversal-5" class="detail-card card-reversal" data-reversal-item
+             data-entry-type="individual_case" data-search="publicly documented case: lunasin (soy peptide) — tested in r.o.a.r. individual case supplements / diet 1 widely publicized als reversal that prompted an official r.o.a.r. trial (nct02709330). not replicated: a 12-month open-label r.o.a.r. trial (nct02709330) demonstrated that lunasin did not slow als disease progression. a widely publicized individual als reversal was associated with taking the soy peptide lunasin. dr. bedlack&#x27;s r.o.a.r. team evaluated lunasin in an open-label clinical trial and found no slowing of als progression. lunasin (soy peptide; associated with histone acetylation in vitro)">
+      <header class="card-header">
+        <div class="card-title-row">
+          <h3>Publicly Documented Case: Lunasin (Soy Peptide) — Tested in R.O.A.R.</h3>
+        </div>
+        <div class="badge-row">
+          <span class="badge badge-blue">Supplements / Diet</span>
+          <span class="badge badge-neutral">Individual case</span>
+          <span class="badge badge-outline">1 case</span>
+        </div>
+      </header>
+
+      <div class="card-body">
+        <div class="card-block">
+          <h4>Summary</h4>
+          <p>A widely publicized individual ALS reversal was associated with taking the soy peptide Lunasin. Dr. Bedlack&#x27;s R.O.A.R. team evaluated Lunasin in an open-label clinical trial and found no slowing of ALS progression.</p>
+        </div>
+
+        <div class="two-col">
+          <div class="card-block">
+            <h4>Cohort / Case Context</h4>
+            <p>1 widely publicized ALS reversal that prompted an official R.O.A.R. trial (NCT02709330).</p>
+          </div>
+          <div class="card-block">
+            <h4>Clinical Validation Status</h4>
+            <p>NOT replicated: a 12-month open-label R.O.A.R. trial (NCT02709330) demonstrated that Lunasin did not slow ALS disease progression.</p>
+          </div>
+        </div>
+
+        <div class="card-block">
+          <h4>Suspected / Associated Factors</h4>
+          <div class="chip-list"><span class="chip chip-blue">Lunasin (soy peptide; associated with histone acetylation in vitro)</span></div>
+        </div>
+
+        <div class="card-block"><h4>Verbatim Supporting Excerpts from Sources</h4><blockquote class="excerpt">“Objective: Lunasin, a soy peptide that reportedly alters histone acetylation in vitro, was associated with a single ALS reversal in the media. [PMID:30663902]”</blockquote></div>
+
+        <div class="card-block">
+          <h4>Verified Sources</h4>
+          <ul class="source-list"><li><span class="src-tag">pubmed</span> <a href="https://pubmed.ncbi.nlm.nih.gov/30663902/" target="_blank" rel="noopener noreferrer">Lunasin does not slow ALS progression: results of an open-label, single-center, hybrid-virtual 12-month trial</a><span class="muted"> (2019)</span> <code class="id-code">PMID:30663902</code></li><li><span class="src-tag">clinical_trial</span> <a href="https://clinicaltrials.gov/study/NCT02709330" target="_blank" rel="noopener noreferrer">NCT02709330: ALS Reversals - Lunasin Regimen</a><span class="muted"></span> <code class="id-code">NCT02709330</code></li><li><span class="src-tag">web</span> <a href="https://www.als.org/blog/als-reversals-what-are-they-and-how-can-we-make-them-happen-more-often" target="_blank" rel="noopener noreferrer">ALS Reversals: What Are They and How Can We Make Them Happen ...</a><span class="muted"></span></li></ul>
+        </div>
+      </div>
+    </article>
+    
+    <article id="reversal-6" class="detail-card card-reversal" data-reversal-item
+             data-entry-type="individual_case" data-search="publicly documented case (alsuntangled # 69: astaxanthin) individual case supplements / alternative combination 1 verified als reversal reported in alsuntangled # 69: astaxanthin (occurred during use of a combination/cocktail of alternative therapies). single verified case within a multi-agent combination regimen; no clinical als trial establishing causality (alsuntangled). according to peer-reviewed alsuntangled reporting (2023), one verified als reversal occurred in an individual using a cocktail of alternative treatments including astaxanthin. a single case within a combination regimen does not establish a causal relationship. combination of alternative therapies including astaxanthin">
+      <header class="card-header">
+        <div class="card-title-row">
+          <h3>Publicly Documented Case (ALSUntangled # 69: astaxanthin)</h3>
+        </div>
+        <div class="badge-row">
+          <span class="badge badge-blue">Supplements / alternative combination</span>
+          <span class="badge badge-neutral">Individual case</span>
+          <span class="badge badge-outline">1 case</span>
+        </div>
+      </header>
+
+      <div class="card-body">
+        <div class="card-block">
+          <h4>Summary</h4>
+          <p>According to peer-reviewed ALSUntangled reporting (2023), one verified ALS reversal occurred in an individual using a cocktail of alternative treatments including astaxanthin. A single case within a combination regimen does not establish a causal relationship.</p>
+        </div>
+
+        <div class="two-col">
+          <div class="card-block">
+            <h4>Cohort / Case Context</h4>
+            <p>1 verified ALS reversal reported in ALSUntangled # 69: astaxanthin (occurred during use of a combination/cocktail of alternative therapies).</p>
+          </div>
+          <div class="card-block">
+            <h4>Clinical Validation Status</h4>
+            <p>Single verified case within a multi-agent combination regimen; no clinical ALS trial establishing causality (ALSUntangled).</p>
+          </div>
+        </div>
+
+        <div class="card-block">
+          <h4>Suspected / Associated Factors</h4>
+          <div class="chip-list"><span class="chip chip-blue">Combination of alternative therapies including astaxanthin</span></div>
+        </div>
+
+        <div class="card-block"><h4>Verbatim Supporting Excerpts from Sources</h4><blockquote class="excerpt">“While there are no ALS-specific pre-clinical studies, one verified &quot;ALS reversal&quot; occurred in a person using a combination of alternative therapies which included astaxanthin. [PMID:36694292]”</blockquote></div>
+
+        <div class="card-block">
+          <h4>Verified Sources</h4>
+          <ul class="source-list"><li><span class="src-tag">pubmed</span> <a href="https://pubmed.ncbi.nlm.nih.gov/36694292/" target="_blank" rel="noopener noreferrer">ALSUntangled # 69: astaxanthin</a><span class="muted"> (2023)</span> <code class="id-code">PMID:36694292</code></li></ul>
+        </div>
+      </div>
+    </article>
+    
+    <article id="reversal-7" class="detail-card card-reversal" data-reversal-item
+             data-entry-type="individual_case" data-search="publicly documented case (alsuntangled #68: ozone therapy) individual case alternative therapy / combination 1 verified als reversal reported in alsuntangled #68: ozone therapy (occurred during use of a combination/cocktail of alternative therapies). single verified case within a multi-agent combination regimen; no clinical als trial establishing causality (alsuntangled). according to peer-reviewed alsuntangled reporting (2023), one verified als reversal occurred in an individual using a cocktail of alternative treatments including ozone therapy. a single case within a combination regimen does not establish a causal relationship. combination of alternative therapies including ozone therapy">
+      <header class="card-header">
+        <div class="card-title-row">
+          <h3>Publicly Documented Case (ALSUntangled #68: ozone therapy)</h3>
+        </div>
+        <div class="badge-row">
+          <span class="badge badge-blue">Alternative therapy / combination</span>
+          <span class="badge badge-neutral">Individual case</span>
+          <span class="badge badge-outline">1 case</span>
+        </div>
+      </header>
+
+      <div class="card-body">
+        <div class="card-block">
+          <h4>Summary</h4>
+          <p>According to peer-reviewed ALSUntangled reporting (2023), one verified ALS reversal occurred in an individual using a cocktail of alternative treatments including ozone therapy. A single case within a combination regimen does not establish a causal relationship.</p>
+        </div>
+
+        <div class="two-col">
+          <div class="card-block">
+            <h4>Cohort / Case Context</h4>
+            <p>1 verified ALS reversal reported in ALSUntangled #68: ozone therapy (occurred during use of a combination/cocktail of alternative therapies).</p>
+          </div>
+          <div class="card-block">
+            <h4>Clinical Validation Status</h4>
+            <p>Single verified case within a multi-agent combination regimen; no clinical ALS trial establishing causality (ALSUntangled).</p>
+          </div>
+        </div>
+
+        <div class="card-block">
+          <h4>Suspected / Associated Factors</h4>
+          <div class="chip-list"><span class="chip chip-blue">Combination of alternative therapies including ozone therapy</span></div>
+        </div>
+
+        <div class="card-block"><h4>Verbatim Supporting Excerpts from Sources</h4><blockquote class="excerpt">“One verified &quot;ALS reversal&quot; occurred on a cocktail of alternative treatments including ozone. [PMID:36398749]”</blockquote></div>
+
+        <div class="card-block">
+          <h4>Verified Sources</h4>
+          <ul class="source-list"><li><span class="src-tag">pubmed</span> <a href="https://pubmed.ncbi.nlm.nih.gov/36398749/" target="_blank" rel="noopener noreferrer">ALSUntangled #68: ozone therapy</a><span class="muted"> (2023)</span> <code class="id-code">PMID:36398749</code></li></ul>
+        </div>
+      </div>
+    </article>
+    
+    <article id="reversal-8" class="detail-card card-unspecified" data-reversal-item
+             data-entry-type="non_public_dossier" data-search="other individual dossiers in primary registry — duke/st.a.r. database (total registered: 66) non-public dossier not publicly specified current official counter on alsreversals.com (duke st.a.r. registry): 66 confirmed als reversals. individual medical records are not published per patient online due to medical privacy laws (hipaa); the st.a.r. cohorts above represent overlapping sub-analyses within this overall total. ongoing multidisciplinary investigation through the duke st.a.r. program (genetics, microbiome, neuroimaging, tissue analysis, environmental exposures) and r.o.a.r. pilot trials. the complete list of individual confirmed als reversals (including patient-specific interventions or suspected reasons per person) is not publicly accessible. as the most prominent international registry, dr. bedlack&#x27;s st.a.r. program investigates these de-identified records across four main hypotheses: an als mimicker, an unusual form of als, an innate compensatory mechanism, or an effective external intervention. not publicly specified per individual dossier (medical privacy / hipaa)">
+      <header class="card-header">
+        <div class="card-title-row">
+          <h3>Other Individual Dossiers in Primary Registry — Duke/ST.A.R. Database (total registered: 66)</h3>
+        </div>
+        <div class="badge-row">
+          <span class="badge badge-amber">Not publicly specified</span>
+          <span class="badge badge-neutral">Non-public dossier</span>
+          <span class="badge badge-outline">66 cases</span>
+        </div>
+      </header>
+
+      <div class="card-body">
+        <div class="card-block">
+          <h4>Summary</h4>
+          <p>The complete list of individual confirmed ALS reversals (including patient-specific interventions or suspected reasons per person) is not publicly accessible. As the most prominent international registry, Dr. Bedlack&#x27;s ST.A.R. program investigates these de-identified records across four main hypotheses: an ALS mimicker, an unusual form of ALS, an innate compensatory mechanism, or an effective external intervention.</p>
+        </div>
+
+        <div class="two-col">
+          <div class="card-block">
+            <h4>Cohort / Case Context</h4>
+            <p>Current official counter on alsreversals.com (Duke ST.A.R. registry): 66 confirmed ALS reversals. Individual medical records are not published per patient online due to medical privacy laws (HIPAA); the ST.A.R. cohorts above represent overlapping sub-analyses within this overall total.</p>
+          </div>
+          <div class="card-block">
+            <h4>Clinical Validation Status</h4>
+            <p>Ongoing multidisciplinary investigation through the Duke ST.A.R. program (genetics, microbiome, neuroimaging, tissue analysis, environmental exposures) and R.O.A.R. pilot trials.</p>
+          </div>
+        </div>
+
+        <div class="card-block">
+          <h4>Suspected / Associated Factors</h4>
+          <div class="chip-list"><span class="chip chip-amber">Not publicly specified per individual dossier (medical privacy / HIPAA)</span></div>
+        </div>
+
+        <div class="card-block"><h4>Verbatim Supporting Excerpts from Sources</h4><blockquote class="excerpt">“In this program, we will be looking for mimickers and endogenous mechanisms that might make someone more resistant to ALS. [alsreversals.com]”</blockquote></div>
+
+        <div class="card-block">
+          <h4>Verified Sources</h4>
+          <ul class="source-list"><li><span class="src-tag">official_site</span> <a href="https://alsreversals.com/" target="_blank" rel="noopener noreferrer">ALS Reversals</a><span class="muted"></span></li><li><span class="src-tag">official_site</span> <a href="https://alsreversals.com/about/" target="_blank" rel="noopener noreferrer">ABOUT - ALS Reversals</a><span class="muted"></span></li><li><span class="src-tag">official_site</span> <a href="https://alsreversals.com/st-a-r-program/" target="_blank" rel="noopener noreferrer">ST.A.R. Program - ALS Reversals</a><span class="muted"></span></li></ul>
+        </div>
+      </div>
+    </article>
+    
+      </div>
+      <p class="empty-filter-msg" id="reversals-empty" hidden>No reversals match the active filter.</p>
+    </section>
+    
+    <section id="trials" class="domain-section domain-trials" data-section="treatments">
+      <div class="section-banner trials-banner">
+        <div>
+          <span class="section-kicker">Promising Treatments · ClinicalTrials.gov</span>
+          <h2>Registered ALS Reversal &amp; Promising Treatment Studies</h2>
+          <p class="section-meta">Directly from the promising treatments source file (5 registered studies)</p>
+        </div>
+      </div>
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>NCT ID</th>
+              <th>Status</th>
+              <th>Study Title</th>
+              <th>Brief Summary</th>
+            </tr>
+          </thead>
+          <tbody>
+            
+            <tr>
+              <td class="col-nct"><strong><a href="https://clinicaltrials.gov/study/NCT02709330" target="_blank" rel="noopener noreferrer">NCT02709330 ↗</a></strong></td>
+              <td><span class="badge status-completed">COMPLETED</span></td>
+              <td class="col-title">ALS Reversals - Lunasin Regimen</td>
+              <td class="col-summary">This is a 12-month, widely inclusive, largely virtual, single-center, open-label pilot trial utilizing a historical control group. Participants will receive a Lunasin regimen and will be asked to register for an account of PatientsLikeMe website, where after the initial in-clinic visit, they will be asked to enter specific data.</td>
+            </tr>
+            
+            <tr>
+              <td class="col-nct"><strong><a href="https://clinicaltrials.gov/study/NCT07589764" target="_blank" rel="noopener noreferrer">NCT07589764 ↗</a></strong></td>
+              <td><span class="badge status-pending">NOT_YET_RECRUITING</span></td>
+              <td class="col-title">Pilot Trial Utilizing β-hydroxy-β-methylbutyrate to Lower IGFBP7 Levels in People With ALS</td>
+              <td class="col-summary">This is an open label trial of a supplement called HMB in patients with ALS. The researchers are evaluating its safety and tolerability, as well as its ability to lower insulin-like growth-factor binding protein 7 (IGFBP7) and Neurofilament light chain levels (NFL) and to slow ALS Functional Rating Scale, Revised (ALSFRS-R) progression.</td>
+            </tr>
+            
+            <tr>
+              <td class="col-nct"><strong><a href="https://clinicaltrials.gov/study/NCT04499963" target="_blank" rel="noopener noreferrer">NCT04499963 ↗</a></strong></td>
+              <td><span class="badge status-completed">COMPLETED</span></td>
+              <td class="col-title">Trial of Theracurmin for Patients With Amyotrophic Lateral Sclerosis (ALS)</td>
+              <td class="col-summary">This will be a 6-month, widely inclusive, virtual, single-center, open-label pilot trial utilizing a historical control group.</td>
+            </tr>
+            
+            <tr>
+              <td class="col-nct"><strong><a href="https://clinicaltrials.gov/study/NCT03464903" target="_blank" rel="noopener noreferrer">NCT03464903 ↗</a></strong></td>
+              <td><span class="badge status-completed">COMPLETED</span></td>
+              <td class="col-title">Study of ALS Reversals 2: Genetic Analyses</td>
+              <td class="col-summary">The purpose of this study is to try to understand why reversals of amyotrophic lateral sclerosis (ALS) and primary muscular atrophy (PMA) take place. The study will enroll patients with ALS or PMA reversals to give saliva samples in order to determine if the ALS or PMA reversal is because of certain changes in the genetic code.</td>
+            </tr>
+            
+            <tr>
+              <td class="col-nct"><strong><a href="https://clinicaltrials.gov/study/NCT03706391" target="_blank" rel="noopener noreferrer">NCT03706391 ↗</a></strong></td>
+              <td><span class="badge status-completed">COMPLETED</span></td>
+              <td class="col-title">Study of ALS Reversals 4: LifeTime Exposures</td>
+              <td class="col-summary">Hypothesis: There exists patients who have met ALS or PMA diagnostic criteria and subsequently experienced robust and sustained improvement, i.e. a &quot;reversal.&quot; Thirty-eight of these patients were identified in the prior Duke University study, Documentation of Known ALS Reversals (St.A.R. Protocol 1, Duke IRB Pro00076395). The investigators hypothesize these patients have had different environmental exposures than patients with typically progressive ALS. Identification of specific environmental influences may point to exposures which are protective or exposure that lead to the development of a </td>
+            </tr>
+            
+          </tbody>
+        </table>
+      </div>
+    </section>
+    
+
+    <footer>
+      <span>Generated by <strong>central/agents/web_presentation</strong> on 2026-12-24 14:26 UTC</span>
+      <span>Strictly based on <code>als_causes.json</code>, <code>als_reversals.json</code>, <code>promising_treatments.json</code>, and <code>correlation_analysis.json</code></span>
+    </footer>
+  </main>
+
+  <script>
+    (function () {
+      // 1. Filter causes
+      let activeCauseFilter = 'all';
+      const causeButtons = document.querySelectorAll('[data-cause-filter]');
+      const causeSearch = document.getElementById('cause-search');
+      const causeItems = document.querySelectorAll('[data-cause-item]');
+      const causesEmpty = document.getElementById('causes-empty');
+
+      function applyCauseFilters() {
+        const q = (causeSearch ? causeSearch.value : '').trim().toLowerCase();
+        let visibleCards = 0;
+        causeItems.forEach((el) => {
+          const strength = el.getAttribute('data-strength') || '';
+          const haystack = el.getAttribute('data-search') || '';
+          const matchesPill = activeCauseFilter === 'all' || strength === activeCauseFilter;
+          const matchesQuery = !q || haystack.includes(q);
+          const show = matchesPill && matchesQuery;
+          el.hidden = !show;
+          if (show && el.tagName === 'ARTICLE') visibleCards += 1;
+        });
+        if (causesEmpty) causesEmpty.hidden = visibleCards > 0;
+      }
+
+      causeButtons.forEach((btn) => {
+        btn.addEventListener('click', () => {
+          activeCauseFilter = btn.getAttribute('data-cause-filter') || 'all';
+          causeButtons.forEach((b) => b.classList.toggle('active', b === btn));
+          applyCauseFilters();
+        });
+      });
+      if (causeSearch) causeSearch.addEventListener('input', applyCauseFilters);
+
+      // 2. Filter HealingALS reversals table
+      let activeHealingFilter = 'all';
+      const healingButtons = document.querySelectorAll('[data-healingals-filter]');
+      const healingSearch = document.getElementById('healingals-search');
+      const healingItems = document.querySelectorAll('[data-healingals-item]');
+      const healingEmpty = document.getElementById('healingals-empty');
+
+      function applyHealingFilters() {
+        const q = (healingSearch ? healingSearch.value : '').trim().toLowerCase();
+        let visibleRows = 0;
+        healingItems.forEach((el) => {
+          const cat = el.getAttribute('data-cat') || '';
+          const known = el.getAttribute('data-known') || '';
+          const haystack = el.getAttribute('data-search') || '';
+          let matchesPill = true;
+          if (activeHealingFilter === 'known' || activeHealingFilter === 'unknown') {
+            matchesPill = known === activeHealingFilter;
+          } else if (activeHealingFilter !== 'all') {
+            matchesPill = cat === activeHealingFilter;
+          }
+          const matchesQuery = !q || haystack.includes(q);
+          const show = matchesPill && matchesQuery;
+          el.hidden = !show;
+          if (show) visibleRows += 1;
+        });
+        if (healingEmpty) healingEmpty.hidden = visibleRows > 0;
+      }
+
+      healingButtons.forEach((btn) => {
+        btn.addEventListener('click', () => {
+          activeHealingFilter = btn.getAttribute('data-healingals-filter') || 'all';
+          healingButtons.forEach((b) => b.classList.toggle('active', b === btn));
+          applyHealingFilters();
+        });
+      });
+      if (healingSearch) healingSearch.addEventListener('input', applyHealingFilters);
+
+      // 3. Filter promising treatments (Bedlack / ST.A.R. / R.O.A.R.)
+      let activeReversalFilter = 'all';
+      const reversalButtons = document.querySelectorAll('[data-reversal-filter]');
+      const reversalSearch = document.getElementById('reversal-search');
+      const reversalItems = document.querySelectorAll('[data-reversal-item]');
+      const reversalsEmpty = document.getElementById('reversals-empty');
+
+      function applyReversalFilters() {
+        const q = (reversalSearch ? reversalSearch.value : '').trim().toLowerCase();
+        let visibleCards = 0;
+        reversalItems.forEach((el) => {
+          const etype = el.getAttribute('data-entry-type') || '';
+          const haystack = el.getAttribute('data-search') || '';
+          const matchesPill = activeReversalFilter === 'all' || etype === activeReversalFilter;
+          const matchesQuery = !q || haystack.includes(q);
+          const show = matchesPill && matchesQuery;
+          el.hidden = !show;
+          if (show && el.tagName === 'ARTICLE') visibleCards += 1;
+        });
+        if (reversalsEmpty) reversalsEmpty.hidden = visibleCards > 0;
+      }
+
+      reversalButtons.forEach((btn) => {
+        btn.addEventListener('click', () => {
+          activeReversalFilter = btn.getAttribute('data-reversal-filter') || 'all';
+          reversalButtons.forEach((b) => b.classList.toggle('active', b === btn));
+          applyReversalFilters();
+        });
+      });
+      if (reversalSearch) reversalSearch.addEventListener('input', applyReversalFilters);
+
+      // 4. Filter correlations
+      let activeCorrFilter = 'all';
+      const corrButtons = document.querySelectorAll('[data-correlation-filter]');
+      const corrSearch = document.getElementById('correlation-search');
+      const corrItems = document.querySelectorAll('[data-correlation-item]');
+      const corrEmpty = document.getElementById('correlations-empty');
+
+      function applyCorrelationFilters() {
+        const q = (corrSearch ? corrSearch.value : '').trim().toLowerCase();
+        let visibleCards = 0;
+        corrItems.forEach((el) => {
+          const tgroup = el.getAttribute('data-tier-group') || '';
+          const haystack = el.getAttribute('data-search') || '';
+          const matchesPill = activeCorrFilter === 'all' || tgroup === activeCorrFilter;
+          const matchesQuery = !q || haystack.includes(q);
+          const show = matchesPill && matchesQuery;
+          el.hidden = !show;
+          if (show && el.tagName === 'ARTICLE') visibleCards += 1;
+        });
+        if (corrEmpty) corrEmpty.hidden = visibleCards > 0;
+      }
+
+      corrButtons.forEach((btn) => {
+        btn.addEventListener('click', () => {
+          activeCorrFilter = btn.getAttribute('data-correlation-filter') || 'all';
+          corrButtons.forEach((b) => b.classList.toggle('active', b === btn));
+          applyCorrelationFilters();
+        });
+      });
+      if (corrSearch) corrSearch.addEventListener('input', applyCorrelationFilters);
+    })();
+  </script>
+</body>
+</html>

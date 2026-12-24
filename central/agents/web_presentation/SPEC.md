@@ -16,15 +16,14 @@ Combines the structured JSON outputs of **four upstream Central Agent Network re
 - **CLI overrides (`main.py`):** `--instructions`, `--causes-json`, `--reversals-json`, `--treatments-json`, `--correlations-json`, `--output`, `--quiet`.
 
 ## Outputs
-- **Self-contained HTML5 page (`central/output/als_overview.html` by default, or `docs/index.html` via `--output docs/index.html`):** Offline-capable single file with embedded CSS and vanilla JavaScript providing:
-  - Top navigation bar and section switcher (`Show All`, `Causes`, `ALS Reversals`, `Promising Treatments`, `Correlations`).
-  - KPI hero summary banner across all 4 evidence streams.
-  - **ALS Causes** filterable table & detail cards.
-  - **ALS Reversals (HealingALS Directory)** searchable, filterable table of every listed individual with category, diagnosis, documented recovery approach (or amber-highlighted `Unknown — not found on public web sources`), approach themes, and HealingALS/web source links, plus Dr. Bedlack cross-reference.
-  - **Promising Treatments & Medications (Dr. Bedlack / ST.A.R. / R.O.A.R. / ALSUntangled)** cohort/case cards and ClinicalTrials.gov table.
-  - **Top-10 Correlations (3-Source Synthesis)** linking Causes, HealingALS Reversals, and Promising Treatments.
-  - **Transparency & Source Provenance** section displaying audited data gaps, overarching limitations, verbatim disclaimers, and collapsible complete source lists.
-- **Terminal summary:** Rich build summary table showing loaded counts, audited gaps, and output size.
+- **Multi-page self-contained HTML5 static site** written into the target directory (`central/output/` by default with `als_overview.html` as entry page, or `docs/` via `--output docs/index.html` for GitHub Pages):
+  1. `index.html` (or `als_overview.html`) — **Overview Dashboard** with KPI cards linking to each dedicated page, executive highlights per agent, and transparency summary.
+  2. `causes.html` — **ALS Causes** filterable table & detail cards.
+  3. `reversals.html` — **ALS Reversals (HealingALS Directory)** searchable, filterable table of every listed individual with category, diagnosis, documented recovery approach (or amber-highlighted `Unknown — not found on public web sources`), approach themes, source links, and Dr. Bedlack cross-reference.
+  4. `treatments.html` — **Promising Treatments & Medications (Dr. Bedlack / ST.A.R. / R.O.A.R. / ALSUntangled)** cohort/case cards and ClinicalTrials.gov table.
+  5. `correlations.html` — **Top-10 Correlations (3-Source Synthesis)** linking Causes, HealingALS Reversals, and Promising Treatments.
+  6. `transparency.html` — **Transparency & Source Provenance** displaying audited data gaps, overarching limitations, verbatim disclaimers, and collapsible source lists.
+- **Terminal summary:** Rich build summary table showing loaded counts, audited gaps, and all 6 generated page paths.
 
 ## Responsibilities / Tasks
 1. Load editorial rules, page metadata, and file paths from `instructions.md`.

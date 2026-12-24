@@ -1,0 +1,1264 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Probable Causes — ALS Research Overview — Causes, ALS Reversals, Promising Treatments &amp; Top-10 Correlations</title>
+  <style>
+    :root {
+      --bg: #f5f7fa;
+      --surface: #ffffff;
+      --surface-soft: #f8fafc;
+      --ink: #0f172a;
+      --ink-secondary: #334155;
+      --muted: #64748b;
+      --border: #e2e8f0;
+      --teal: #0f766e;
+      --teal-soft: #f0fdfa;
+      --teal-border: #99f6e4;
+      --blue: #1d4ed8;
+      --blue-soft: #eff6ff;
+      --blue-border: #bfdbfe;
+      --amber: #b45309;
+      --amber-soft: #fffbeb;
+      --amber-border: #fde68a;
+      --violet: #6d28d9;
+      --violet-soft: #f5f3ff;
+      --violet-border: #ddd6fe;
+      --rose: #be123c;
+      --rose-soft: #fff1f2;
+      --rose-border: #fecdd3;
+      --radius: 14px;
+      --shadow: 0 1px 3px rgba(15, 23, 42, 0.06), 0 6px 18px rgba(15, 23, 42, 0.04);
+    }
+
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      background: var(--bg);
+      color: var(--ink);
+      line-height: 1.65;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    a { color: var(--blue); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      background: rgba(255, 255, 255, 0.94);
+      backdrop-filter: blur(8px);
+      border-bottom: 1px solid var(--border);
+    }
+    .topbar-inner {
+      max-width: 1180px;
+      margin: 0 auto;
+      padding: 0.75rem 1.25rem;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+    }
+    .brand {
+      font-weight: 700;
+      font-size: 0.95rem;
+      letter-spacing: -0.01em;
+      color: var(--ink);
+    }
+    .view-switcher {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.4rem;
+    }
+    .view-btn {
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--ink-secondary);
+      padding: 0.4rem 0.85rem;
+      border-radius: 999px;
+      font-size: 0.84rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .view-btn:hover { background: var(--surface-soft); }
+    .view-btn.active {
+      background: var(--ink);
+      color: #ffffff;
+      border-color: var(--ink);
+    }
+    .nav-links {
+      display: flex;
+      gap: 1rem;
+      font-size: 0.85rem;
+      font-weight: 500;
+    }
+    .nav-links a { color: var(--ink-secondary); }
+
+    .container {
+      max-width: 1180px;
+      margin: 0 auto;
+      padding: 2rem 1.25rem 4rem;
+    }
+
+    .hero {
+      background: linear-gradient(135deg, #0f172a 0%, #1e293b 55%, #0f766e 100%);
+      color: #ffffff;
+      border-radius: 20px;
+      padding: 2.25rem 2.25rem 2rem;
+      box-shadow: var(--shadow);
+      margin-bottom: 1.75rem;
+    }
+    .hero-tag {
+      display: inline-block;
+      font-size: 0.76rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      background: rgba(255, 255, 255, 0.14);
+      padding: 0.25rem 0.7rem;
+      border-radius: 999px;
+      margin-bottom: 0.85rem;
+    }
+    .hero h1 {
+      margin: 0 0 0.65rem;
+      font-size: clamp(1.55rem, 2.8vw, 2.25rem);
+      line-height: 1.2;
+      letter-spacing: -0.02em;
+    }
+    .hero p {
+      margin: 0;
+      max-width: 78ch;
+      color: rgba(255, 255, 255, 0.86);
+      font-size: 0.98rem;
+    }
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: 0.9rem;
+      margin-top: 1.6rem;
+    }
+    .kpi-card {
+      background: rgba(255, 255, 255, 0.1);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      border-radius: 12px;
+      padding: 0.95rem 1.1rem;
+    }
+    .kpi-label {
+      font-size: 0.76rem;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: rgba(255, 255, 255, 0.76);
+    }
+    .kpi-value {
+      font-size: 1.55rem;
+      font-weight: 800;
+      line-height: 1.2;
+      margin-top: 0.2rem;
+    }
+    .kpi-sub {
+      font-size: 0.8rem;
+      color: rgba(255, 255, 255, 0.75);
+      margin-top: 0.15rem;
+    }
+
+    .domain-section {
+      margin-top: 2.5rem;
+    }
+    .section-banner {
+      border-radius: var(--radius);
+      padding: 1.35rem 1.5rem;
+      margin-bottom: 1.15rem;
+      border: 1px solid var(--border);
+    }
+    .causes-banner {
+      background: var(--teal-soft);
+      border-color: var(--teal-border);
+      border-left: 6px solid var(--teal);
+    }
+    .reversals-banner {
+      background: var(--blue-soft);
+      border-color: var(--blue-border);
+      border-left: 6px solid var(--blue);
+    }
+    .correlations-banner {
+      background: var(--violet-soft);
+      border-color: var(--violet-border);
+      border-left: 6px solid var(--violet);
+    }
+    .trials-banner {
+      background: #f8fafc;
+      border-left: 6px solid #475569;
+    }
+    .neutral-banner {
+      background: var(--surface);
+      border-left: 6px solid #64748b;
+    }
+    .section-kicker {
+      display: inline-block;
+      font-size: 0.75rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.07em;
+      color: var(--ink-secondary);
+      margin-bottom: 0.25rem;
+    }
+    .section-banner h2 {
+      margin: 0;
+      font-size: clamp(1.25rem, 2.1vw, 1.6rem);
+      line-height: 1.25;
+      letter-spacing: -0.015em;
+    }
+    .section-meta {
+      margin: 0.45rem 0 0;
+      font-size: 0.88rem;
+      color: var(--ink-secondary);
+    }
+
+    .callout {
+      border-radius: 12px;
+      padding: 0.95rem 1.15rem;
+      margin-bottom: 1rem;
+      font-size: 0.92rem;
+      border: 1px solid var(--border);
+    }
+    .callout-info {
+      background: #eff6ff;
+      border-color: var(--blue-border);
+      color: #1e3a8a;
+    }
+    .callout-violet {
+      background: var(--violet-soft);
+      border-color: var(--violet-border);
+      color: #4c1d95;
+    }
+    .callout-warn {
+      background: var(--amber-soft);
+      border-color: var(--amber-border);
+      color: #78350f;
+    }
+
+    .program-strip {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 0.9rem 1.15rem;
+      margin-bottom: 1rem;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.7rem;
+    }
+    .strip-label {
+      font-size: 0.84rem;
+      font-weight: 700;
+      color: var(--ink-secondary);
+    }
+
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+      margin-bottom: 1rem;
+    }
+    .filter-group {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.45rem;
+    }
+    .filter-pill {
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--ink-secondary);
+      padding: 0.42rem 0.82rem;
+      border-radius: 999px;
+      font-size: 0.83rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .filter-pill:hover { border-color: #94a3b8; }
+    .domain-causes .filter-pill.active {
+      background: var(--teal);
+      border-color: var(--teal);
+      color: #ffffff;
+    }
+    .domain-reversals .filter-pill.active {
+      background: var(--blue);
+      border-color: var(--blue);
+      color: #ffffff;
+    }
+    .domain-correlations .filter-pill.active {
+      background: var(--violet);
+      border-color: var(--violet);
+      color: #ffffff;
+    }
+    .search-box input {
+      width: 280px;
+      max-width: 100%;
+      padding: 0.5rem 0.85rem;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      font-size: 0.88rem;
+      color: var(--ink);
+    }
+    .search-box input:focus {
+      outline: 2px solid var(--blue-border);
+      border-color: var(--blue);
+    }
+
+    .table-wrap {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      overflow-x: auto;
+      margin-bottom: 1.4rem;
+    }
+    .data-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.9rem;
+    }
+    .data-table th {
+      text-align: left;
+      font-size: 0.76rem;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--muted);
+      background: var(--surface-soft);
+      padding: 0.8rem 0.95rem;
+      border-bottom: 1px solid var(--border);
+      white-space: nowrap;
+    }
+    .data-table td {
+      padding: 0.85rem 0.95rem;
+      border-bottom: 1px solid var(--border);
+      vertical-align: top;
+    }
+    .data-table tbody tr:last-child td { border-bottom: none; }
+    .data-table tbody tr:hover { background: #fafcff; }
+    .row-unspecified { background: #fffdf5; }
+    .row-refuted { background: #fff7f8; }
+    .col-rank, .col-center { text-align: center; white-space: nowrap; }
+    .col-title { font-weight: 600; min-width: 210px; }
+    .col-counts, .col-nct { white-space: nowrap; }
+    .col-factors { max-width: 340px; font-size: 0.86rem; color: var(--ink-secondary); }
+    .col-summary { font-size: 0.86rem; color: var(--ink-secondary); }
+    .empty-cell { text-align: center; color: var(--muted); padding: 1.5rem; }
+
+    .score-wrap {
+      display: flex;
+      align-items: center;
+      gap: 0.55rem;
+      min-width: 115px;
+    }
+    .score-num { font-weight: 700; font-variant-numeric: tabular-nums; width: 3.1rem; }
+    .score-bar {
+      flex: 1;
+      height: 7px;
+      border-radius: 999px;
+      background: #e2e8f0;
+      overflow: hidden;
+    }
+    .score-fill {
+      height: 100%;
+      background: var(--teal);
+      border-radius: 999px;
+    }
+    .score-fill-violet { background: var(--violet); }
+
+    .cards-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 1.15rem;
+    }
+    .detail-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      overflow: hidden;
+    }
+    .card-cause { border-top: 4px solid var(--teal); }
+    .card-reversal { border-top: 4px solid var(--blue); }
+    .card-correlation { border-top: 4px solid var(--violet); }
+    .card-unspecified {
+      border-top: 4px solid var(--amber);
+      background: #fffefa;
+    }
+    .card-refuted {
+      border-top: 4px solid var(--rose);
+      background: #fffafb;
+    }
+    .card-header {
+      padding: 1.15rem 1.35rem 0.9rem;
+      border-bottom: 1px solid var(--border);
+      background: var(--surface-soft);
+    }
+    .card-title-row {
+      display: flex;
+      align-items: center;
+      gap: 0.65rem;
+      flex-wrap: wrap;
+    }
+    .card-header h3 {
+      margin: 0;
+      font-size: 1.12rem;
+      line-height: 1.35;
+    }
+    .badge-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.45rem;
+      margin-top: 0.65rem;
+    }
+    .card-body {
+      padding: 1.2rem 1.35rem 1.3rem;
+      display: flex;
+      flex-direction: column;
+      gap: 1rem;
+    }
+    .card-block h4 {
+      margin: 0 0 0.35rem;
+      font-size: 0.8rem;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--muted);
+    }
+    .card-block p {
+      margin: 0;
+      color: var(--ink-secondary);
+      font-size: 0.94rem;
+    }
+
+    .two-col {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+      gap: 1rem 1.4rem;
+    }
+
+    .rank-badge {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      background: var(--teal);
+      color: #ffffff;
+      font-weight: 800;
+      font-size: 0.82rem;
+      padding: 0.18rem 0.55rem;
+      border-radius: 8px;
+    }
+    .rank-badge-violet { background: var(--violet); }
+    .badge {
+      display: inline-block;
+      padding: 0.2rem 0.62rem;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      font-weight: 600;
+      line-height: 1.35;
+    }
+    .badge-teal { background: var(--teal-soft); color: var(--teal); border: 1px solid var(--teal-border); }
+    .badge-blue { background: var(--blue-soft); color: var(--blue); border: 1px solid var(--blue-border); }
+    .badge-violet { background: var(--violet-soft); color: var(--violet); border: 1px solid var(--violet-border); }
+    .badge-rose { background: var(--rose-soft); color: var(--rose); border: 1px solid var(--rose-border); }
+    .badge-amber { background: var(--amber-soft); color: var(--amber); border: 1px solid var(--amber-border); }
+    .badge-amber-outline { background: #ffffff; color: var(--amber); border: 1px solid var(--amber-border); }
+    .badge-neutral { background: #f1f5f9; color: #334155; border: 1px solid #cbd5e1; }
+    .badge-outline { background: #ffffff; color: var(--ink-secondary); border: 1px solid var(--border); }
+    .status-completed { background: #ecfdf5; color: #047857; border: 1px solid #a7f3d0; }
+    .status-active { background: var(--blue-soft); color: var(--blue); border: 1px solid var(--blue-border); }
+    .status-pending { background: var(--amber-soft); color: var(--amber); border: 1px solid var(--amber-border); }
+
+    .chip-list {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.45rem;
+    }
+    .chip, .chip-link {
+      display: inline-block;
+      font-size: 0.82rem;
+      padding: 0.26rem 0.65rem;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--surface-soft);
+      color: var(--ink-secondary);
+      font-weight: 500;
+    }
+    .chip-teal { background: #f0fdfa; border-color: #ccfbf1; color: #115e59; }
+    .chip-blue { background: #eff6ff; border-color: #dbeafe; color: #1e40af; }
+    .chip-amber { background: #fffbeb; border-color: #fde68a; color: #92400e; }
+    .chip-link { color: var(--blue); border-color: var(--blue-border); background: var(--blue-soft); }
+
+    .excerpt {
+      margin: 0.35rem 0 0;
+      padding: 0.65rem 0.9rem;
+      border-left: 3px solid #cbd5e1;
+      background: var(--surface-soft);
+      border-radius: 0 8px 8px 0;
+      font-size: 0.88rem;
+      font-style: italic;
+      color: var(--ink-secondary);
+    }
+
+    .source-list, .gap-list {
+      margin: 0.35rem 0 0;
+      padding-left: 1.1rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.45rem;
+      font-size: 0.88rem;
+    }
+    .src-tag {
+      display: inline-block;
+      font-size: 0.72rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      background: #f1f5f9;
+      color: #475569;
+      padding: 0.1rem 0.45rem;
+      border-radius: 5px;
+      margin-right: 0.3rem;
+    }
+    .src-tag-teal { background: var(--teal-soft); color: var(--teal); }
+    .src-tag-blue { background: var(--blue-soft); color: var(--blue); }
+    .gap-box {
+      background: #fafaf9;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 0.85rem 1rem;
+    }
+    .id-code {
+      font-size: 0.78rem;
+      background: #f1f5f9;
+      padding: 0.08rem 0.35rem;
+      border-radius: 4px;
+      color: var(--ink-secondary);
+    }
+    .muted { color: var(--muted); }
+
+    .info-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 1.25rem 1.4rem;
+      box-shadow: var(--shadow);
+    }
+    .info-card h3 {
+      margin: 0 0 0.75rem;
+      font-size: 1rem;
+    }
+    .info-card p {
+      font-size: 0.9rem;
+      color: var(--ink-secondary);
+      margin: 0 0 0.7rem;
+    }
+    .provenance-box {
+      margin-top: 0.9rem;
+      padding-top: 0.8rem;
+      border-top: 1px solid var(--border);
+      font-size: 0.83rem;
+      color: var(--muted);
+      display: flex;
+      flex-direction: column;
+      gap: 0.25rem;
+    }
+
+    .sources-accordion {
+      margin-top: 1.1rem;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 0.95rem 1.25rem;
+    }
+    .sources-accordion summary {
+      cursor: pointer;
+      font-weight: 600;
+      font-size: 0.92rem;
+      color: var(--ink);
+    }
+
+    .empty-filter-msg {
+      text-align: center;
+      padding: 1.5rem;
+      color: var(--muted);
+      background: var(--surface);
+      border: 1px dashed var(--border);
+      border-radius: var(--radius);
+    }
+
+    footer {
+      margin-top: 2.5rem;
+      padding-top: 1.2rem;
+      border-top: 1px solid var(--border);
+      font-size: 0.82rem;
+      color: var(--muted);
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 0.5rem;
+    }
+
+    @media (max-width: 720px) {
+      .hero { padding: 1.5rem 1.25rem; }
+      .search-box { width: 100%; }
+      .search-box input { width: 100%; }
+      .nav-links { display: none; }
+    }
+    @media print {
+      .topbar, .toolbar { display: none !important; }
+      body { background: #ffffff; }
+      .detail-card, .table-wrap, .info-card { box-shadow: none; break-inside: avoid; }
+    }
+
+    /* Emerald accent styles for ALS Reversals (HealingALS Directory) */
+    .healingals-banner {
+      border-left: 5px solid #047857;
+      background: linear-gradient(135deg, #ecfdf5 0%, #ffffff 100%);
+    }
+    .healingals-banner .section-kicker { color: #047857; }
+    .callout-emerald {
+      background: #ecfdf5;
+      border-left: 4px solid #047857;
+      color: #064e3b;
+    }
+    .badge-emerald {
+      background: #d1fae5;
+      color: #065f46;
+      border: 1px solid #a7f3d0;
+    }
+    .chip-emerald {
+      background: #ecfdf5;
+      color: #065f46;
+      border: 1px solid #a7f3d0;
+    }
+    .chip-small {
+      font-size: 0.72rem;
+      padding: 0.14rem 0.45rem;
+    }
+    .src-tag-emerald {
+      background: #d1fae5;
+      color: #065f46;
+    }
+    .three-col {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 0.9rem;
+    }
+    .col-approach {
+      min-width: 260px;
+      max-width: 480px;
+      line-height: 1.48;
+      font-size: 0.87rem;
+    }
+    .col-themes {
+      min-width: 150px;
+    }
+    a.kpi-card {
+      display: block;
+      text-decoration: none;
+      color: inherit;
+      cursor: pointer;
+      transition: transform 0.16s ease, background 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease;
+    }
+    a.kpi-card:hover, a.kpi-card:focus-visible {
+      transform: translateY(-2px);
+      background: rgba(255, 255, 255, 0.16);
+      border-color: rgba(255, 255, 255, 0.38);
+      box-shadow: 0 8px 20px rgba(0, 0, 0, 0.18);
+      outline: none;
+    }
+    .brand-link {
+      text-decoration: none;
+      color: var(--ink);
+      font-weight: 700;
+      font-size: 0.96rem;
+      white-space: nowrap;
+    }
+    .page-nav {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.35rem;
+      align-items: center;
+    }
+    .page-nav-link {
+      text-decoration: none;
+      color: var(--ink-secondary);
+      font-size: 0.85rem;
+      font-weight: 600;
+      padding: 0.4rem 0.78rem;
+      border-radius: 999px;
+      border: 1px solid transparent;
+      transition: background 0.14s ease, color 0.14s ease, border-color 0.14s ease;
+    }
+    .page-nav-link:hover {
+      background: var(--surface-soft);
+      color: var(--ink);
+      border-color: var(--border);
+    }
+    .page-nav-link.active {
+      background: var(--ink);
+      color: #ffffff;
+      border-color: var(--ink);
+    }
+    .dashboard-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
+      gap: 1.15rem;
+      margin-top: 1.6rem;
+    }
+    .dashboard-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 1.25rem 1.35rem;
+      box-shadow: var(--shadow);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 0.85rem;
+    }
+    .dashboard-card.accent-teal { border-top: 4px solid var(--teal); }
+    .dashboard-card.accent-emerald { border-top: 4px solid #047857; }
+    .dashboard-card.accent-blue { border-top: 4px solid var(--blue); }
+    .dashboard-card.accent-violet { border-top: 4px solid var(--violet); }
+    .dashboard-card h3 {
+      margin: 0.25rem 0 0.45rem;
+      font-size: 1.08rem;
+      color: var(--ink);
+    }
+    .dashboard-card p {
+      margin: 0;
+      font-size: 0.9rem;
+      color: var(--ink-secondary);
+      line-height: 1.5;
+    }
+    .dashboard-list {
+      margin: 0.55rem 0 0;
+      padding-left: 1.15rem;
+      font-size: 0.88rem;
+      color: var(--ink-secondary);
+      line-height: 1.5;
+    }
+    .dashboard-list li { margin-bottom: 0.28rem; }
+    .dashboard-cta {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.35rem;
+      align-self: flex-start;
+      text-decoration: none;
+      font-weight: 600;
+      font-size: 0.86rem;
+      color: var(--blue);
+      padding: 0.42rem 0.82rem;
+      border-radius: 8px;
+      background: var(--blue-soft);
+      border: 1px solid var(--blue-border);
+      transition: background 0.14s ease, transform 0.14s ease;
+    }
+    .dashboard-cta:hover {
+      transform: translateX(2px);
+      background: #dbeafe;
+    }
+    .back-bar {
+      margin-bottom: 1rem;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+      font-size: 0.85rem;
+      color: var(--muted);
+    }
+    .back-bar a {
+      text-decoration: none;
+      color: var(--blue);
+      font-weight: 600;
+    }
+    .back-bar a:hover { text-decoration: underline; }
+  </style>
+</head>
+<body>
+  <nav class="topbar" aria-label="Main navigation">
+    <div class="topbar-inner">
+      <a class="brand-link" href="index.html">ALS-Agent-Team · Research Overview</a>
+      <div class="page-nav" role="navigation" aria-label="Pages">
+        <a class="page-nav-link" href="index.html">Overview</a><a class="page-nav-link active" href="causes.html">Causes</a><a class="page-nav-link" href="reversals.html">ALS Reversals</a><a class="page-nav-link" href="treatments.html">Promising Treatments</a><a class="page-nav-link" href="correlations.html">Correlations</a><a class="page-nav-link" href="transparency.html">Gaps &amp; Sources</a>
+      </div>
+    </div>
+  </nav>
+
+  <main class="container">
+    <div class="back-bar"><a href="index.html">← Back to Overview Dashboard</a><span>Updated 2026-12-24 14:26 UTC</span></div>
+    <section id="causes" class="domain-section domain-causes" data-section="causes">
+      <div class="section-banner causes-banner">
+        <div>
+          <span class="section-kicker">ALS Causes · Probable Causes &amp; Risk Factors</span>
+          <h2>Top 5 Most Suspected Probable Causes of ALS (Amyotrophic Lateral Sclerosis)</h2>
+          <p class="section-meta">
+            Report generated: <strong>2026-12-24 12:27:21 UTC</strong> ·
+            Web sources: <strong>14</strong> ·
+            Scientific articles: <strong>18</strong> ·
+            Web pages fetched: <strong>4</strong>
+          </p>
+        </div>
+      </div>
+
+      <div class="toolbar">
+        <div class="filter-group" role="group" aria-label="Filter causes by evidence strength">
+          <button type="button" class="filter-pill active" data-cause-filter="all">All causes (5)</button><button type="button" class="filter-pill" data-cause-filter="strongly supported">Strongly supported (3)</button><button type="button" class="filter-pill" data-cause-filter="moderate to strong">Moderate to strong (2)</button>
+        </div>
+        <div class="search-box">
+          <input type="search" id="cause-search" placeholder="Search by cause, gene, or mechanism..." aria-label="Search causes" />
+        </div>
+      </div>
+
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Rank</th>
+              <th>Suspected Cause</th>
+              <th>Category</th>
+              <th>Evidence Strength</th>
+              <th>Evidence Score</th>
+              <th>Sources</th>
+            </tr>
+          </thead>
+          <tbody>
+            
+            <tr data-cause-item data-strength="strongly supported" data-search="genetic mutations and hereditary predisposition genetic strongly supported alterations in specific genes play a direct role in familial als (approximately 5-10% of cases) and likely also increase susceptibility in sporadic als through complex gene-environment interactions. mutations in genes such as c9orf72, sod1, tardbp, and fus disrupt key cellular processes including protein folding, rna processing, and motor neuron survival. familial inheritance sod1 gene tardbp gene c9orf72 gene fus gene">
+              <td class="col-rank"><span class="rank-badge">#1</span></td>
+              <td class="col-title"><a href="#cause-1">Genetic Mutations and Hereditary Predisposition</a></td>
+              <td><span class="badge badge-teal">Genetic</span></td>
+              <td><span class="badge badge-neutral">Strongly supported</span></td>
+              <td class="col-score">
+                <div class="score-wrap">
+                  <span class="score-num">144.6</span>
+                  <div class="score-bar"><div class="score-fill" style="width:100%"></div></div>
+                </div>
+              </td>
+              <td class="col-counts">11 web / 13 lit.</td>
+            </tr>
+            
+            <tr data-cause-item data-strength="strongly supported" data-search="environmental factors and toxic exposures environmental strongly supported prolonged exposure to harmful environmental or occupational agents—such as pesticides, heavy metals, solvents, smoking, or cyanotoxins (bmaa)—is strongly suspected as a trigger in genetically susceptible individuals. neurotoxins and lifestyle exposures can directly injure neurons, amplify oxidative stress, and promote protein aggregation or neuroinflammation. heavy metals (e.g., lead/mercury) military service exposure pesticides / herbicides solvents / chemicals smoking">
+              <td class="col-rank"><span class="rank-badge">#2</span></td>
+              <td class="col-title"><a href="#cause-2">Environmental Factors and Toxic Exposures</a></td>
+              <td><span class="badge badge-teal">Environmental</span></td>
+              <td><span class="badge badge-neutral">Strongly supported</span></td>
+              <td class="col-score">
+                <div class="score-wrap">
+                  <span class="score-num">45.6</span>
+                  <div class="score-bar"><div class="score-fill" style="width:32%"></div></div>
+                </div>
+              </td>
+              <td class="col-counts">8 web / 2 lit.</td>
+            </tr>
+            
+            <tr data-cause-item data-strength="strongly supported" data-search="oxidative stress and mitochondrial dysfunction metabolic / cellular strongly supported damaged mitochondria (the cell&#x27;s energy producers) and an excess of free radicals injure the dna, proteins, and membranes of motor neurons. motor neurons have exceptionally high energy demands; defects in mitochondria and free-radical detoxification (such as via sod1) cause energy depletion and oxidative injury. oxidative stress mitochondrial dysfunction free radicals / ros">
+              <td class="col-rank"><span class="rank-badge">#3</span></td>
+              <td class="col-title"><a href="#cause-3">Oxidative Stress and Mitochondrial Dysfunction</a></td>
+              <td><span class="badge badge-teal">Metabolic / Cellular</span></td>
+              <td><span class="badge badge-neutral">Strongly supported</span></td>
+              <td class="col-score">
+                <div class="score-wrap">
+                  <span class="score-num">42.6</span>
+                  <div class="score-bar"><div class="score-fill" style="width:29%"></div></div>
+                </div>
+              </td>
+              <td class="col-counts">2 web / 5 lit.</td>
+            </tr>
+            
+            <tr data-cause-item data-strength="moderate to strong" data-search="glutamate excitotoxicity (neuronal overstimulation) neurochemical moderate to strong an excess of the neurotransmitter glutamate around motor neurons causes prolonged overstimulation and cellular injury; this pathway is also the target of the drug riluzole. reduced glutamate reuptake (including via the astrocytic eaat2 transporter) triggers excessive calcium influx into motor neurons and ultimately cell death. excess glutamate excitotoxicity riluzole mechanism eaat2 / glt-1 transporter calcium dysregulation">
+              <td class="col-rank"><span class="rank-badge">#4</span></td>
+              <td class="col-title"><a href="#cause-4">Glutamate Excitotoxicity (Neuronal Overstimulation)</a></td>
+              <td><span class="badge badge-teal">Neurochemical</span></td>
+              <td><span class="badge badge-neutral">Moderate to strong</span></td>
+              <td class="col-score">
+                <div class="score-wrap">
+                  <span class="score-num">33.5</span>
+                  <div class="score-bar"><div class="score-fill" style="width:23%"></div></div>
+                </div>
+              </td>
+              <td class="col-counts">2 web / 3 lit.</td>
+            </tr>
+            
+            <tr data-cause-item data-strength="moderate to strong" data-search="protein aggregation and impaired protein clearance (e.g., tdp-43) cellular / molecular moderate to strong accumulation of misfolded proteins inside motor neurons—especially tdp-43, which is found in nearly all als patients—is considered a central disease mechanism. misfolded proteins clump together in the cytoplasm and overwhelm cellular clearance systems (autophagy and the proteasome), ultimately leading to motor neuron death. misfolded proteins tdp-43 aggregation ubiquitin-proteasome system proteostasis failure">
+              <td class="col-rank"><span class="rank-badge">#5</span></td>
+              <td class="col-title"><a href="#cause-5">Protein Aggregation and Impaired Protein Clearance (e.g., TDP-43)</a></td>
+              <td><span class="badge badge-teal">Cellular / Molecular</span></td>
+              <td><span class="badge badge-neutral">Moderate to strong</span></td>
+              <td class="col-score">
+                <div class="score-wrap">
+                  <span class="score-num">27.8</span>
+                  <div class="score-bar"><div class="score-fill" style="width:19%"></div></div>
+                </div>
+              </td>
+              <td class="col-counts">1 web / 3 lit.</td>
+            </tr>
+            
+          </tbody>
+        </table>
+      </div>
+
+      <div class="cards-grid" id="causes-cards">
+        
+    <article id="cause-1" class="detail-card card-cause" data-cause-item
+             data-strength="strongly supported" data-search="genetic mutations and hereditary predisposition genetic strongly supported alterations in specific genes play a direct role in familial als (approximately 5-10% of cases) and likely also increase susceptibility in sporadic als through complex gene-environment interactions. mutations in genes such as c9orf72, sod1, tardbp, and fus disrupt key cellular processes including protein folding, rna processing, and motor neuron survival. familial inheritance sod1 gene tardbp gene c9orf72 gene fus gene">
+      <header class="card-header">
+        <div class="card-title-row">
+          <span class="rank-badge">#1</span>
+          <h3>Genetic Mutations and Hereditary Predisposition</h3>
+        </div>
+        <div class="badge-row">
+          <span class="badge badge-teal">Genetic</span>
+          <span class="badge badge-neutral">Strongly supported</span>
+          <span class="badge badge-outline">Score 144.6</span>
+          <span class="badge badge-outline">11 web · 13 lit.</span>
+        </div>
+      </header>
+
+      <div class="card-body">
+        <div class="two-col">
+          <div class="card-block">
+            <h4>Summary</h4>
+            <p>Alterations in specific genes play a direct role in familial ALS (approximately 5-10% of cases) and likely also increase susceptibility in sporadic ALS through complex gene-environment interactions.</p>
+          </div>
+          <div class="card-block">
+            <h4>Biological Mechanism</h4>
+            <p>Mutations in genes such as C9orf72, SOD1, TARDBP, and FUS disrupt key cellular processes including protein folding, RNA processing, and motor neuron survival.</p>
+          </div>
+        </div>
+
+        <div class="card-block">
+          <h4>Key Factors Identified</h4>
+          <div class="chip-list"><span class="chip chip-teal">Familial inheritance</span><span class="chip chip-teal">SOD1 gene</span><span class="chip chip-teal">TARDBP gene</span><span class="chip chip-teal">C9orf72 gene</span><span class="chip chip-teal">FUS gene</span></div>
+        </div>
+
+        <div class="card-block"><h4>Supporting Excerpts from Consulted Sources</h4><blockquote class="excerpt">“In 1993, an international consortium identified SOD1 as a gene responsible for autosomal dominant FALS cases, by means of linkage analysis in 18 ALS pedigrees (Rosen et al., 1993). [pmc.ncbi.nlm.nih.gov]”</blockquote><blockquote class="excerpt">“Recent advances in sequencing technologies and collaborative efforts have led to substantial progress in identifying the genetic causes of amyotrophic lateral sclerosis (ALS). [pubmed.ncbi.nlm.nih.gov]”</blockquote></div>
+
+        <div class="card-block">
+          <h4>Verified Sources</h4>
+          <ul class="source-list"><li><span class="src-tag">Web</span> <a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC5916786/" target="_blank" rel="noopener noreferrer">Genetic causes of amyotrophic lateral sclerosis: new genetic ...</a><span class="muted"> · pmc.ncbi.nlm.nih.gov</span></li><li><span class="src-tag">Literature</span> <a href="https://pubmed.ncbi.nlm.nih.gov/37024676/" target="_blank" rel="noopener noreferrer">Amyotrophic lateral sclerosis: translating genetic discoveries into therapies</a><span class="muted"> (2023) · pubmed.ncbi.nlm.nih.gov</span></li><li><span class="src-tag">Web</span> <a href="https://www.mayoclinic.org/diseases-conditions/amyotrophic-lateral-sclerosis/symptoms-causes/syc-20354022" target="_blank" rel="noopener noreferrer">Amyotrophic lateral sclerosis (ALS) - Symptoms and causesAmyotrophic lateral sclerosis: one or multiple causes? - PMCAmyotrophic Lateral Sclerosis (ALS) Causes | Northwestern ...Amyotrophic Lateral Sclerosis (ALS) - National Institute of ...Genetic causes of amyotrophic lateral sclerosis: new genetic ...Causes of ALS - ALS News Today</a><span class="muted"> · mayoclinic.org</span></li></ul>
+        </div>
+      </div>
+    </article>
+    
+    <article id="cause-2" class="detail-card card-cause" data-cause-item
+             data-strength="strongly supported" data-search="environmental factors and toxic exposures environmental strongly supported prolonged exposure to harmful environmental or occupational agents—such as pesticides, heavy metals, solvents, smoking, or cyanotoxins (bmaa)—is strongly suspected as a trigger in genetically susceptible individuals. neurotoxins and lifestyle exposures can directly injure neurons, amplify oxidative stress, and promote protein aggregation or neuroinflammation. heavy metals (e.g., lead/mercury) military service exposure pesticides / herbicides solvents / chemicals smoking">
+      <header class="card-header">
+        <div class="card-title-row">
+          <span class="rank-badge">#2</span>
+          <h3>Environmental Factors and Toxic Exposures</h3>
+        </div>
+        <div class="badge-row">
+          <span class="badge badge-teal">Environmental</span>
+          <span class="badge badge-neutral">Strongly supported</span>
+          <span class="badge badge-outline">Score 45.6</span>
+          <span class="badge badge-outline">8 web · 2 lit.</span>
+        </div>
+      </header>
+
+      <div class="card-body">
+        <div class="two-col">
+          <div class="card-block">
+            <h4>Summary</h4>
+            <p>Prolonged exposure to harmful environmental or occupational agents—such as pesticides, heavy metals, solvents, smoking, or cyanotoxins (BMAA)—is strongly suspected as a trigger in genetically susceptible individuals.</p>
+          </div>
+          <div class="card-block">
+            <h4>Biological Mechanism</h4>
+            <p>Neurotoxins and lifestyle exposures can directly injure neurons, amplify oxidative stress, and promote protein aggregation or neuroinflammation.</p>
+          </div>
+        </div>
+
+        <div class="card-block">
+          <h4>Key Factors Identified</h4>
+          <div class="chip-list"><span class="chip chip-teal">Heavy metals (e.g., lead/mercury)</span><span class="chip chip-teal">Military service exposure</span><span class="chip chip-teal">Pesticides / herbicides</span><span class="chip chip-teal">Solvents / chemicals</span><span class="chip chip-teal">Smoking</span></div>
+        </div>
+
+        <div class="card-block"><h4>Supporting Excerpts from Consulted Sources</h4><blockquote class="excerpt">“6 Later in life men are also more likely to be exposed to many environmental risk factors, including physical activity, head trauma, military service, heavy metal exposure, high field electromagne [pmc.ncbi.nlm.nih.gov]”</blockquote><blockquote class="excerpt">“Possible risk factors for veterans include exposure to lead, pesticides, and other environmental toxins. [ninds.nih.gov]”</blockquote></div>
+
+        <div class="card-block">
+          <h4>Verified Sources</h4>
+          <ul class="source-list"><li><span class="src-tag">Web</span> <a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC4646848/" target="_blank" rel="noopener noreferrer">Potential Environmental Factors in Amyotrophic Lateral ...</a><span class="muted"> · pmc.ncbi.nlm.nih.gov</span></li><li><span class="src-tag">Web</span> <a href="https://www.ninds.nih.gov/health-information/disorders/amyotrophic-lateral-sclerosis-als" target="_blank" rel="noopener noreferrer">Amyotrophic Lateral Sclerosis (ALS) - National Institute of ...</a><span class="muted"> · ninds.nih.gov</span></li><li><span class="src-tag">Web</span> <a href="https://www.mayoclinic.org/diseases-conditions/amyotrophic-lateral-sclerosis/symptoms-causes/syc-20354022" target="_blank" rel="noopener noreferrer">Amyotrophic lateral sclerosis (ALS) - Symptoms and causesAmyotrophic lateral sclerosis: one or multiple causes? - PMCAmyotrophic Lateral Sclerosis (ALS) Causes | Northwestern ...Amyotrophic Lateral Sclerosis (ALS) - National Institute of ...Genetic causes of amyotrophic lateral sclerosis: new genetic ...Causes of ALS - ALS News Today</a><span class="muted"> · mayoclinic.org</span></li></ul>
+        </div>
+      </div>
+    </article>
+    
+    <article id="cause-3" class="detail-card card-cause" data-cause-item
+             data-strength="strongly supported" data-search="oxidative stress and mitochondrial dysfunction metabolic / cellular strongly supported damaged mitochondria (the cell&#x27;s energy producers) and an excess of free radicals injure the dna, proteins, and membranes of motor neurons. motor neurons have exceptionally high energy demands; defects in mitochondria and free-radical detoxification (such as via sod1) cause energy depletion and oxidative injury. oxidative stress mitochondrial dysfunction free radicals / ros">
+      <header class="card-header">
+        <div class="card-title-row">
+          <span class="rank-badge">#3</span>
+          <h3>Oxidative Stress and Mitochondrial Dysfunction</h3>
+        </div>
+        <div class="badge-row">
+          <span class="badge badge-teal">Metabolic / Cellular</span>
+          <span class="badge badge-neutral">Strongly supported</span>
+          <span class="badge badge-outline">Score 42.6</span>
+          <span class="badge badge-outline">2 web · 5 lit.</span>
+        </div>
+      </header>
+
+      <div class="card-body">
+        <div class="two-col">
+          <div class="card-block">
+            <h4>Summary</h4>
+            <p>Damaged mitochondria (the cell&#x27;s energy producers) and an excess of free radicals injure the DNA, proteins, and membranes of motor neurons.</p>
+          </div>
+          <div class="card-block">
+            <h4>Biological Mechanism</h4>
+            <p>Motor neurons have exceptionally high energy demands; defects in mitochondria and free-radical detoxification (such as via SOD1) cause energy depletion and oxidative injury.</p>
+          </div>
+        </div>
+
+        <div class="card-block">
+          <h4>Key Factors Identified</h4>
+          <div class="chip-list"><span class="chip chip-teal">Oxidative stress</span><span class="chip chip-teal">Mitochondrial dysfunction</span><span class="chip chip-teal">Free radicals / ROS</span></div>
+        </div>
+
+        <div class="card-block"><h4>Supporting Excerpts from Consulted Sources</h4><blockquote class="excerpt">“Several suggested molecular pathways are reviewed including SOD1 gene mutation, protein nitrosylation, phosphorylation and oxidative stress, excitotoxicity, glutamate transporter deprivation, mitochondrial involvement, protein aggregation and motor neuron trophic factors. [pubmed.ncbi.nlm.nih.gov]”</blockquote><blockquote class="excerpt">“We reviewed the literature to discuss recent advancements in understanding molecular mechanisms such as protein misfolding, mitochondrial dysfunction, oxidative stress, and axonal transport defects, which are critical for identifying potential therapeutic targets. [pubmed.ncbi.nlm.nih.gov]”</blockquote></div>
+
+        <div class="card-block">
+          <h4>Verified Sources</h4>
+          <ul class="source-list"><li><span class="src-tag">Literature</span> <a href="https://pubmed.ncbi.nlm.nih.gov/30879475/" target="_blank" rel="noopener noreferrer">Amyotrophic lateral sclerosis</a><span class="muted"> (2019) · pubmed.ncbi.nlm.nih.gov</span></li><li><span class="src-tag">Web</span> <a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC3141115/" target="_blank" rel="noopener noreferrer">Amyotrophic lateral sclerosis: one or multiple causes? - PMC</a><span class="muted"> · pmc.ncbi.nlm.nih.gov</span></li><li><span class="src-tag">Literature</span> <a href="https://pubmed.ncbi.nlm.nih.gov/39337454/" target="_blank" rel="noopener noreferrer">Understanding Amyotrophic Lateral Sclerosis: Pathophysiology, Diagnosis, and Therapeutic Advances</a><span class="muted"> (2024) · pubmed.ncbi.nlm.nih.gov</span></li></ul>
+        </div>
+      </div>
+    </article>
+    
+    <article id="cause-4" class="detail-card card-cause" data-cause-item
+             data-strength="moderate to strong" data-search="glutamate excitotoxicity (neuronal overstimulation) neurochemical moderate to strong an excess of the neurotransmitter glutamate around motor neurons causes prolonged overstimulation and cellular injury; this pathway is also the target of the drug riluzole. reduced glutamate reuptake (including via the astrocytic eaat2 transporter) triggers excessive calcium influx into motor neurons and ultimately cell death. excess glutamate excitotoxicity riluzole mechanism eaat2 / glt-1 transporter calcium dysregulation">
+      <header class="card-header">
+        <div class="card-title-row">
+          <span class="rank-badge">#4</span>
+          <h3>Glutamate Excitotoxicity (Neuronal Overstimulation)</h3>
+        </div>
+        <div class="badge-row">
+          <span class="badge badge-teal">Neurochemical</span>
+          <span class="badge badge-neutral">Moderate to strong</span>
+          <span class="badge badge-outline">Score 33.5</span>
+          <span class="badge badge-outline">2 web · 3 lit.</span>
+        </div>
+      </header>
+
+      <div class="card-body">
+        <div class="two-col">
+          <div class="card-block">
+            <h4>Summary</h4>
+            <p>An excess of the neurotransmitter glutamate around motor neurons causes prolonged overstimulation and cellular injury; this pathway is also the target of the drug riluzole.</p>
+          </div>
+          <div class="card-block">
+            <h4>Biological Mechanism</h4>
+            <p>Reduced glutamate reuptake (including via the astrocytic EAAT2 transporter) triggers excessive calcium influx into motor neurons and ultimately cell death.</p>
+          </div>
+        </div>
+
+        <div class="card-block">
+          <h4>Key Factors Identified</h4>
+          <div class="chip-list"><span class="chip chip-teal">Excess glutamate</span><span class="chip chip-teal">Excitotoxicity</span><span class="chip chip-teal">Riluzole mechanism</span><span class="chip chip-teal">EAAT2 / GLT-1 transporter</span><span class="chip chip-teal">Calcium dysregulation</span></div>
+        </div>
+
+        <div class="card-block"><h4>Supporting Excerpts from Consulted Sources</h4><blockquote class="excerpt">“This review focuses on the origin and effects of glutamate-mediated excitotoxicity in ALS (the cortical hyperexcitability hypothesis), in which increased glutamatergic signaling causes motor neurons to become hyperexcitable and eventually die. [pubmed.ncbi.nlm.nih.gov]”</blockquote><blockquote class="excerpt">“Over the past decade, understanding of the key pathogenetic links of ALS, including glutamate-mediated excitotoxicity and oxidative stress, has significantly advanced. [pubmed.ncbi.nlm.nih.gov]”</blockquote></div>
+
+        <div class="card-block">
+          <h4>Verified Sources</h4>
+          <ul class="source-list"><li><span class="src-tag">Literature</span> <a href="https://pubmed.ncbi.nlm.nih.gov/38891774/" target="_blank" rel="noopener noreferrer">Revisiting Glutamate Excitotoxicity in Amyotrophic Lateral Sclerosis and Age-Related Neurodegeneration</a><span class="muted"> (2024) · pubmed.ncbi.nlm.nih.gov</span></li><li><span class="src-tag">Web</span> <a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC3141115/" target="_blank" rel="noopener noreferrer">Amyotrophic lateral sclerosis: one or multiple causes? - PMC</a><span class="muted"> · pmc.ncbi.nlm.nih.gov</span></li><li><span class="src-tag">Web</span> <a href="https://www.ninds.nih.gov/health-information/disorders/amyotrophic-lateral-sclerosis-als" target="_blank" rel="noopener noreferrer">Amyotrophic Lateral Sclerosis (ALS) - National Institute of ...</a><span class="muted"> · ninds.nih.gov</span></li></ul>
+        </div>
+      </div>
+    </article>
+    
+    <article id="cause-5" class="detail-card card-cause" data-cause-item
+             data-strength="moderate to strong" data-search="protein aggregation and impaired protein clearance (e.g., tdp-43) cellular / molecular moderate to strong accumulation of misfolded proteins inside motor neurons—especially tdp-43, which is found in nearly all als patients—is considered a central disease mechanism. misfolded proteins clump together in the cytoplasm and overwhelm cellular clearance systems (autophagy and the proteasome), ultimately leading to motor neuron death. misfolded proteins tdp-43 aggregation ubiquitin-proteasome system proteostasis failure">
+      <header class="card-header">
+        <div class="card-title-row">
+          <span class="rank-badge">#5</span>
+          <h3>Protein Aggregation and Impaired Protein Clearance (e.g., TDP-43)</h3>
+        </div>
+        <div class="badge-row">
+          <span class="badge badge-teal">Cellular / Molecular</span>
+          <span class="badge badge-neutral">Moderate to strong</span>
+          <span class="badge badge-outline">Score 27.8</span>
+          <span class="badge badge-outline">1 web · 3 lit.</span>
+        </div>
+      </header>
+
+      <div class="card-body">
+        <div class="two-col">
+          <div class="card-block">
+            <h4>Summary</h4>
+            <p>Accumulation of misfolded proteins inside motor neurons—especially TDP-43, which is found in nearly all ALS patients—is considered a central disease mechanism.</p>
+          </div>
+          <div class="card-block">
+            <h4>Biological Mechanism</h4>
+            <p>Misfolded proteins clump together in the cytoplasm and overwhelm cellular clearance systems (autophagy and the proteasome), ultimately leading to motor neuron death.</p>
+          </div>
+        </div>
+
+        <div class="card-block">
+          <h4>Key Factors Identified</h4>
+          <div class="chip-list"><span class="chip chip-teal">Misfolded proteins</span><span class="chip chip-teal">TDP-43 aggregation</span><span class="chip chip-teal">Ubiquitin-proteasome system</span><span class="chip chip-teal">Proteostasis failure</span></div>
+        </div>
+
+        <div class="card-block"><h4>Supporting Excerpts from Consulted Sources</h4><blockquote class="excerpt">“However, TDP-43 pathology appears to be tightly linked with its mislocalization from the nucleus to the cytoplasm, making it difficult to decouple the consequences of nuclear-to-cytoplasmic mislocalization from protein aggregation. [pubmed.ncbi.nlm.nih.gov]”</blockquote><blockquote class="excerpt">“Variability in neuropathology has also been observed with TDP-43 positive inclusions dominating most cases, but other cases lacking these inclusions. [pmc.ncbi.nlm.nih.gov]”</blockquote></div>
+
+        <div class="card-block">
+          <h4>Verified Sources</h4>
+          <ul class="source-list"><li><span class="src-tag">Literature</span> <a href="https://pubmed.ncbi.nlm.nih.gov/32799899/" target="_blank" rel="noopener noreferrer">The role of TDP-43 mislocalization in amyotrophic lateral sclerosis</a><span class="muted"> (2020) · pubmed.ncbi.nlm.nih.gov</span></li><li><span class="src-tag">Web</span> <a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC5916786/" target="_blank" rel="noopener noreferrer">Genetic causes of amyotrophic lateral sclerosis: new genetic ...</a><span class="muted"> · pmc.ncbi.nlm.nih.gov</span></li><li><span class="src-tag">Literature</span> <a href="https://pubmed.ncbi.nlm.nih.gov/39337454/" target="_blank" rel="noopener noreferrer">Understanding Amyotrophic Lateral Sclerosis: Pathophysiology, Diagnosis, and Therapeutic Advances</a><span class="muted"> (2024) · pubmed.ncbi.nlm.nih.gov</span></li></ul>
+        </div>
+      </div>
+    </article>
+    
+      </div>
+      <p class="empty-filter-msg" id="causes-empty" hidden>No causes match the active filter.</p>
+    </section>
+    
+
+    <footer>
+      <span>Generated by <strong>central/agents/web_presentation</strong> on 2026-12-24 14:26 UTC</span>
+      <span>Strictly based on <code>als_causes.json</code>, <code>als_reversals.json</code>, <code>promising_treatments.json</code>, and <code>correlation_analysis.json</code></span>
+    </footer>
+  </main>
+
+  <script>
+    (function () {
+      // 1. Filter causes
+      let activeCauseFilter = 'all';
+      const causeButtons = document.querySelectorAll('[data-cause-filter]');
+      const causeSearch = document.getElementById('cause-search');
+      const causeItems = document.querySelectorAll('[data-cause-item]');
+      const causesEmpty = document.getElementById('causes-empty');
+
+      function applyCauseFilters() {
+        const q = (causeSearch ? causeSearch.value : '').trim().toLowerCase();
+        let visibleCards = 0;
+        causeItems.forEach((el) => {
+          const strength = el.getAttribute('data-strength') || '';
+          const haystack = el.getAttribute('data-search') || '';
+          const matchesPill = activeCauseFilter === 'all' || strength === activeCauseFilter;
+          const matchesQuery = !q || haystack.includes(q);
+          const show = matchesPill && matchesQuery;
+          el.hidden = !show;
+          if (show && el.tagName === 'ARTICLE') visibleCards += 1;
+        });
+        if (causesEmpty) causesEmpty.hidden = visibleCards > 0;
+      }
+
+      causeButtons.forEach((btn) => {
+        btn.addEventListener('click', () => {
+          activeCauseFilter = btn.getAttribute('data-cause-filter') || 'all';
+          causeButtons.forEach((b) => b.classList.toggle('active', b === btn));
+          applyCauseFilters();
+        });
+      });
+      if (causeSearch) causeSearch.addEventListener('input', applyCauseFilters);
+
+      // 2. Filter HealingALS reversals table
+      let activeHealingFilter = 'all';
+      const healingButtons = document.querySelectorAll('[data-healingals-filter]');
+      const healingSearch = document.getElementById('healingals-search');
+      const healingItems = document.querySelectorAll('[data-healingals-item]');
+      const healingEmpty = document.getElementById('healingals-empty');
+
+      function applyHealingFilters() {
+        const q = (healingSearch ? healingSearch.value : '').trim().toLowerCase();
+        let visibleRows = 0;
+        healingItems.forEach((el) => {
+          const cat = el.getAttribute('data-cat') || '';
+          const known = el.getAttribute('data-known') || '';
+          const haystack = el.getAttribute('data-search') || '';
+          let matchesPill = true;
+          if (activeHealingFilter === 'known' || activeHealingFilter === 'unknown') {
+            matchesPill = known === activeHealingFilter;
+          } else if (activeHealingFilter !== 'all') {
+            matchesPill = cat === activeHealingFilter;
+          }
+          const matchesQuery = !q || haystack.includes(q);
+          const show = matchesPill && matchesQuery;
+          el.hidden = !show;
+          if (show) visibleRows += 1;
+        });
+        if (healingEmpty) healingEmpty.hidden = visibleRows > 0;
+      }
+
+      healingButtons.forEach((btn) => {
+        btn.addEventListener('click', () => {
+          activeHealingFilter = btn.getAttribute('data-healingals-filter') || 'all';
+          healingButtons.forEach((b) => b.classList.toggle('active', b === btn));
+          applyHealingFilters();
+        });
+      });
+      if (healingSearch) healingSearch.addEventListener('input', applyHealingFilters);
+
+      // 3. Filter promising treatments (Bedlack / ST.A.R. / R.O.A.R.)
+      let activeReversalFilter = 'all';
+      const reversalButtons = document.querySelectorAll('[data-reversal-filter]');
+      const reversalSearch = document.getElementById('reversal-search');
+      const reversalItems = document.querySelectorAll('[data-reversal-item]');
+      const reversalsEmpty = document.getElementById('reversals-empty');
+
+      function applyReversalFilters() {
+        const q = (reversalSearch ? reversalSearch.value : '').trim().toLowerCase();
+        let visibleCards = 0;
+        reversalItems.forEach((el) => {
+          const etype = el.getAttribute('data-entry-type') || '';
+          const haystack = el.getAttribute('data-search') || '';
+          const matchesPill = activeReversalFilter === 'all' || etype === activeReversalFilter;
+          const matchesQuery = !q || haystack.includes(q);
+          const show = matchesPill && matchesQuery;
+          el.hidden = !show;
+          if (show && el.tagName === 'ARTICLE') visibleCards += 1;
+        });
+        if (reversalsEmpty) reversalsEmpty.hidden = visibleCards > 0;
+      }
+
+      reversalButtons.forEach((btn) => {
+        btn.addEventListener('click', () => {
+          activeReversalFilter = btn.getAttribute('data-reversal-filter') || 'all';
+          reversalButtons.forEach((b) => b.classList.toggle('active', b === btn));
+          applyReversalFilters();
+        });
+      });
+      if (reversalSearch) reversalSearch.addEventListener('input', applyReversalFilters);
+
+      // 4. Filter correlations
+      let activeCorrFilter = 'all';
+      const corrButtons = document.querySelectorAll('[data-correlation-filter]');
+      const corrSearch = document.getElementById('correlation-search');
+      const corrItems = document.querySelectorAll('[data-correlation-item]');
+      const corrEmpty = document.getElementById('correlations-empty');
+
+      function applyCorrelationFilters() {
+        const q = (corrSearch ? corrSearch.value : '').trim().toLowerCase();
+        let visibleCards = 0;
+        corrItems.forEach((el) => {
+          const tgroup = el.getAttribute('data-tier-group') || '';
+          const haystack = el.getAttribute('data-search') || '';
+          const matchesPill = activeCorrFilter === 'all' || tgroup === activeCorrFilter;
+          const matchesQuery = !q || haystack.includes(q);
+          const show = matchesPill && matchesQuery;
+          el.hidden = !show;
+          if (show && el.tagName === 'ARTICLE') visibleCards += 1;
+        });
+        if (corrEmpty) corrEmpty.hidden = visibleCards > 0;
+      }
+
+      corrButtons.forEach((btn) => {
+        btn.addEventListener('click', () => {
+          activeCorrFilter = btn.getAttribute('data-correlation-filter') || 'all';
+          corrButtons.forEach((b) => b.classList.toggle('active', b === btn));
+          applyCorrelationFilters();
+        });
+      });
+      if (corrSearch) corrSearch.addEventListener('input', applyCorrelationFilters);
+    })();
+  </script>
+</body>
+</html>

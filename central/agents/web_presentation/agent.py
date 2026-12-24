@@ -13,14 +13,15 @@ from .models import (
     DataGapNotice,
     PromisingTreatmentsReportData,
 )
-from .renderer import render_html_page
+from .renderer import render_multipage_site
 
 
 @dataclass
 class PresentationBuildResult:
-    """Summary of an HTML generation run by WebPresentationAgent."""
+    """Summary of a multi-page HTML generation run by WebPresentationAgent."""
 
     output_html_path: Path
+    generated_files: list[Path]
     causes_loaded: bool
     reversals_loaded: bool
     treatments_loaded: bool
@@ -90,15 +91,30 @@ class WebPresentationAgent:
         gaps = self._audit_data_gaps(
             config, causes_data, reversals_data, treatments_data, correlations_data
         )
-        html_content = render_html_page(
-            config, causes_data, reversals_data, treatments_data, correlations_data, gaps
+        out_dir = config.output_html_path.parent
+        home_filename = config.output_html_path.name
+        pages = render_multipage_site(
+            config,
+            causes_data,
+            reversals_data,
+            treatments_data,
+            correlations_data,
+            gaps,
+            home_filename=home_filename,
         )
 
-        config.output_html_path.parent.mkdir(parents=True, exist_ok=True)
-        config.output_html_path.write_text(html_content, encoding="utf-8")
+        out_dir.mkdir(parents=True, exist_ok=True)
+        generated_files: list[Path] = []
+        total_bytes = 0
+        for filename, html_content in pages.items():
+            target_path = out_dir / filename
+            target_path.write_text(html_content, encoding="utf-8")
+            generated_files.append(target_path)
+            total_bytes += len(html_content.encode("utf-8"))
 
         return PresentationBuildResult(
             output_html_path=config.output_html_path,
+            generated_files=generated_files,
             causes_loaded=causes_data is not None,
             reversals_loaded=reversals_data is not None,
             treatments_loaded=treatments_data is not None,
@@ -109,7 +125,7 @@ class WebPresentationAgent:
             clinical_trials_count=len(treatments_data.clinical_trials) if treatments_data else 0,
             correlations_count=len(correlations_data.top_correlations) if correlations_data else 0,
             gaps=gaps,
-            html_size_bytes=len(html_content.encode("utf-8")),
+            html_size_bytes=total_bytes,
         )
 
     @staticmethod

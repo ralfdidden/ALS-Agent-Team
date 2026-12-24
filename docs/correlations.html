@@ -1,0 +1,1643 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Top-10 Correlations — ALS Research Overview — Causes, ALS Reversals, Promising Treatments &amp; Top-10 Correlations</title>
+  <style>
+    :root {
+      --bg: #f5f7fa;
+      --surface: #ffffff;
+      --surface-soft: #f8fafc;
+      --ink: #0f172a;
+      --ink-secondary: #334155;
+      --muted: #64748b;
+      --border: #e2e8f0;
+      --teal: #0f766e;
+      --teal-soft: #f0fdfa;
+      --teal-border: #99f6e4;
+      --blue: #1d4ed8;
+      --blue-soft: #eff6ff;
+      --blue-border: #bfdbfe;
+      --amber: #b45309;
+      --amber-soft: #fffbeb;
+      --amber-border: #fde68a;
+      --violet: #6d28d9;
+      --violet-soft: #f5f3ff;
+      --violet-border: #ddd6fe;
+      --rose: #be123c;
+      --rose-soft: #fff1f2;
+      --rose-border: #fecdd3;
+      --radius: 14px;
+      --shadow: 0 1px 3px rgba(15, 23, 42, 0.06), 0 6px 18px rgba(15, 23, 42, 0.04);
+    }
+
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      background: var(--bg);
+      color: var(--ink);
+      line-height: 1.65;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    a { color: var(--blue); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      background: rgba(255, 255, 255, 0.94);
+      backdrop-filter: blur(8px);
+      border-bottom: 1px solid var(--border);
+    }
+    .topbar-inner {
+      max-width: 1180px;
+      margin: 0 auto;
+      padding: 0.75rem 1.25rem;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+    }
+    .brand {
+      font-weight: 700;
+      font-size: 0.95rem;
+      letter-spacing: -0.01em;
+      color: var(--ink);
+    }
+    .view-switcher {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.4rem;
+    }
+    .view-btn {
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--ink-secondary);
+      padding: 0.4rem 0.85rem;
+      border-radius: 999px;
+      font-size: 0.84rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .view-btn:hover { background: var(--surface-soft); }
+    .view-btn.active {
+      background: var(--ink);
+      color: #ffffff;
+      border-color: var(--ink);
+    }
+    .nav-links {
+      display: flex;
+      gap: 1rem;
+      font-size: 0.85rem;
+      font-weight: 500;
+    }
+    .nav-links a { color: var(--ink-secondary); }
+
+    .container {
+      max-width: 1180px;
+      margin: 0 auto;
+      padding: 2rem 1.25rem 4rem;
+    }
+
+    .hero {
+      background: linear-gradient(135deg, #0f172a 0%, #1e293b 55%, #0f766e 100%);
+      color: #ffffff;
+      border-radius: 20px;
+      padding: 2.25rem 2.25rem 2rem;
+      box-shadow: var(--shadow);
+      margin-bottom: 1.75rem;
+    }
+    .hero-tag {
+      display: inline-block;
+      font-size: 0.76rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      background: rgba(255, 255, 255, 0.14);
+      padding: 0.25rem 0.7rem;
+      border-radius: 999px;
+      margin-bottom: 0.85rem;
+    }
+    .hero h1 {
+      margin: 0 0 0.65rem;
+      font-size: clamp(1.55rem, 2.8vw, 2.25rem);
+      line-height: 1.2;
+      letter-spacing: -0.02em;
+    }
+    .hero p {
+      margin: 0;
+      max-width: 78ch;
+      color: rgba(255, 255, 255, 0.86);
+      font-size: 0.98rem;
+    }
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: 0.9rem;
+      margin-top: 1.6rem;
+    }
+    .kpi-card {
+      background: rgba(255, 255, 255, 0.1);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      border-radius: 12px;
+      padding: 0.95rem 1.1rem;
+    }
+    .kpi-label {
+      font-size: 0.76rem;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: rgba(255, 255, 255, 0.76);
+    }
+    .kpi-value {
+      font-size: 1.55rem;
+      font-weight: 800;
+      line-height: 1.2;
+      margin-top: 0.2rem;
+    }
+    .kpi-sub {
+      font-size: 0.8rem;
+      color: rgba(255, 255, 255, 0.75);
+      margin-top: 0.15rem;
+    }
+
+    .domain-section {
+      margin-top: 2.5rem;
+    }
+    .section-banner {
+      border-radius: var(--radius);
+      padding: 1.35rem 1.5rem;
+      margin-bottom: 1.15rem;
+      border: 1px solid var(--border);
+    }
+    .causes-banner {
+      background: var(--teal-soft);
+      border-color: var(--teal-border);
+      border-left: 6px solid var(--teal);
+    }
+    .reversals-banner {
+      background: var(--blue-soft);
+      border-color: var(--blue-border);
+      border-left: 6px solid var(--blue);
+    }
+    .correlations-banner {
+      background: var(--violet-soft);
+      border-color: var(--violet-border);
+      border-left: 6px solid var(--violet);
+    }
+    .trials-banner {
+      background: #f8fafc;
+      border-left: 6px solid #475569;
+    }
+    .neutral-banner {
+      background: var(--surface);
+      border-left: 6px solid #64748b;
+    }
+    .section-kicker {
+      display: inline-block;
+      font-size: 0.75rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.07em;
+      color: var(--ink-secondary);
+      margin-bottom: 0.25rem;
+    }
+    .section-banner h2 {
+      margin: 0;
+      font-size: clamp(1.25rem, 2.1vw, 1.6rem);
+      line-height: 1.25;
+      letter-spacing: -0.015em;
+    }
+    .section-meta {
+      margin: 0.45rem 0 0;
+      font-size: 0.88rem;
+      color: var(--ink-secondary);
+    }
+
+    .callout {
+      border-radius: 12px;
+      padding: 0.95rem 1.15rem;
+      margin-bottom: 1rem;
+      font-size: 0.92rem;
+      border: 1px solid var(--border);
+    }
+    .callout-info {
+      background: #eff6ff;
+      border-color: var(--blue-border);
+      color: #1e3a8a;
+    }
+    .callout-violet {
+      background: var(--violet-soft);
+      border-color: var(--violet-border);
+      color: #4c1d95;
+    }
+    .callout-warn {
+      background: var(--amber-soft);
+      border-color: var(--amber-border);
+      color: #78350f;
+    }
+
+    .program-strip {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 0.9rem 1.15rem;
+      margin-bottom: 1rem;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.7rem;
+    }
+    .strip-label {
+      font-size: 0.84rem;
+      font-weight: 700;
+      color: var(--ink-secondary);
+    }
+
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+      margin-bottom: 1rem;
+    }
+    .filter-group {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.45rem;
+    }
+    .filter-pill {
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--ink-secondary);
+      padding: 0.42rem 0.82rem;
+      border-radius: 999px;
+      font-size: 0.83rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .filter-pill:hover { border-color: #94a3b8; }
+    .domain-causes .filter-pill.active {
+      background: var(--teal);
+      border-color: var(--teal);
+      color: #ffffff;
+    }
+    .domain-reversals .filter-pill.active {
+      background: var(--blue);
+      border-color: var(--blue);
+      color: #ffffff;
+    }
+    .domain-correlations .filter-pill.active {
+      background: var(--violet);
+      border-color: var(--violet);
+      color: #ffffff;
+    }
+    .search-box input {
+      width: 280px;
+      max-width: 100%;
+      padding: 0.5rem 0.85rem;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      font-size: 0.88rem;
+      color: var(--ink);
+    }
+    .search-box input:focus {
+      outline: 2px solid var(--blue-border);
+      border-color: var(--blue);
+    }
+
+    .table-wrap {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      overflow-x: auto;
+      margin-bottom: 1.4rem;
+    }
+    .data-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.9rem;
+    }
+    .data-table th {
+      text-align: left;
+      font-size: 0.76rem;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--muted);
+      background: var(--surface-soft);
+      padding: 0.8rem 0.95rem;
+      border-bottom: 1px solid var(--border);
+      white-space: nowrap;
+    }
+    .data-table td {
+      padding: 0.85rem 0.95rem;
+      border-bottom: 1px solid var(--border);
+      vertical-align: top;
+    }
+    .data-table tbody tr:last-child td { border-bottom: none; }
+    .data-table tbody tr:hover { background: #fafcff; }
+    .row-unspecified { background: #fffdf5; }
+    .row-refuted { background: #fff7f8; }
+    .col-rank, .col-center { text-align: center; white-space: nowrap; }
+    .col-title { font-weight: 600; min-width: 210px; }
+    .col-counts, .col-nct { white-space: nowrap; }
+    .col-factors { max-width: 340px; font-size: 0.86rem; color: var(--ink-secondary); }
+    .col-summary { font-size: 0.86rem; color: var(--ink-secondary); }
+    .empty-cell { text-align: center; color: var(--muted); padding: 1.5rem; }
+
+    .score-wrap {
+      display: flex;
+      align-items: center;
+      gap: 0.55rem;
+      min-width: 115px;
+    }
+    .score-num { font-weight: 700; font-variant-numeric: tabular-nums; width: 3.1rem; }
+    .score-bar {
+      flex: 1;
+      height: 7px;
+      border-radius: 999px;
+      background: #e2e8f0;
+      overflow: hidden;
+    }
+    .score-fill {
+      height: 100%;
+      background: var(--teal);
+      border-radius: 999px;
+    }
+    .score-fill-violet { background: var(--violet); }
+
+    .cards-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 1.15rem;
+    }
+    .detail-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      overflow: hidden;
+    }
+    .card-cause { border-top: 4px solid var(--teal); }
+    .card-reversal { border-top: 4px solid var(--blue); }
+    .card-correlation { border-top: 4px solid var(--violet); }
+    .card-unspecified {
+      border-top: 4px solid var(--amber);
+      background: #fffefa;
+    }
+    .card-refuted {
+      border-top: 4px solid var(--rose);
+      background: #fffafb;
+    }
+    .card-header {
+      padding: 1.15rem 1.35rem 0.9rem;
+      border-bottom: 1px solid var(--border);
+      background: var(--surface-soft);
+    }
+    .card-title-row {
+      display: flex;
+      align-items: center;
+      gap: 0.65rem;
+      flex-wrap: wrap;
+    }
+    .card-header h3 {
+      margin: 0;
+      font-size: 1.12rem;
+      line-height: 1.35;
+    }
+    .badge-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.45rem;
+      margin-top: 0.65rem;
+    }
+    .card-body {
+      padding: 1.2rem 1.35rem 1.3rem;
+      display: flex;
+      flex-direction: column;
+      gap: 1rem;
+    }
+    .card-block h4 {
+      margin: 0 0 0.35rem;
+      font-size: 0.8rem;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--muted);
+    }
+    .card-block p {
+      margin: 0;
+      color: var(--ink-secondary);
+      font-size: 0.94rem;
+    }
+
+    .two-col {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+      gap: 1rem 1.4rem;
+    }
+
+    .rank-badge {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      background: var(--teal);
+      color: #ffffff;
+      font-weight: 800;
+      font-size: 0.82rem;
+      padding: 0.18rem 0.55rem;
+      border-radius: 8px;
+    }
+    .rank-badge-violet { background: var(--violet); }
+    .badge {
+      display: inline-block;
+      padding: 0.2rem 0.62rem;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      font-weight: 600;
+      line-height: 1.35;
+    }
+    .badge-teal { background: var(--teal-soft); color: var(--teal); border: 1px solid var(--teal-border); }
+    .badge-blue { background: var(--blue-soft); color: var(--blue); border: 1px solid var(--blue-border); }
+    .badge-violet { background: var(--violet-soft); color: var(--violet); border: 1px solid var(--violet-border); }
+    .badge-rose { background: var(--rose-soft); color: var(--rose); border: 1px solid var(--rose-border); }
+    .badge-amber { background: var(--amber-soft); color: var(--amber); border: 1px solid var(--amber-border); }
+    .badge-amber-outline { background: #ffffff; color: var(--amber); border: 1px solid var(--amber-border); }
+    .badge-neutral { background: #f1f5f9; color: #334155; border: 1px solid #cbd5e1; }
+    .badge-outline { background: #ffffff; color: var(--ink-secondary); border: 1px solid var(--border); }
+    .status-completed { background: #ecfdf5; color: #047857; border: 1px solid #a7f3d0; }
+    .status-active { background: var(--blue-soft); color: var(--blue); border: 1px solid var(--blue-border); }
+    .status-pending { background: var(--amber-soft); color: var(--amber); border: 1px solid var(--amber-border); }
+
+    .chip-list {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.45rem;
+    }
+    .chip, .chip-link {
+      display: inline-block;
+      font-size: 0.82rem;
+      padding: 0.26rem 0.65rem;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--surface-soft);
+      color: var(--ink-secondary);
+      font-weight: 500;
+    }
+    .chip-teal { background: #f0fdfa; border-color: #ccfbf1; color: #115e59; }
+    .chip-blue { background: #eff6ff; border-color: #dbeafe; color: #1e40af; }
+    .chip-amber { background: #fffbeb; border-color: #fde68a; color: #92400e; }
+    .chip-link { color: var(--blue); border-color: var(--blue-border); background: var(--blue-soft); }
+
+    .excerpt {
+      margin: 0.35rem 0 0;
+      padding: 0.65rem 0.9rem;
+      border-left: 3px solid #cbd5e1;
+      background: var(--surface-soft);
+      border-radius: 0 8px 8px 0;
+      font-size: 0.88rem;
+      font-style: italic;
+      color: var(--ink-secondary);
+    }
+
+    .source-list, .gap-list {
+      margin: 0.35rem 0 0;
+      padding-left: 1.1rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.45rem;
+      font-size: 0.88rem;
+    }
+    .src-tag {
+      display: inline-block;
+      font-size: 0.72rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      background: #f1f5f9;
+      color: #475569;
+      padding: 0.1rem 0.45rem;
+      border-radius: 5px;
+      margin-right: 0.3rem;
+    }
+    .src-tag-teal { background: var(--teal-soft); color: var(--teal); }
+    .src-tag-blue { background: var(--blue-soft); color: var(--blue); }
+    .gap-box {
+      background: #fafaf9;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 0.85rem 1rem;
+    }
+    .id-code {
+      font-size: 0.78rem;
+      background: #f1f5f9;
+      padding: 0.08rem 0.35rem;
+      border-radius: 4px;
+      color: var(--ink-secondary);
+    }
+    .muted { color: var(--muted); }
+
+    .info-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 1.25rem 1.4rem;
+      box-shadow: var(--shadow);
+    }
+    .info-card h3 {
+      margin: 0 0 0.75rem;
+      font-size: 1rem;
+    }
+    .info-card p {
+      font-size: 0.9rem;
+      color: var(--ink-secondary);
+      margin: 0 0 0.7rem;
+    }
+    .provenance-box {
+      margin-top: 0.9rem;
+      padding-top: 0.8rem;
+      border-top: 1px solid var(--border);
+      font-size: 0.83rem;
+      color: var(--muted);
+      display: flex;
+      flex-direction: column;
+      gap: 0.25rem;
+    }
+
+    .sources-accordion {
+      margin-top: 1.1rem;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 0.95rem 1.25rem;
+    }
+    .sources-accordion summary {
+      cursor: pointer;
+      font-weight: 600;
+      font-size: 0.92rem;
+      color: var(--ink);
+    }
+
+    .empty-filter-msg {
+      text-align: center;
+      padding: 1.5rem;
+      color: var(--muted);
+      background: var(--surface);
+      border: 1px dashed var(--border);
+      border-radius: var(--radius);
+    }
+
+    footer {
+      margin-top: 2.5rem;
+      padding-top: 1.2rem;
+      border-top: 1px solid var(--border);
+      font-size: 0.82rem;
+      color: var(--muted);
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 0.5rem;
+    }
+
+    @media (max-width: 720px) {
+      .hero { padding: 1.5rem 1.25rem; }
+      .search-box { width: 100%; }
+      .search-box input { width: 100%; }
+      .nav-links { display: none; }
+    }
+    @media print {
+      .topbar, .toolbar { display: none !important; }
+      body { background: #ffffff; }
+      .detail-card, .table-wrap, .info-card { box-shadow: none; break-inside: avoid; }
+    }
+
+    /* Emerald accent styles for ALS Reversals (HealingALS Directory) */
+    .healingals-banner {
+      border-left: 5px solid #047857;
+      background: linear-gradient(135deg, #ecfdf5 0%, #ffffff 100%);
+    }
+    .healingals-banner .section-kicker { color: #047857; }
+    .callout-emerald {
+      background: #ecfdf5;
+      border-left: 4px solid #047857;
+      color: #064e3b;
+    }
+    .badge-emerald {
+      background: #d1fae5;
+      color: #065f46;
+      border: 1px solid #a7f3d0;
+    }
+    .chip-emerald {
+      background: #ecfdf5;
+      color: #065f46;
+      border: 1px solid #a7f3d0;
+    }
+    .chip-small {
+      font-size: 0.72rem;
+      padding: 0.14rem 0.45rem;
+    }
+    .src-tag-emerald {
+      background: #d1fae5;
+      color: #065f46;
+    }
+    .three-col {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 0.9rem;
+    }
+    .col-approach {
+      min-width: 260px;
+      max-width: 480px;
+      line-height: 1.48;
+      font-size: 0.87rem;
+    }
+    .col-themes {
+      min-width: 150px;
+    }
+    a.kpi-card {
+      display: block;
+      text-decoration: none;
+      color: inherit;
+      cursor: pointer;
+      transition: transform 0.16s ease, background 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease;
+    }
+    a.kpi-card:hover, a.kpi-card:focus-visible {
+      transform: translateY(-2px);
+      background: rgba(255, 255, 255, 0.16);
+      border-color: rgba(255, 255, 255, 0.38);
+      box-shadow: 0 8px 20px rgba(0, 0, 0, 0.18);
+      outline: none;
+    }
+    .brand-link {
+      text-decoration: none;
+      color: var(--ink);
+      font-weight: 700;
+      font-size: 0.96rem;
+      white-space: nowrap;
+    }
+    .page-nav {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.35rem;
+      align-items: center;
+    }
+    .page-nav-link {
+      text-decoration: none;
+      color: var(--ink-secondary);
+      font-size: 0.85rem;
+      font-weight: 600;
+      padding: 0.4rem 0.78rem;
+      border-radius: 999px;
+      border: 1px solid transparent;
+      transition: background 0.14s ease, color 0.14s ease, border-color 0.14s ease;
+    }
+    .page-nav-link:hover {
+      background: var(--surface-soft);
+      color: var(--ink);
+      border-color: var(--border);
+    }
+    .page-nav-link.active {
+      background: var(--ink);
+      color: #ffffff;
+      border-color: var(--ink);
+    }
+    .dashboard-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
+      gap: 1.15rem;
+      margin-top: 1.6rem;
+    }
+    .dashboard-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 1.25rem 1.35rem;
+      box-shadow: var(--shadow);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 0.85rem;
+    }
+    .dashboard-card.accent-teal { border-top: 4px solid var(--teal); }
+    .dashboard-card.accent-emerald { border-top: 4px solid #047857; }
+    .dashboard-card.accent-blue { border-top: 4px solid var(--blue); }
+    .dashboard-card.accent-violet { border-top: 4px solid var(--violet); }
+    .dashboard-card h3 {
+      margin: 0.25rem 0 0.45rem;
+      font-size: 1.08rem;
+      color: var(--ink);
+    }
+    .dashboard-card p {
+      margin: 0;
+      font-size: 0.9rem;
+      color: var(--ink-secondary);
+      line-height: 1.5;
+    }
+    .dashboard-list {
+      margin: 0.55rem 0 0;
+      padding-left: 1.15rem;
+      font-size: 0.88rem;
+      color: var(--ink-secondary);
+      line-height: 1.5;
+    }
+    .dashboard-list li { margin-bottom: 0.28rem; }
+    .dashboard-cta {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.35rem;
+      align-self: flex-start;
+      text-decoration: none;
+      font-weight: 600;
+      font-size: 0.86rem;
+      color: var(--blue);
+      padding: 0.42rem 0.82rem;
+      border-radius: 8px;
+      background: var(--blue-soft);
+      border: 1px solid var(--blue-border);
+      transition: background 0.14s ease, transform 0.14s ease;
+    }
+    .dashboard-cta:hover {
+      transform: translateX(2px);
+      background: #dbeafe;
+    }
+    .back-bar {
+      margin-bottom: 1rem;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+      font-size: 0.85rem;
+      color: var(--muted);
+    }
+    .back-bar a {
+      text-decoration: none;
+      color: var(--blue);
+      font-weight: 600;
+    }
+    .back-bar a:hover { text-decoration: underline; }
+  </style>
+</head>
+<body>
+  <nav class="topbar" aria-label="Main navigation">
+    <div class="topbar-inner">
+      <a class="brand-link" href="index.html">ALS-Agent-Team · Research Overview</a>
+      <div class="page-nav" role="navigation" aria-label="Pages">
+        <a class="page-nav-link" href="index.html">Overview</a><a class="page-nav-link" href="causes.html">Causes</a><a class="page-nav-link" href="reversals.html">ALS Reversals</a><a class="page-nav-link" href="treatments.html">Promising Treatments</a><a class="page-nav-link active" href="correlations.html">Correlations</a><a class="page-nav-link" href="transparency.html">Gaps &amp; Sources</a>
+      </div>
+    </div>
+  </nav>
+
+  <main class="container">
+    <div class="back-bar"><a href="index.html">← Back to Overview Dashboard</a><span>Updated 2026-12-24 14:26 UTC</span></div>
+    <section id="correlations" class="domain-section domain-correlations" data-section="correlations">
+      <div class="section-banner correlations-banner">
+        <div>
+          <span class="section-kicker">Correlation Analysis · 3-Source Synthesis</span>
+          <h2>Top-10 Correlations Across ALS Causes, ALS Reversals &amp; Promising Treatments</h2>
+          <p class="section-meta">
+            Report generated: <strong>2026-12-24 12:28:31 UTC</strong> ·
+            Ranked by plausibility (1 to 10) ·
+            Sources: <strong>als_causes.json</strong>, <strong>als_reversals.json</strong> &amp; <strong>promising_treatments.json</strong>
+          </p>
+        </div>
+      </div>
+
+      <div class="callout callout-violet"><strong>Methodology &amp; ranking:</strong> The Correlation Analysis agent cross-references three independent evidence streams: (1) top probable causes &amp; mechanisms of ALS (als_causes), (2) documented individual ALS reversals and recovery approaches from HealingALS.org (als_reversals), and (3) Dr. Richard Bedlack&#x27;s ST.A.R./R.O.A.R./ALSUntangled cohorts and ClinicalTrials.gov studies (promising_treatments), ranking the top 10 links in descending order of mechanistic overlap, convergence across sources, and clinical validation status.</div>
+
+      <div class="toolbar">
+        <div class="filter-group" role="group" aria-label="Filter correlations by certainty level">
+          <button type="button" class="filter-pill active" data-correlation-filter="all">All (10)</button>
+          <button type="button" class="filter-pill" data-correlation-filter="supported">Moderate / Strong (4)</button>
+          <button type="button" class="filter-pill" data-correlation-filter="hypothetical">Hypothetical (3)</button>
+          <button type="button" class="filter-pill" data-correlation-filter="weak">Weak (N=1) (1)</button>
+          <button type="button" class="filter-pill" data-correlation-filter="unknown_refuted">Unknown / Refuted (2)</button>
+        </div>
+        <div class="search-box">
+          <input type="search" id="correlation-search" placeholder="Search by factor, gene, supplement, or study..." aria-label="Search correlations" />
+        </div>
+      </div>
+
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Rank</th>
+              <th>Cause / Factor</th>
+              <th>Intended Effect on Recovery</th>
+              <th>Certainty Tier</th>
+              <th>Plausibility</th>
+            </tr>
+          </thead>
+          <tbody>
+            
+            <tr data-correlation-item data-tier-group="supported" data-search="genetic modification &amp; innate disease resistance (igfbp7 / igf-1 pathway) genetics &amp; endogenous resistance lowering brain igfbp7 expression via a protective genetic variant (rs4242007) or targeted intervention (hmb) may lift inhibition of neuroprotective igf-1 signaling and support motor neuron survival. #1 genetic mutations and hereditary predisposition (score 144.6) healingals lists 65 individuals (few report wgs/genetic testing; 1 explicitly cross-reference st.a.r. case numbers) st.a.r.-2 genetic cohort: igfbp7 variant (n=22 wgs) + nct07589764 (not_yet_recruiting) als causes ranks genetic mechanisms at #1. promising treatments documents from dr. bedlack&#x27;s st.a.r.-2 whole-genome sequencing (n=22 reversals) a replicated association with igfbp7 variant rs4242007 (or=12.0), now translated into the roar-hmb trial (nct07589764). while healingals captures personal lifestyle/integrative narratives (65 individuals), endogenous genetic resistance provides a biological explanation for why only select patients reverse. moderate to strong (replicated gwas association + active r.o.a.r. pilot trial) st.a.r.-2 wgs sample size is small (n=22 reversals) and hmb clinical efficacy has not yet been demonstrated. healingals profiles generally do not include genetic sequencing results." class="">
+              <td class="col-rank"><span class="rank-badge rank-badge-violet">#1</span></td>
+              <td class="col-title"><a href="#correlation-1">Genetic Modification &amp; Innate Disease Resistance (IGFBP7 / IGF-1 Pathway)</a></td>
+              <td class="col-factors">Lowering brain IGFBP7 expression via a protective genetic variant (rs4242007) or targeted intervention (HMB) may lift inhibition of neuroprotective IGF-1 signaling and support motor neuron survival.</td>
+              <td><span class="badge badge-teal">Moderate to strong</span></td>
+              <td class="col-score">
+                <div class="score-wrap">
+                  <span class="score-num">89.8</span>
+                  <div class="score-bar"><div class="score-fill score-fill-violet" style="width:100%"></div></div>
+                </div>
+              </td>
+            </tr>
+            
+            <tr data-correlation-item data-tier-group="supported" data-search="bioavailable curcumin (theracurmin) &amp; anti-inflammatory / antioxidant modulation supplements / neuroinflammation &amp; oxidative stress modulating neuroinflammation, microglial activation, and oxidative stress via bioavailable curcumin (theracurmin) — investigated in r.o.a.r. and frequently paired with anti-inflammatory regimens. oxidative stress &amp; neuroinflammation (als causes) 21/41 documented healingals individuals (e.g., butch machlan, carol jensen, cathy cummins, derek swinnard) r.o.a.r. theracurmin / curcumin als causes identifies oxidative stress/mitochondrial dysfunction and neuroinflammation as core disease drivers. promising treatments links curcumin/theracurmin to both st.a.r.-1 supplement signals and dr. bedlack&#x27;s r.o.a.r. pilot trial (nct04499963). in the healingals directory, 21/41 individuals with documented approaches reported supplement regimens (including 0 specifically mentioning curcumin/turmeric). moderate (mechanistic overlap + completed r.o.a.r. pilot + patient reports; efficacy unconfirmed) full efficacy outcomes of nct04499963 are not itemized in the loaded clinicaltrials summary. healingals individuals typically combined supplements with diet/detox rather than testing curcumin in isolation." class="">
+              <td class="col-rank"><span class="rank-badge rank-badge-violet">#2</span></td>
+              <td class="col-title"><a href="#correlation-2">Bioavailable Curcumin (Theracurmin) &amp; Anti-Inflammatory / Antioxidant Modulation</a></td>
+              <td class="col-factors">Modulating neuroinflammation, microglial activation, and oxidative stress via bioavailable curcumin (Theracurmin) — investigated in R.O.A.R. and frequently paired with anti-inflammatory regimens.</td>
+              <td><span class="badge badge-blue">Moderate</span></td>
+              <td class="col-score">
+                <div class="score-wrap">
+                  <span class="score-num">74.6</span>
+                  <div class="score-bar"><div class="score-fill score-fill-violet" style="width:83%"></div></div>
+                </div>
+              </td>
+            </tr>
+            
+            <tr data-correlation-item data-tier-group="supported" data-search="targeted nutrition, clean diet &amp; multi-supplement regimens nutrition &amp; supplements supporting mitochondrial energy metabolism, reducing systemic inflammation, and correcting micronutrient deficiencies through clean/organic/ketogenic diets and targeted supplements. #3 oxidative stress and mitochondrial dysfunction (score 42.6) 19/41 documented healingals individuals (e.g., butch machlan, carol jensen, cathy cummins, derek swinnard) st.a.r.-1 cohort: supplements &amp; off-label treatments (n=36) (n=36) healingals shows that nutrition/diet (19 individuals) and supplements (21 individuals) are among the most frequently reported pillars in documented reversal stories. promising treatments corroborates this statistically through dr. bedlack&#x27;s st.a.r.-1 cohort (n=36), which found als reversals were significantly more likely to take specific supplements (e.g., curcumin, glutathione, vitamin d, fish oil, coq10) compared to typical als controls. als causes connects these pathways to mitochondrial and oxidative stress. moderate (high convergence in healingals + st.a.r.-1 cohort; confounding by multi-agent use) st.a.r.-1 is observational and cannot separate supplement effects from confounders or spontaneous recovery. healingals profiles rarely report standardized dosages or biomarkers." class="">
+              <td class="col-rank"><span class="rank-badge rank-badge-violet">#3</span></td>
+              <td class="col-title"><a href="#correlation-3">Targeted Nutrition, Clean Diet &amp; Multi-Supplement Regimens</a></td>
+              <td class="col-factors">Supporting mitochondrial energy metabolism, reducing systemic inflammation, and correcting micronutrient deficiencies through clean/organic/ketogenic diets and targeted supplements.</td>
+              <td><span class="badge badge-blue">Moderate</span></td>
+              <td class="col-score">
+                <div class="score-wrap">
+                  <span class="score-num">71.8</span>
+                  <div class="score-bar"><div class="score-fill score-fill-violet" style="width:80%"></div></div>
+                </div>
+              </td>
+            </tr>
+            
+            <tr data-correlation-item data-tier-group="supported" data-search="environmental toxin reduction, detoxification &amp; dental amalgam removal environmental factors &amp; detoxification reducing ongoing neurotoxic burden (heavy metals/mercury, pesticides, mold/mycotoxins) to remove environmental triggers contributing to motor neuron degeneration. #2 environmental factors and toxic exposures (score 45.6) 15/41 documented healingals individuals (e.g., carol jensen, carol jensen, cathy cummins, derek swinnard) starlite cohort: environmental exposures (n=25) (n=25) als causes links environmental neurotoxins (heavy metals, pesticides, military/occupational exposures) to als risk. healingals shows strong patient-level convergence: 15/41 individuals with known approaches specifically reported detoxification protocols, heavy-metal chelation, mold remediation, or amalgam filling removal. promising treatments confirms via dr. bedlack&#x27;s starlite study (n=25) that environmental exposure differences between als reversals and typical als controls are actively investigated. moderate (convergent across all 3 sources; observational, not clinically proven) starlite is an observational case-control study and cannot prove causal toxin elimination. healingals detoxification protocols vary widely per person and lack controlled clinical trials." class="">
+              <td class="col-rank"><span class="rank-badge rank-badge-violet">#4</span></td>
+              <td class="col-title"><a href="#correlation-4">Environmental Toxin Reduction, Detoxification &amp; Dental Amalgam Removal</a></td>
+              <td class="col-factors">Reducing ongoing neurotoxic burden (heavy metals/mercury, pesticides, mold/mycotoxins) to remove environmental triggers contributing to motor neuron degeneration.</td>
+              <td><span class="badge badge-blue">Moderate</span></td>
+              <td class="col-score">
+                <div class="score-wrap">
+                  <span class="score-num">67.0</span>
+                  <div class="score-bar"><div class="score-fill score-fill-violet" style="width:75%"></div></div>
+                </div>
+              </td>
+            </tr>
+            
+            <tr data-correlation-item data-tier-group="hypothetical" data-search="integrative, off-label &amp; alternative clinical modalities (functional medicine, ozone, etc.) integrative &amp; off-label therapies combining functional medicine diagnostics, off-label compounds, or alternative clinical modalities to address multiple suspected biological pathways simultaneously. #5 protein aggregation and impaired protein clearance (e.g., tdp-43) &amp; #3 oxidative stress and mitochondrial dysfunction 24/41 documented healingals individuals (e.g., ben johnson, carol jensen, carol jensen, cathy cummins) st.a.r.-1 cohort: supplements &amp; off-label treatments (n=36) + alsuntangled evaluations in healingals, 24/41 documented individuals pursued integrative, functional, or alternative modalities (e.g., naturopathy, ozone, hyperbaric oxygen, acupuncture, or holistic protocols). promising treatments tracks systematic alsuntangled reviews of such alternative therapies to evaluate plausibility, safety, and case verification. hypothetical to weak (heterogeneous protocols; alsuntangled grades vary widely) modalities grouped under &#x27;integrative/alternative&#x27; are highly heterogeneous and rarely standardized. safety, cost, and lack of controlled efficacy data must be weighed carefully (per alsuntangled reviews)." class="">
+              <td class="col-rank"><span class="rank-badge rank-badge-violet">#5</span></td>
+              <td class="col-title"><a href="#correlation-5">Integrative, Off-Label &amp; Alternative Clinical Modalities (Functional Medicine, Ozone, etc.)</a></td>
+              <td class="col-factors">Combining functional medicine diagnostics, off-label compounds, or alternative clinical modalities to address multiple suspected biological pathways simultaneously.</td>
+              <td><span class="badge badge-violet">Hypothetical</span></td>
+              <td class="col-score">
+                <div class="score-wrap">
+                  <span class="score-num">48.9</span>
+                  <div class="score-bar"><div class="score-fill score-fill-violet" style="width:54%"></div></div>
+                </div>
+              </td>
+            </tr>
+            
+            <tr data-correlation-item data-tier-group="hypothetical" data-search="underlying infections (lyme / coinfections), immune modulation &amp; als mimickers immune response / infections &amp; mimickers treating an underlying infectious, autoimmune, or inflammatory condition that either triggers neuroinflammation or mimics clinical als, leading to sustained neurological recovery. neuroinflammation &amp; immune dysregulation (als causes) 5/41 documented healingals individuals (e.g., carol jensen, derek swinnard, mark manchester, stephen sherry) dr. bedlack&#x27;s 4 st.a.r. hypotheses explicitly include &#x27;als mimicker&#x27; and &#x27;immune/endogenous response&#x27; als causes highlights neuroinflammation and immune dysregulation as major disease mechanisms. in healingals, 5/41 individuals with known approaches specifically mentioned addressing lyme disease, coinfections, parasites, or chronic infections. promising treatments notes that dr. bedlack&#x27;s st.a.r. framework explicitly investigates undiagnosed als mimickers and immune-mediated recovery mechanisms. hypothetical to moderate (biologically plausible; hard to verify retrospectively) distinguishing a true als reversal from a treatable als mimicker requires longitudinal emg and diagnostic verification. laboratory confirmation of lyme/coinfections is not independently audited in healingals summaries." class="">
+              <td class="col-rank"><span class="rank-badge rank-badge-violet">#6</span></td>
+              <td class="col-title"><a href="#correlation-6">Underlying Infections (Lyme / Coinfections), Immune Modulation &amp; ALS Mimickers</a></td>
+              <td class="col-factors">Treating an underlying infectious, autoimmune, or inflammatory condition that either triggers neuroinflammation or mimics clinical ALS, leading to sustained neurological recovery.</td>
+              <td><span class="badge badge-violet">Hypothetical</span></td>
+              <td class="col-score">
+                <div class="score-wrap">
+                  <span class="score-num">48.0</span>
+                  <div class="score-bar"><div class="score-fill score-fill-violet" style="width:53%"></div></div>
+                </div>
+              </td>
+            </tr>
+            
+            <tr data-correlation-item data-tier-group="hypothetical" data-search="mind-body, emotional healing, stress reduction &amp; spiritual approaches psychoneuroimmunology &amp; lifestyle reducing chronic physiological stress and autonomic dysregulation, potentially modulating neuroinflammatory signaling and resilience alongside other lifestyle changes. neuroinflammation &amp; lifestyle modifiers (als causes) 26/41 documented healingals individuals (e.g., antonia raco, ben johnson, butch machlan, carol jensen) not yet tested in a dedicated r.o.a.r. randomized clinical trial (observed qualitatively in reversal interviews) across healingals, 26/41 individuals with documented approaches explicitly emphasized deep introspection, emotional/trauma work, positive mental attitude (pma), meditation, or spiritual faith as central to their recovery. while als causes links chronic inflammation to disease progression, promising treatments currently contains no prospective clinical trials isolating mind-body interventions in als. hypothetical (very frequent in healingals stories; no controlled als clinical trials) self-reported mind-body benefits are subject to survivorship bias and nearly always co-occur with other changes. no r.o.a.r. or clinicaltrials.gov efficacy data exists for mind-body protocols as standalone als therapy." class="">
+              <td class="col-rank"><span class="rank-badge rank-badge-violet">#7</span></td>
+              <td class="col-title"><a href="#correlation-7">Mind-Body, Emotional Healing, Stress Reduction &amp; Spiritual Approaches</a></td>
+              <td class="col-factors">Reducing chronic physiological stress and autonomic dysregulation, potentially modulating neuroinflammatory signaling and resilience alongside other lifestyle changes.</td>
+              <td><span class="badge badge-violet">Hypothetical</span></td>
+              <td class="col-score">
+                <div class="score-wrap">
+                  <span class="score-num">43.0</span>
+                  <div class="score-bar"><div class="score-fill score-fill-violet" style="width:48%"></div></div>
+                </div>
+              </td>
+            </tr>
+            
+            <tr data-correlation-item data-tier-group="weak" data-search="astaxanthin &amp; targeted carotenoid antioxidants (alsuntangled #69) supplements / oxidative stress (n=1) potent antioxidant and anti-inflammatory protection against motor neuron oxidative stress (used within a multi-agent alternative cocktail). #3 oxidative stress and mitochondrial dysfunction (score 42.6) 17/41 documented healingals individuals (e.g., carol jensen, cathy cummins, derek swinnard, eric edney) publicly documented case (alsuntangled # 69: astaxanthin) als causes confirms oxidative stress as a core mechanism. promising treatments documents via alsuntangled #69 one verified als reversal in a patient taking an alternative cocktail that included astaxanthin, though no als-specific clinical trials exist. weak (single n=1 case within combination therapy; no als clinical trials) only 1 verified case (n=1), taken as part of an unseparated multi-agent cocktail. no als-specific preclinical or clinical trials of astaxanthin have been conducted." class="">
+              <td class="col-rank"><span class="rank-badge rank-badge-violet">#8</span></td>
+              <td class="col-title"><a href="#correlation-8">Astaxanthin &amp; Targeted Carotenoid Antioxidants (ALSUntangled #69)</a></td>
+              <td class="col-factors">Potent antioxidant and anti-inflammatory protection against motor neuron oxidative stress (used within a multi-agent alternative cocktail).</td>
+              <td><span class="badge badge-neutral">Weak (N=1)</span></td>
+              <td class="col-score">
+                <div class="score-wrap">
+                  <span class="score-num">27.0</span>
+                  <div class="score-bar"><div class="score-fill score-fill-violet" style="width:30%"></div></div>
+                </div>
+              </td>
+            </tr>
+            
+            <tr data-correlation-item data-tier-group="unknown_refuted" data-search="unknown / non-public individual recovery factors (healingals unknowns &amp; hipaa dossiers) not publicly specified / data gaps varies per individual: may include unpublished clinical interventions, spontaneous endogenous resistance, or undocumented factors not disclosed publicly. unknown etiology of the majority of sporadic als cases (als causes disclaimer) 24/65 healingals individuals currently have &#x27;unknown — not found on public web sources&#x27; other individual dossiers in primary registry — duke/st.a.r. database (total registered: 66) both reversal sources contain substantial public data gaps: in healingals, 24 of 65 listed individuals lack a publicly verifiable recovery approach; in dr. bedlack&#x27;s duke/st.a.r. registry (66 confirmed reversals), individual patient dossiers remain non-public under hipaa. unknown / not publicly specified (privacy protections &amp; missing public profiles) 24 healingals individuals have no publicly available recovery approach on their profile or web search. individual dossiers in duke/st.a.r. (n=66) are hipaa-protected and cannot be audited individually. healingals counts and duke st.a.r. counts overlap and must never be added together." class="row-unspecified">
+              <td class="col-rank"><span class="rank-badge rank-badge-violet">#9</span></td>
+              <td class="col-title"><a href="#correlation-9">Unknown / Non-Public Individual Recovery Factors (HealingALS Unknowns &amp; HIPAA Dossiers)</a></td>
+              <td class="col-factors">Varies per individual: may include unpublished clinical interventions, spontaneous endogenous resistance, or undocumented factors not disclosed publicly.</td>
+              <td><span class="badge badge-amber">Unknown / Privacy</span></td>
+              <td class="col-score">
+                <div class="score-wrap">
+                  <span class="score-num">15.0</span>
+                  <div class="score-bar"><div class="score-fill score-fill-violet" style="width:17%"></div></div>
+                </div>
+              </td>
+            </tr>
+            
+            <tr data-correlation-item data-tier-group="unknown_refuted" data-search="lunasin (soy peptide / histone acetylation) — no demonstrated clinical effect supplements / clinically refuted alleged als slowing or reversal via epigenetic histone acetylation based on a single publicized case — refuted in prospective clinical testing. no direct match with the top-5 probable causes in als causes (als_causes.json) not a recurring pillar in healingals directory (isolated historical claim) publicly documented case: lunasin (soy peptide) — tested in r.o.a.r. + nct02709330 (completed) although a single publicized reversal was associated with lunasin, dr. bedlack&#x27;s prospective 12-month r.o.a.r. trial (nct02709330 / pmid:30663902, promising treatments) demonstrated that lunasin improved neither histone acetylation nor als progression. it also lacks support in als causes. refuted / negative clinical evidence (r.o.a.r. trial showed no effect) prospective clinical testing (nct02709330, completed) refuted a replicable effect on als progression. demonstrates why anecdotal reversal associations require controlled clinical verification." class="row-refuted">
+              <td class="col-rank"><span class="rank-badge rank-badge-violet">#10</span></td>
+              <td class="col-title"><a href="#correlation-10">Lunasin (Soy Peptide / Histone Acetylation) — No Demonstrated Clinical Effect</a></td>
+              <td class="col-factors">Alleged ALS slowing or reversal via epigenetic histone acetylation based on a single publicized case — refuted in prospective clinical testing.</td>
+              <td><span class="badge badge-rose">Refuted (negative)</span></td>
+              <td class="col-score">
+                <div class="score-wrap">
+                  <span class="score-num">8.0</span>
+                  <div class="score-bar"><div class="score-fill score-fill-violet" style="width:9%"></div></div>
+                </div>
+              </td>
+            </tr>
+            
+          </tbody>
+        </table>
+      </div>
+
+      <div class="cards-grid" id="correlations-cards">
+        
+    <article id="correlation-1" class="detail-card card-correlation" data-correlation-item
+             data-tier-group="supported" data-search="genetic modification &amp; innate disease resistance (igfbp7 / igf-1 pathway) genetics &amp; endogenous resistance lowering brain igfbp7 expression via a protective genetic variant (rs4242007) or targeted intervention (hmb) may lift inhibition of neuroprotective igf-1 signaling and support motor neuron survival. #1 genetic mutations and hereditary predisposition (score 144.6) healingals lists 65 individuals (few report wgs/genetic testing; 1 explicitly cross-reference st.a.r. case numbers) st.a.r.-2 genetic cohort: igfbp7 variant (n=22 wgs) + nct07589764 (not_yet_recruiting) als causes ranks genetic mechanisms at #1. promising treatments documents from dr. bedlack&#x27;s st.a.r.-2 whole-genome sequencing (n=22 reversals) a replicated association with igfbp7 variant rs4242007 (or=12.0), now translated into the roar-hmb trial (nct07589764). while healingals captures personal lifestyle/integrative narratives (65 individuals), endogenous genetic resistance provides a biological explanation for why only select patients reverse. moderate to strong (replicated gwas association + active r.o.a.r. pilot trial) st.a.r.-2 wgs sample size is small (n=22 reversals) and hmb clinical efficacy has not yet been demonstrated. healingals profiles generally do not include genetic sequencing results.">
+      <header class="card-header">
+        <div class="card-title-row">
+          <span class="rank-badge rank-badge-violet">#1</span>
+          <h3>Genetic Modification &amp; Innate Disease Resistance (IGFBP7 / IGF-1 Pathway)</h3>
+        </div>
+        <div class="badge-row">
+          <span class="badge badge-teal">Moderate to strong</span>
+          <span class="badge badge-violet">Genetics &amp; Endogenous Resistance</span>
+          <span class="badge badge-outline">Plausibility 89.8 / 100</span>
+        </div>
+      </header>
+
+      <div class="card-body">
+        <div class="three-col">
+          <div class="card-block">
+            <h4>1. Linked ALS Cause</h4>
+            <p>#1 Genetic Mutations and Hereditary Predisposition (score 144.6)</p>
+          </div>
+          <div class="card-block">
+            <h4>2. Linked ALS Reversals (HealingALS)</h4>
+            <p>HealingALS lists 65 individuals (few report WGS/genetic testing; 1 explicitly cross-reference ST.A.R. case numbers)</p>
+          </div>
+          <div class="card-block">
+            <h4>3. Linked Promising Treatments (Bedlack)</h4>
+            <p>ST.A.R.-2 Genetic Cohort: IGFBP7 Variant (n=22 WGS) + NCT07589764 (NOT_YET_RECRUITING)</p>
+          </div>
+        </div>
+
+        <div class="card-block">
+          <h4>Intended Effect on Recovery (Reversal)</h4>
+          <p>Lowering brain IGFBP7 expression via a protective genetic variant (rs4242007) or targeted intervention (HMB) may lift inhibition of neuroprotective IGF-1 signaling and support motor neuron survival.</p>
+        </div>
+
+        <div class="card-block">
+          <h4>3-Source Substantiation</h4>
+          <p>ALS Causes ranks genetic mechanisms at #1. Promising Treatments documents from Dr. Bedlack&#x27;s ST.A.R.-2 whole-genome sequencing (n=22 reversals) a replicated association with IGFBP7 variant rs4242007 (OR=12.0), now translated into the ROAR-HMB trial (NCT07589764). While HealingALS captures personal lifestyle/integrative narratives (65 individuals), endogenous genetic resistance provides a biological explanation for why only select patients reverse.</p>
+        </div>
+
+        <div class="card-block gap-box">
+          <h4>Evidence Level &amp; Missing / Hypothetical Data (Moderate to strong (replicated GWAS association + active R.O.A.R. pilot trial))</h4>
+          <ul class="gap-list"><li>ST.A.R.-2 WGS sample size is small (n=22 reversals) and HMB clinical efficacy has not yet been demonstrated.</li><li>HealingALS profiles generally do not include genetic sequencing results.</li></ul>
+        </div>
+
+        <div class="card-block">
+          <h4>Verified Sources</h4>
+          <ul class="source-list"><li><span class="src-tag src-tag-blue">Promising Treatments (Bedlack)</span> <a href="https://pubmed.ncbi.nlm.nih.gov/39079071/" target="_blank" rel="noopener noreferrer">Genetic Associations With an Amyotrophic Lateral Sclerosis Reversal Phenotype</a><span class="muted"> (2024)</span> <code class="id-code">PMID:39079071</code></li><li><span class="src-tag src-tag-blue">Promising Treatments (Bedlack)</span> <a href="https://pubmed.ncbi.nlm.nih.gov/40944442/" target="_blank" rel="noopener noreferrer">Examining IGFBP7 as a potential therapeutic target in people with ALS</a><span class="muted"> (2026)</span> <code class="id-code">PMID:40944442</code></li><li><span class="src-tag src-tag-blue">Promising Treatments (Bedlack)</span> <a href="https://pubmed.ncbi.nlm.nih.gov/40772638/" target="_blank" rel="noopener noreferrer">Genetics of ALS - genes and modifier</a><span class="muted"> (2025)</span> <code class="id-code">PMID:40772638</code></li><li><span class="src-tag src-tag-blue">Promising Treatments (Bedlack)</span> <a href="https://clinicaltrials.gov/study/NCT07589764" target="_blank" rel="noopener noreferrer">NCT07589764: Pilot Trial Utilizing β-hydroxy-β-methylbutyrate to Lower IGFBP7 Levels in People With ALS</a><span class="muted"></span> <code class="id-code">NCT07589764</code></li><li><span class="src-tag src-tag-blue">Promising Treatments (Bedlack)</span> <a href="https://clinicaltrials.gov/study/NCT03464903" target="_blank" rel="noopener noreferrer">NCT03464903: Study of ALS Reversals 2: Genetic Analyses</a><span class="muted"></span> <code class="id-code">NCT03464903</code></li><li><span class="src-tag src-tag-teal">ALS Causes</span> <a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC5916786/" target="_blank" rel="noopener noreferrer">Genetic causes of amyotrophic lateral sclerosis: new genetic ...</a><span class="muted"></span></li><li><span class="src-tag src-tag-teal">ALS Causes</span> <a href="https://pubmed.ncbi.nlm.nih.gov/37024676/" target="_blank" rel="noopener noreferrer">Amyotrophic lateral sclerosis: translating genetic discoveries into therapies</a><span class="muted"> (2023)</span></li></ul>
+        </div>
+      </div>
+    </article>
+    
+    <article id="correlation-2" class="detail-card card-correlation" data-correlation-item
+             data-tier-group="supported" data-search="bioavailable curcumin (theracurmin) &amp; anti-inflammatory / antioxidant modulation supplements / neuroinflammation &amp; oxidative stress modulating neuroinflammation, microglial activation, and oxidative stress via bioavailable curcumin (theracurmin) — investigated in r.o.a.r. and frequently paired with anti-inflammatory regimens. oxidative stress &amp; neuroinflammation (als causes) 21/41 documented healingals individuals (e.g., butch machlan, carol jensen, cathy cummins, derek swinnard) r.o.a.r. theracurmin / curcumin als causes identifies oxidative stress/mitochondrial dysfunction and neuroinflammation as core disease drivers. promising treatments links curcumin/theracurmin to both st.a.r.-1 supplement signals and dr. bedlack&#x27;s r.o.a.r. pilot trial (nct04499963). in the healingals directory, 21/41 individuals with documented approaches reported supplement regimens (including 0 specifically mentioning curcumin/turmeric). moderate (mechanistic overlap + completed r.o.a.r. pilot + patient reports; efficacy unconfirmed) full efficacy outcomes of nct04499963 are not itemized in the loaded clinicaltrials summary. healingals individuals typically combined supplements with diet/detox rather than testing curcumin in isolation.">
+      <header class="card-header">
+        <div class="card-title-row">
+          <span class="rank-badge rank-badge-violet">#2</span>
+          <h3>Bioavailable Curcumin (Theracurmin) &amp; Anti-Inflammatory / Antioxidant Modulation</h3>
+        </div>
+        <div class="badge-row">
+          <span class="badge badge-blue">Moderate</span>
+          <span class="badge badge-violet">Supplements / Neuroinflammation &amp; Oxidative Stress</span>
+          <span class="badge badge-outline">Plausibility 74.6 / 100</span>
+        </div>
+      </header>
+
+      <div class="card-body">
+        <div class="three-col">
+          <div class="card-block">
+            <h4>1. Linked ALS Cause</h4>
+            <p>Oxidative Stress &amp; Neuroinflammation (ALS Causes)</p>
+          </div>
+          <div class="card-block">
+            <h4>2. Linked ALS Reversals (HealingALS)</h4>
+            <p>21/41 documented HealingALS individuals (e.g., Butch Machlan, Carol Jensen, Cathy Cummins, Derek Swinnard)</p>
+          </div>
+          <div class="card-block">
+            <h4>3. Linked Promising Treatments (Bedlack)</h4>
+            <p>R.O.A.R. Theracurmin / Curcumin</p>
+          </div>
+        </div>
+
+        <div class="card-block">
+          <h4>Intended Effect on Recovery (Reversal)</h4>
+          <p>Modulating neuroinflammation, microglial activation, and oxidative stress via bioavailable curcumin (Theracurmin) — investigated in R.O.A.R. and frequently paired with anti-inflammatory regimens.</p>
+        </div>
+
+        <div class="card-block">
+          <h4>3-Source Substantiation</h4>
+          <p>ALS Causes identifies oxidative stress/mitochondrial dysfunction and neuroinflammation as core disease drivers. Promising Treatments links curcumin/Theracurmin to both ST.A.R.-1 supplement signals and Dr. Bedlack&#x27;s R.O.A.R. pilot trial (NCT04499963). In the HealingALS directory, 21/41 individuals with documented approaches reported supplement regimens (including 0 specifically mentioning curcumin/turmeric).</p>
+        </div>
+
+        <div class="card-block gap-box">
+          <h4>Evidence Level &amp; Missing / Hypothetical Data (Moderate (mechanistic overlap + completed R.O.A.R. pilot + patient reports; efficacy unconfirmed))</h4>
+          <ul class="gap-list"><li>Full efficacy outcomes of NCT04499963 are not itemized in the loaded ClinicalTrials summary.</li><li>HealingALS individuals typically combined supplements with diet/detox rather than testing curcumin in isolation.</li></ul>
+        </div>
+
+        <div class="card-block">
+          <h4>Verified Sources</h4>
+          <ul class="source-list"><li><span class="src-tag src-tag-blue">Promising Treatments (Bedlack)</span> <a href="https://pubmed.ncbi.nlm.nih.gov/29607695/" target="_blank" rel="noopener noreferrer">&quot;ALS reversals&quot;: demographics, disease characteristics, treatments, and co-morbidities</a><span class="muted"> (2018)</span> <code class="id-code">PMID:29607695</code></li><li><span class="src-tag src-tag-blue">Promising Treatments (Bedlack)</span> <a href="https://alsreversals.com/st-a-r-program/" target="_blank" rel="noopener noreferrer">ST.A.R. Program - ALS Reversals</a><span class="muted"></span></li><li><span class="src-tag src-tag-blue">Promising Treatments (Bedlack)</span> <a href="https://pubmed.ncbi.nlm.nih.gov/29493344/" target="_blank" rel="noopener noreferrer">ALSUntangled 44: curcumin</a><span class="muted"> (2018)</span> <code class="id-code">PMID:29493344</code></li><li><span class="src-tag src-tag-blue">Promising Treatments (Bedlack)</span> <a href="https://clinicaltrials.gov/study/NCT04499963" target="_blank" rel="noopener noreferrer">NCT04499963: Trial of Theracurmin for Patients With Amyotrophic Lateral Sclerosis (ALS)</a><span class="muted"></span> <code class="id-code">NCT04499963</code></li><li><span class="src-tag src-tag-emerald">ALS Reversals (HealingALS)</span> <a href="https://healingals.org/alsreversals/butch-machlan/" target="_blank" rel="noopener noreferrer">HealingALS — Butch Machlan (Full ALS Reversal)</a><span class="muted"></span></li><li><span class="src-tag src-tag-emerald">ALS Reversals (HealingALS)</span> <a href="https://healingals.org/alsreversals/carol-jensen/" target="_blank" rel="noopener noreferrer">HealingALS — Carol Jensen (Full ALS Reversal)</a><span class="muted"></span></li><li><span class="src-tag src-tag-teal">ALS Causes</span> <a href="https://pubmed.ncbi.nlm.nih.gov/30879475/" target="_blank" rel="noopener noreferrer">Amyotrophic lateral sclerosis</a><span class="muted"> (2019)</span></li><li><span class="src-tag src-tag-teal">ALS Causes</span> <a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC3141115/" target="_blank" rel="noopener noreferrer">Amyotrophic lateral sclerosis: one or multiple causes? - PMC</a><span class="muted"></span></li></ul>
+        </div>
+      </div>
+    </article>
+    
+    <article id="correlation-3" class="detail-card card-correlation" data-correlation-item
+             data-tier-group="supported" data-search="targeted nutrition, clean diet &amp; multi-supplement regimens nutrition &amp; supplements supporting mitochondrial energy metabolism, reducing systemic inflammation, and correcting micronutrient deficiencies through clean/organic/ketogenic diets and targeted supplements. #3 oxidative stress and mitochondrial dysfunction (score 42.6) 19/41 documented healingals individuals (e.g., butch machlan, carol jensen, cathy cummins, derek swinnard) st.a.r.-1 cohort: supplements &amp; off-label treatments (n=36) (n=36) healingals shows that nutrition/diet (19 individuals) and supplements (21 individuals) are among the most frequently reported pillars in documented reversal stories. promising treatments corroborates this statistically through dr. bedlack&#x27;s st.a.r.-1 cohort (n=36), which found als reversals were significantly more likely to take specific supplements (e.g., curcumin, glutathione, vitamin d, fish oil, coq10) compared to typical als controls. als causes connects these pathways to mitochondrial and oxidative stress. moderate (high convergence in healingals + st.a.r.-1 cohort; confounding by multi-agent use) st.a.r.-1 is observational and cannot separate supplement effects from confounders or spontaneous recovery. healingals profiles rarely report standardized dosages or biomarkers.">
+      <header class="card-header">
+        <div class="card-title-row">
+          <span class="rank-badge rank-badge-violet">#3</span>
+          <h3>Targeted Nutrition, Clean Diet &amp; Multi-Supplement Regimens</h3>
+        </div>
+        <div class="badge-row">
+          <span class="badge badge-blue">Moderate</span>
+          <span class="badge badge-violet">Nutrition &amp; Supplements</span>
+          <span class="badge badge-outline">Plausibility 71.8 / 100</span>
+        </div>
+      </header>
+
+      <div class="card-body">
+        <div class="three-col">
+          <div class="card-block">
+            <h4>1. Linked ALS Cause</h4>
+            <p>#3 Oxidative Stress and Mitochondrial Dysfunction (score 42.6)</p>
+          </div>
+          <div class="card-block">
+            <h4>2. Linked ALS Reversals (HealingALS)</h4>
+            <p>19/41 documented HealingALS individuals (e.g., Butch Machlan, Carol Jensen, Cathy Cummins, Derek Swinnard)</p>
+          </div>
+          <div class="card-block">
+            <h4>3. Linked Promising Treatments (Bedlack)</h4>
+            <p>ST.A.R.-1 Cohort: Supplements &amp; Off-Label Treatments (n=36) (n=36)</p>
+          </div>
+        </div>
+
+        <div class="card-block">
+          <h4>Intended Effect on Recovery (Reversal)</h4>
+          <p>Supporting mitochondrial energy metabolism, reducing systemic inflammation, and correcting micronutrient deficiencies through clean/organic/ketogenic diets and targeted supplements.</p>
+        </div>
+
+        <div class="card-block">
+          <h4>3-Source Substantiation</h4>
+          <p>HealingALS shows that nutrition/diet (19 individuals) and supplements (21 individuals) are among the most frequently reported pillars in documented reversal stories. Promising Treatments corroborates this statistically through Dr. Bedlack&#x27;s ST.A.R.-1 cohort (n=36), which found ALS reversals were significantly more likely to take specific supplements (e.g., curcumin, glutathione, vitamin D, fish oil, CoQ10) compared to typical ALS controls. ALS Causes connects these pathways to mitochondrial and oxidative stress.</p>
+        </div>
+
+        <div class="card-block gap-box">
+          <h4>Evidence Level &amp; Missing / Hypothetical Data (Moderate (high convergence in HealingALS + ST.A.R.-1 cohort; confounding by multi-agent use))</h4>
+          <ul class="gap-list"><li>ST.A.R.-1 is observational and cannot separate supplement effects from confounders or spontaneous recovery.</li><li>HealingALS profiles rarely report standardized dosages or biomarkers.</li></ul>
+        </div>
+
+        <div class="card-block">
+          <h4>Verified Sources</h4>
+          <ul class="source-list"><li><span class="src-tag src-tag-blue">Promising Treatments (Bedlack)</span> <a href="https://pubmed.ncbi.nlm.nih.gov/29607695/" target="_blank" rel="noopener noreferrer">&quot;ALS reversals&quot;: demographics, disease characteristics, treatments, and co-morbidities</a><span class="muted"> (2018)</span> <code class="id-code">PMID:29607695</code></li><li><span class="src-tag src-tag-blue">Promising Treatments (Bedlack)</span> <a href="https://alsreversals.com/st-a-r-program/" target="_blank" rel="noopener noreferrer">ST.A.R. Program - ALS Reversals</a><span class="muted"></span></li><li><span class="src-tag src-tag-blue">Promising Treatments (Bedlack)</span> <a href="https://pubmed.ncbi.nlm.nih.gov/29493344/" target="_blank" rel="noopener noreferrer">ALSUntangled 44: curcumin</a><span class="muted"> (2018)</span> <code class="id-code">PMID:29493344</code></li><li><span class="src-tag src-tag-blue">Promising Treatments (Bedlack)</span> <a href="https://clinicaltrials.gov/study/NCT03464903" target="_blank" rel="noopener noreferrer">NCT03464903: Study of ALS Reversals 2: Genetic Analyses</a><span class="muted"></span> <code class="id-code">NCT03464903</code></li><li><span class="src-tag src-tag-emerald">ALS Reversals (HealingALS)</span> <a href="https://healingals.org/alsreversals/butch-machlan/" target="_blank" rel="noopener noreferrer">HealingALS — Butch Machlan (Full ALS Reversal)</a><span class="muted"></span></li><li><span class="src-tag src-tag-emerald">ALS Reversals (HealingALS)</span> <a href="https://healingals.org/alsreversals/carol-jensen/" target="_blank" rel="noopener noreferrer">HealingALS — Carol Jensen (Full ALS Reversal)</a><span class="muted"></span></li><li><span class="src-tag src-tag-teal">ALS Causes</span> <a href="https://pubmed.ncbi.nlm.nih.gov/30879475/" target="_blank" rel="noopener noreferrer">Amyotrophic lateral sclerosis</a><span class="muted"> (2019)</span></li><li><span class="src-tag src-tag-teal">ALS Causes</span> <a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC3141115/" target="_blank" rel="noopener noreferrer">Amyotrophic lateral sclerosis: one or multiple causes? - PMC</a><span class="muted"></span></li></ul>
+        </div>
+      </div>
+    </article>
+    
+    <article id="correlation-4" class="detail-card card-correlation" data-correlation-item
+             data-tier-group="supported" data-search="environmental toxin reduction, detoxification &amp; dental amalgam removal environmental factors &amp; detoxification reducing ongoing neurotoxic burden (heavy metals/mercury, pesticides, mold/mycotoxins) to remove environmental triggers contributing to motor neuron degeneration. #2 environmental factors and toxic exposures (score 45.6) 15/41 documented healingals individuals (e.g., carol jensen, carol jensen, cathy cummins, derek swinnard) starlite cohort: environmental exposures (n=25) (n=25) als causes links environmental neurotoxins (heavy metals, pesticides, military/occupational exposures) to als risk. healingals shows strong patient-level convergence: 15/41 individuals with known approaches specifically reported detoxification protocols, heavy-metal chelation, mold remediation, or amalgam filling removal. promising treatments confirms via dr. bedlack&#x27;s starlite study (n=25) that environmental exposure differences between als reversals and typical als controls are actively investigated. moderate (convergent across all 3 sources; observational, not clinically proven) starlite is an observational case-control study and cannot prove causal toxin elimination. healingals detoxification protocols vary widely per person and lack controlled clinical trials.">
+      <header class="card-header">
+        <div class="card-title-row">
+          <span class="rank-badge rank-badge-violet">#4</span>
+          <h3>Environmental Toxin Reduction, Detoxification &amp; Dental Amalgam Removal</h3>
+        </div>
+        <div class="badge-row">
+          <span class="badge badge-blue">Moderate</span>
+          <span class="badge badge-violet">Environmental Factors &amp; Detoxification</span>
+          <span class="badge badge-outline">Plausibility 67.0 / 100</span>
+        </div>
+      </header>
+
+      <div class="card-body">
+        <div class="three-col">
+          <div class="card-block">
+            <h4>1. Linked ALS Cause</h4>
+            <p>#2 Environmental Factors and Toxic Exposures (score 45.6)</p>
+          </div>
+          <div class="card-block">
+            <h4>2. Linked ALS Reversals (HealingALS)</h4>
+            <p>15/41 documented HealingALS individuals (e.g., Carol Jensen, Carol Jensen, Cathy Cummins, Derek Swinnard)</p>
+          </div>
+          <div class="card-block">
+            <h4>3. Linked Promising Treatments (Bedlack)</h4>
+            <p>StARLiTE Cohort: Environmental Exposures (n=25) (n=25)</p>
+          </div>
+        </div>
+
+        <div class="card-block">
+          <h4>Intended Effect on Recovery (Reversal)</h4>
+          <p>Reducing ongoing neurotoxic burden (heavy metals/mercury, pesticides, mold/mycotoxins) to remove environmental triggers contributing to motor neuron degeneration.</p>
+        </div>
+
+        <div class="card-block">
+          <h4>3-Source Substantiation</h4>
+          <p>ALS Causes links environmental neurotoxins (heavy metals, pesticides, military/occupational exposures) to ALS risk. HealingALS shows strong patient-level convergence: 15/41 individuals with known approaches specifically reported detoxification protocols, heavy-metal chelation, mold remediation, or amalgam filling removal. Promising Treatments confirms via Dr. Bedlack&#x27;s StARLiTE study (n=25) that environmental exposure differences between ALS reversals and typical ALS controls are actively investigated.</p>
+        </div>
+
+        <div class="card-block gap-box">
+          <h4>Evidence Level &amp; Missing / Hypothetical Data (Moderate (convergent across all 3 sources; observational, not clinically proven))</h4>
+          <ul class="gap-list"><li>StARLiTE is an observational case-control study and cannot prove causal toxin elimination.</li><li>HealingALS detoxification protocols vary widely per person and lack controlled clinical trials.</li></ul>
+        </div>
+
+        <div class="card-block">
+          <h4>Verified Sources</h4>
+          <ul class="source-list"><li><span class="src-tag src-tag-blue">Promising Treatments (Bedlack)</span> <a href="https://pubmed.ncbi.nlm.nih.gov/35775279/" target="_blank" rel="noopener noreferrer">Study of &quot;ALS reversals&quot;: LifeTime environmental exposures (StARLiTE)</a><span class="muted"> (2023)</span> <code class="id-code">PMID:35775279</code></li><li><span class="src-tag src-tag-emerald">ALS Reversals (HealingALS)</span> <a href="https://healingals.org/alsreversals/carol-jensen-2/" target="_blank" rel="noopener noreferrer">HealingALS — Carol Jensen (Full ALS Reversal)</a><span class="muted"></span></li><li><span class="src-tag src-tag-emerald">ALS Reversals (HealingALS)</span> <a href="https://healingals.org/alsreversals/carol-jensen/" target="_blank" rel="noopener noreferrer">HealingALS — Carol Jensen (Full ALS Reversal)</a><span class="muted"></span></li><li><span class="src-tag src-tag-teal">ALS Causes</span> <a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC4646848/" target="_blank" rel="noopener noreferrer">Potential Environmental Factors in Amyotrophic Lateral ...</a><span class="muted"></span></li><li><span class="src-tag src-tag-teal">ALS Causes</span> <a href="https://www.ninds.nih.gov/health-information/disorders/amyotrophic-lateral-sclerosis-als" target="_blank" rel="noopener noreferrer">Amyotrophic Lateral Sclerosis (ALS) - National Institute of ...</a><span class="muted"></span></li></ul>
+        </div>
+      </div>
+    </article>
+    
+    <article id="correlation-5" class="detail-card card-correlation" data-correlation-item
+             data-tier-group="hypothetical" data-search="integrative, off-label &amp; alternative clinical modalities (functional medicine, ozone, etc.) integrative &amp; off-label therapies combining functional medicine diagnostics, off-label compounds, or alternative clinical modalities to address multiple suspected biological pathways simultaneously. #5 protein aggregation and impaired protein clearance (e.g., tdp-43) &amp; #3 oxidative stress and mitochondrial dysfunction 24/41 documented healingals individuals (e.g., ben johnson, carol jensen, carol jensen, cathy cummins) st.a.r.-1 cohort: supplements &amp; off-label treatments (n=36) + alsuntangled evaluations in healingals, 24/41 documented individuals pursued integrative, functional, or alternative modalities (e.g., naturopathy, ozone, hyperbaric oxygen, acupuncture, or holistic protocols). promising treatments tracks systematic alsuntangled reviews of such alternative therapies to evaluate plausibility, safety, and case verification. hypothetical to weak (heterogeneous protocols; alsuntangled grades vary widely) modalities grouped under &#x27;integrative/alternative&#x27; are highly heterogeneous and rarely standardized. safety, cost, and lack of controlled efficacy data must be weighed carefully (per alsuntangled reviews).">
+      <header class="card-header">
+        <div class="card-title-row">
+          <span class="rank-badge rank-badge-violet">#5</span>
+          <h3>Integrative, Off-Label &amp; Alternative Clinical Modalities (Functional Medicine, Ozone, etc.)</h3>
+        </div>
+        <div class="badge-row">
+          <span class="badge badge-violet">Hypothetical</span>
+          <span class="badge badge-violet">Integrative &amp; Off-Label Therapies</span>
+          <span class="badge badge-outline">Plausibility 48.9 / 100</span>
+        </div>
+      </header>
+
+      <div class="card-body">
+        <div class="three-col">
+          <div class="card-block">
+            <h4>1. Linked ALS Cause</h4>
+            <p>#5 Protein Aggregation and Impaired Protein Clearance (e.g., TDP-43) &amp; #3 Oxidative Stress and Mitochondrial Dysfunction</p>
+          </div>
+          <div class="card-block">
+            <h4>2. Linked ALS Reversals (HealingALS)</h4>
+            <p>24/41 documented HealingALS individuals (e.g., Ben Johnson, Carol Jensen, Carol Jensen, Cathy Cummins)</p>
+          </div>
+          <div class="card-block">
+            <h4>3. Linked Promising Treatments (Bedlack)</h4>
+            <p>ST.A.R.-1 Cohort: Supplements &amp; Off-Label Treatments (n=36) + ALSUntangled evaluations</p>
+          </div>
+        </div>
+
+        <div class="card-block">
+          <h4>Intended Effect on Recovery (Reversal)</h4>
+          <p>Combining functional medicine diagnostics, off-label compounds, or alternative clinical modalities to address multiple suspected biological pathways simultaneously.</p>
+        </div>
+
+        <div class="card-block">
+          <h4>3-Source Substantiation</h4>
+          <p>In HealingALS, 24/41 documented individuals pursued integrative, functional, or alternative modalities (e.g., naturopathy, ozone, hyperbaric oxygen, acupuncture, or holistic protocols). Promising Treatments tracks systematic ALSUntangled reviews of such alternative therapies to evaluate plausibility, safety, and case verification.</p>
+        </div>
+
+        <div class="card-block gap-box">
+          <h4>Evidence Level &amp; Missing / Hypothetical Data (Hypothetical to weak (heterogeneous protocols; ALSUntangled grades vary widely))</h4>
+          <ul class="gap-list"><li>Modalities grouped under &#x27;integrative/alternative&#x27; are highly heterogeneous and rarely standardized.</li><li>Safety, cost, and lack of controlled efficacy data must be weighed carefully (per ALSUntangled reviews).</li></ul>
+        </div>
+
+        <div class="card-block">
+          <h4>Verified Sources</h4>
+          <ul class="source-list"><li><span class="src-tag src-tag-blue">Promising Treatments (Bedlack)</span> <a href="https://pubmed.ncbi.nlm.nih.gov/29607695/" target="_blank" rel="noopener noreferrer">&quot;ALS reversals&quot;: demographics, disease characteristics, treatments, and co-morbidities</a><span class="muted"> (2018)</span> <code class="id-code">PMID:29607695</code></li><li><span class="src-tag src-tag-blue">Promising Treatments (Bedlack)</span> <a href="https://alsreversals.com/st-a-r-program/" target="_blank" rel="noopener noreferrer">ST.A.R. Program - ALS Reversals</a><span class="muted"></span></li><li><span class="src-tag src-tag-blue">Promising Treatments (Bedlack)</span> <a href="https://pubmed.ncbi.nlm.nih.gov/29493344/" target="_blank" rel="noopener noreferrer">ALSUntangled 44: curcumin</a><span class="muted"> (2018)</span> <code class="id-code">PMID:29493344</code></li><li><span class="src-tag src-tag-emerald">ALS Reversals (HealingALS)</span> <a href="https://healingals.org/alsreversals/ben-johnson/" target="_blank" rel="noopener noreferrer">HealingALS — Ben Johnson (Full ALS Reversal)</a><span class="muted"></span></li><li><span class="src-tag src-tag-emerald">ALS Reversals (HealingALS)</span> <a href="https://healingals.org/alsreversals/carol-jensen-2/" target="_blank" rel="noopener noreferrer">HealingALS — Carol Jensen (Full ALS Reversal)</a><span class="muted"></span></li><li><span class="src-tag src-tag-teal">ALS Causes</span> <a href="https://pubmed.ncbi.nlm.nih.gov/32799899/" target="_blank" rel="noopener noreferrer">The role of TDP-43 mislocalization in amyotrophic lateral sclerosis</a><span class="muted"> (2020)</span></li><li><span class="src-tag src-tag-teal">ALS Causes</span> <a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC5916786/" target="_blank" rel="noopener noreferrer">Genetic causes of amyotrophic lateral sclerosis: new genetic ...</a><span class="muted"></span></li></ul>
+        </div>
+      </div>
+    </article>
+    
+    <article id="correlation-6" class="detail-card card-correlation" data-correlation-item
+             data-tier-group="hypothetical" data-search="underlying infections (lyme / coinfections), immune modulation &amp; als mimickers immune response / infections &amp; mimickers treating an underlying infectious, autoimmune, or inflammatory condition that either triggers neuroinflammation or mimics clinical als, leading to sustained neurological recovery. neuroinflammation &amp; immune dysregulation (als causes) 5/41 documented healingals individuals (e.g., carol jensen, derek swinnard, mark manchester, stephen sherry) dr. bedlack&#x27;s 4 st.a.r. hypotheses explicitly include &#x27;als mimicker&#x27; and &#x27;immune/endogenous response&#x27; als causes highlights neuroinflammation and immune dysregulation as major disease mechanisms. in healingals, 5/41 individuals with known approaches specifically mentioned addressing lyme disease, coinfections, parasites, or chronic infections. promising treatments notes that dr. bedlack&#x27;s st.a.r. framework explicitly investigates undiagnosed als mimickers and immune-mediated recovery mechanisms. hypothetical to moderate (biologically plausible; hard to verify retrospectively) distinguishing a true als reversal from a treatable als mimicker requires longitudinal emg and diagnostic verification. laboratory confirmation of lyme/coinfections is not independently audited in healingals summaries.">
+      <header class="card-header">
+        <div class="card-title-row">
+          <span class="rank-badge rank-badge-violet">#6</span>
+          <h3>Underlying Infections (Lyme / Coinfections), Immune Modulation &amp; ALS Mimickers</h3>
+        </div>
+        <div class="badge-row">
+          <span class="badge badge-violet">Hypothetical</span>
+          <span class="badge badge-violet">Immune Response / Infections &amp; Mimickers</span>
+          <span class="badge badge-outline">Plausibility 48.0 / 100</span>
+        </div>
+      </header>
+
+      <div class="card-body">
+        <div class="three-col">
+          <div class="card-block">
+            <h4>1. Linked ALS Cause</h4>
+            <p>Neuroinflammation &amp; Immune Dysregulation (ALS Causes)</p>
+          </div>
+          <div class="card-block">
+            <h4>2. Linked ALS Reversals (HealingALS)</h4>
+            <p>5/41 documented HealingALS individuals (e.g., Carol Jensen, Derek Swinnard, Mark Manchester, Stephen Sherry)</p>
+          </div>
+          <div class="card-block">
+            <h4>3. Linked Promising Treatments (Bedlack)</h4>
+            <p>Dr. Bedlack&#x27;s 4 ST.A.R. hypotheses explicitly include &#x27;ALS mimicker&#x27; and &#x27;immune/endogenous response&#x27;</p>
+          </div>
+        </div>
+
+        <div class="card-block">
+          <h4>Intended Effect on Recovery (Reversal)</h4>
+          <p>Treating an underlying infectious, autoimmune, or inflammatory condition that either triggers neuroinflammation or mimics clinical ALS, leading to sustained neurological recovery.</p>
+        </div>
+
+        <div class="card-block">
+          <h4>3-Source Substantiation</h4>
+          <p>ALS Causes highlights neuroinflammation and immune dysregulation as major disease mechanisms. In HealingALS, 5/41 individuals with known approaches specifically mentioned addressing Lyme disease, coinfections, parasites, or chronic infections. Promising Treatments notes that Dr. Bedlack&#x27;s ST.A.R. framework explicitly investigates undiagnosed ALS mimickers and immune-mediated recovery mechanisms.</p>
+        </div>
+
+        <div class="card-block gap-box">
+          <h4>Evidence Level &amp; Missing / Hypothetical Data (Hypothetical to moderate (biologically plausible; hard to verify retrospectively))</h4>
+          <ul class="gap-list"><li>Distinguishing a true ALS reversal from a treatable ALS mimicker requires longitudinal EMG and diagnostic verification.</li><li>Laboratory confirmation of Lyme/coinfections is not independently audited in HealingALS summaries.</li></ul>
+        </div>
+
+        <div class="card-block">
+          <h4>Verified Sources</h4>
+          <ul class="source-list"><li><span class="src-tag src-tag-blue">Promising Treatments (Bedlack)</span> <a href="https://pubmed.ncbi.nlm.nih.gov/29607695/" target="_blank" rel="noopener noreferrer">&quot;ALS reversals&quot;: demographics, disease characteristics, treatments, and co-morbidities</a><span class="muted"> (2018)</span> <code class="id-code">PMID:29607695</code></li><li><span class="src-tag src-tag-blue">Promising Treatments (Bedlack)</span> <a href="https://alsreversals.com/st-a-r-program/" target="_blank" rel="noopener noreferrer">ST.A.R. Program - ALS Reversals</a><span class="muted"></span></li><li><span class="src-tag src-tag-blue">Promising Treatments (Bedlack)</span> <a href="https://pubmed.ncbi.nlm.nih.gov/29493344/" target="_blank" rel="noopener noreferrer">ALSUntangled 44: curcumin</a><span class="muted"> (2018)</span> <code class="id-code">PMID:29493344</code></li><li><span class="src-tag src-tag-emerald">ALS Reversals (HealingALS)</span> <a href="https://healingals.org/alsreversals/carol-jensen/" target="_blank" rel="noopener noreferrer">HealingALS — Carol Jensen (Full ALS Reversal)</a><span class="muted"></span></li><li><span class="src-tag src-tag-emerald">ALS Reversals (HealingALS)</span> <a href="https://healingals.org/alsreversals/derek-swinnard/" target="_blank" rel="noopener noreferrer">HealingALS — Derek Swinnard (Full ALS Reversal)</a><span class="muted"></span></li></ul>
+        </div>
+      </div>
+    </article>
+    
+    <article id="correlation-7" class="detail-card card-correlation" data-correlation-item
+             data-tier-group="hypothetical" data-search="mind-body, emotional healing, stress reduction &amp; spiritual approaches psychoneuroimmunology &amp; lifestyle reducing chronic physiological stress and autonomic dysregulation, potentially modulating neuroinflammatory signaling and resilience alongside other lifestyle changes. neuroinflammation &amp; lifestyle modifiers (als causes) 26/41 documented healingals individuals (e.g., antonia raco, ben johnson, butch machlan, carol jensen) not yet tested in a dedicated r.o.a.r. randomized clinical trial (observed qualitatively in reversal interviews) across healingals, 26/41 individuals with documented approaches explicitly emphasized deep introspection, emotional/trauma work, positive mental attitude (pma), meditation, or spiritual faith as central to their recovery. while als causes links chronic inflammation to disease progression, promising treatments currently contains no prospective clinical trials isolating mind-body interventions in als. hypothetical (very frequent in healingals stories; no controlled als clinical trials) self-reported mind-body benefits are subject to survivorship bias and nearly always co-occur with other changes. no r.o.a.r. or clinicaltrials.gov efficacy data exists for mind-body protocols as standalone als therapy.">
+      <header class="card-header">
+        <div class="card-title-row">
+          <span class="rank-badge rank-badge-violet">#7</span>
+          <h3>Mind-Body, Emotional Healing, Stress Reduction &amp; Spiritual Approaches</h3>
+        </div>
+        <div class="badge-row">
+          <span class="badge badge-violet">Hypothetical</span>
+          <span class="badge badge-violet">Psychoneuroimmunology &amp; Lifestyle</span>
+          <span class="badge badge-outline">Plausibility 43.0 / 100</span>
+        </div>
+      </header>
+
+      <div class="card-body">
+        <div class="three-col">
+          <div class="card-block">
+            <h4>1. Linked ALS Cause</h4>
+            <p>Neuroinflammation &amp; Lifestyle Modifiers (ALS Causes)</p>
+          </div>
+          <div class="card-block">
+            <h4>2. Linked ALS Reversals (HealingALS)</h4>
+            <p>26/41 documented HealingALS individuals (e.g., Antonia Raco, Ben Johnson, Butch Machlan, Carol Jensen)</p>
+          </div>
+          <div class="card-block">
+            <h4>3. Linked Promising Treatments (Bedlack)</h4>
+            <p>Not yet tested in a dedicated R.O.A.R. randomized clinical trial (observed qualitatively in reversal interviews)</p>
+          </div>
+        </div>
+
+        <div class="card-block">
+          <h4>Intended Effect on Recovery (Reversal)</h4>
+          <p>Reducing chronic physiological stress and autonomic dysregulation, potentially modulating neuroinflammatory signaling and resilience alongside other lifestyle changes.</p>
+        </div>
+
+        <div class="card-block">
+          <h4>3-Source Substantiation</h4>
+          <p>Across HealingALS, 26/41 individuals with documented approaches explicitly emphasized deep introspection, emotional/trauma work, positive mental attitude (PMA), meditation, or spiritual faith as central to their recovery. While ALS Causes links chronic inflammation to disease progression, Promising Treatments currently contains no prospective clinical trials isolating mind-body interventions in ALS.</p>
+        </div>
+
+        <div class="card-block gap-box">
+          <h4>Evidence Level &amp; Missing / Hypothetical Data (Hypothetical (very frequent in HealingALS stories; no controlled ALS clinical trials))</h4>
+          <ul class="gap-list"><li>Self-reported mind-body benefits are subject to survivorship bias and nearly always co-occur with other changes.</li><li>No R.O.A.R. or ClinicalTrials.gov efficacy data exists for mind-body protocols as standalone ALS therapy.</li></ul>
+        </div>
+
+        <div class="card-block">
+          <h4>Verified Sources</h4>
+          <ul class="source-list"><li><span class="src-tag src-tag-emerald">ALS Reversals (HealingALS)</span> <a href="https://healingals.org/alsreversals/antonia-raco/" target="_blank" rel="noopener noreferrer">HealingALS — Antonia Raco (Full ALS Reversal)</a><span class="muted"></span></li><li><span class="src-tag src-tag-emerald">ALS Reversals (HealingALS)</span> <a href="https://healingals.org/alsreversals/ben-johnson/" target="_blank" rel="noopener noreferrer">HealingALS — Ben Johnson (Full ALS Reversal)</a><span class="muted"></span></li></ul>
+        </div>
+      </div>
+    </article>
+    
+    <article id="correlation-8" class="detail-card card-correlation" data-correlation-item
+             data-tier-group="weak" data-search="astaxanthin &amp; targeted carotenoid antioxidants (alsuntangled #69) supplements / oxidative stress (n=1) potent antioxidant and anti-inflammatory protection against motor neuron oxidative stress (used within a multi-agent alternative cocktail). #3 oxidative stress and mitochondrial dysfunction (score 42.6) 17/41 documented healingals individuals (e.g., carol jensen, cathy cummins, derek swinnard, eric edney) publicly documented case (alsuntangled # 69: astaxanthin) als causes confirms oxidative stress as a core mechanism. promising treatments documents via alsuntangled #69 one verified als reversal in a patient taking an alternative cocktail that included astaxanthin, though no als-specific clinical trials exist. weak (single n=1 case within combination therapy; no als clinical trials) only 1 verified case (n=1), taken as part of an unseparated multi-agent cocktail. no als-specific preclinical or clinical trials of astaxanthin have been conducted.">
+      <header class="card-header">
+        <div class="card-title-row">
+          <span class="rank-badge rank-badge-violet">#8</span>
+          <h3>Astaxanthin &amp; Targeted Carotenoid Antioxidants (ALSUntangled #69)</h3>
+        </div>
+        <div class="badge-row">
+          <span class="badge badge-neutral">Weak (N=1)</span>
+          <span class="badge badge-violet">Supplements / Oxidative Stress (N=1)</span>
+          <span class="badge badge-outline">Plausibility 27.0 / 100</span>
+        </div>
+      </header>
+
+      <div class="card-body">
+        <div class="three-col">
+          <div class="card-block">
+            <h4>1. Linked ALS Cause</h4>
+            <p>#3 Oxidative Stress and Mitochondrial Dysfunction (score 42.6)</p>
+          </div>
+          <div class="card-block">
+            <h4>2. Linked ALS Reversals (HealingALS)</h4>
+            <p>17/41 documented HealingALS individuals (e.g., Carol Jensen, Cathy Cummins, Derek Swinnard, Eric Edney)</p>
+          </div>
+          <div class="card-block">
+            <h4>3. Linked Promising Treatments (Bedlack)</h4>
+            <p>Publicly Documented Case (ALSUntangled # 69: astaxanthin)</p>
+          </div>
+        </div>
+
+        <div class="card-block">
+          <h4>Intended Effect on Recovery (Reversal)</h4>
+          <p>Potent antioxidant and anti-inflammatory protection against motor neuron oxidative stress (used within a multi-agent alternative cocktail).</p>
+        </div>
+
+        <div class="card-block">
+          <h4>3-Source Substantiation</h4>
+          <p>ALS Causes confirms oxidative stress as a core mechanism. Promising Treatments documents via ALSUntangled #69 one verified ALS reversal in a patient taking an alternative cocktail that included astaxanthin, though no ALS-specific clinical trials exist.</p>
+        </div>
+
+        <div class="card-block gap-box">
+          <h4>Evidence Level &amp; Missing / Hypothetical Data (Weak (single N=1 case within combination therapy; no ALS clinical trials))</h4>
+          <ul class="gap-list"><li>Only 1 verified case (N=1), taken as part of an unseparated multi-agent cocktail.</li><li>No ALS-specific preclinical or clinical trials of astaxanthin have been conducted.</li></ul>
+        </div>
+
+        <div class="card-block">
+          <h4>Verified Sources</h4>
+          <ul class="source-list"><li><span class="src-tag src-tag-blue">Promising Treatments (Bedlack)</span> <a href="https://pubmed.ncbi.nlm.nih.gov/36694292/" target="_blank" rel="noopener noreferrer">ALSUntangled # 69: astaxanthin</a><span class="muted"> (2023)</span> <code class="id-code">PMID:36694292</code></li><li><span class="src-tag src-tag-teal">ALS Causes</span> <a href="https://pubmed.ncbi.nlm.nih.gov/30879475/" target="_blank" rel="noopener noreferrer">Amyotrophic lateral sclerosis</a><span class="muted"> (2019)</span></li><li><span class="src-tag src-tag-teal">ALS Causes</span> <a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC3141115/" target="_blank" rel="noopener noreferrer">Amyotrophic lateral sclerosis: one or multiple causes? - PMC</a><span class="muted"></span></li></ul>
+        </div>
+      </div>
+    </article>
+    
+    <article id="correlation-9" class="detail-card card-correlation card-unspecified" data-correlation-item
+             data-tier-group="unknown_refuted" data-search="unknown / non-public individual recovery factors (healingals unknowns &amp; hipaa dossiers) not publicly specified / data gaps varies per individual: may include unpublished clinical interventions, spontaneous endogenous resistance, or undocumented factors not disclosed publicly. unknown etiology of the majority of sporadic als cases (als causes disclaimer) 24/65 healingals individuals currently have &#x27;unknown — not found on public web sources&#x27; other individual dossiers in primary registry — duke/st.a.r. database (total registered: 66) both reversal sources contain substantial public data gaps: in healingals, 24 of 65 listed individuals lack a publicly verifiable recovery approach; in dr. bedlack&#x27;s duke/st.a.r. registry (66 confirmed reversals), individual patient dossiers remain non-public under hipaa. unknown / not publicly specified (privacy protections &amp; missing public profiles) 24 healingals individuals have no publicly available recovery approach on their profile or web search. individual dossiers in duke/st.a.r. (n=66) are hipaa-protected and cannot be audited individually. healingals counts and duke st.a.r. counts overlap and must never be added together.">
+      <header class="card-header">
+        <div class="card-title-row">
+          <span class="rank-badge rank-badge-violet">#9</span>
+          <h3>Unknown / Non-Public Individual Recovery Factors (HealingALS Unknowns &amp; HIPAA Dossiers)</h3>
+        </div>
+        <div class="badge-row">
+          <span class="badge badge-amber">Unknown / Privacy</span>
+          <span class="badge badge-violet">Not Publicly Specified / Data Gaps</span>
+          <span class="badge badge-outline">Plausibility 15.0 / 100</span>
+        </div>
+      </header>
+
+      <div class="card-body">
+        <div class="three-col">
+          <div class="card-block">
+            <h4>1. Linked ALS Cause</h4>
+            <p>Unknown etiology of the majority of sporadic ALS cases (ALS Causes disclaimer)</p>
+          </div>
+          <div class="card-block">
+            <h4>2. Linked ALS Reversals (HealingALS)</h4>
+            <p>24/65 HealingALS individuals currently have &#x27;Unknown — not found on public web sources&#x27;</p>
+          </div>
+          <div class="card-block">
+            <h4>3. Linked Promising Treatments (Bedlack)</h4>
+            <p>Other Individual Dossiers in Primary Registry — Duke/ST.A.R. Database (total registered: 66)</p>
+          </div>
+        </div>
+
+        <div class="card-block">
+          <h4>Intended Effect on Recovery (Reversal)</h4>
+          <p>Varies per individual: may include unpublished clinical interventions, spontaneous endogenous resistance, or undocumented factors not disclosed publicly.</p>
+        </div>
+
+        <div class="card-block">
+          <h4>3-Source Substantiation</h4>
+          <p>Both reversal sources contain substantial public data gaps: in HealingALS, 24 of 65 listed individuals lack a publicly verifiable recovery approach; in Dr. Bedlack&#x27;s Duke/ST.A.R. registry (66 confirmed reversals), individual patient dossiers remain non-public under HIPAA.</p>
+        </div>
+
+        <div class="card-block gap-box">
+          <h4>Evidence Level &amp; Missing / Hypothetical Data (Unknown / not publicly specified (privacy protections &amp; missing public profiles))</h4>
+          <ul class="gap-list"><li>24 HealingALS individuals have no publicly available recovery approach on their profile or web search.</li><li>Individual dossiers in Duke/ST.A.R. (n=66) are HIPAA-protected and cannot be audited individually.</li><li>HealingALS counts and Duke ST.A.R. counts overlap and must never be added together.</li></ul>
+        </div>
+
+        <div class="card-block">
+          <h4>Verified Sources</h4>
+          <ul class="source-list"><li><span class="src-tag src-tag-blue">Promising Treatments (Bedlack)</span> <a href="https://alsreversals.com/" target="_blank" rel="noopener noreferrer">ALS Reversals</a><span class="muted"></span></li><li><span class="src-tag src-tag-blue">Promising Treatments (Bedlack)</span> <a href="https://alsreversals.com/about/" target="_blank" rel="noopener noreferrer">ABOUT - ALS Reversals</a><span class="muted"></span></li><li><span class="src-tag src-tag-blue">Promising Treatments (Bedlack)</span> <a href="https://alsreversals.com/st-a-r-program/" target="_blank" rel="noopener noreferrer">ST.A.R. Program - ALS Reversals</a><span class="muted"></span></li></ul>
+        </div>
+      </div>
+    </article>
+    
+    <article id="correlation-10" class="detail-card card-correlation card-refuted" data-correlation-item
+             data-tier-group="unknown_refuted" data-search="lunasin (soy peptide / histone acetylation) — no demonstrated clinical effect supplements / clinically refuted alleged als slowing or reversal via epigenetic histone acetylation based on a single publicized case — refuted in prospective clinical testing. no direct match with the top-5 probable causes in als causes (als_causes.json) not a recurring pillar in healingals directory (isolated historical claim) publicly documented case: lunasin (soy peptide) — tested in r.o.a.r. + nct02709330 (completed) although a single publicized reversal was associated with lunasin, dr. bedlack&#x27;s prospective 12-month r.o.a.r. trial (nct02709330 / pmid:30663902, promising treatments) demonstrated that lunasin improved neither histone acetylation nor als progression. it also lacks support in als causes. refuted / negative clinical evidence (r.o.a.r. trial showed no effect) prospective clinical testing (nct02709330, completed) refuted a replicable effect on als progression. demonstrates why anecdotal reversal associations require controlled clinical verification.">
+      <header class="card-header">
+        <div class="card-title-row">
+          <span class="rank-badge rank-badge-violet">#10</span>
+          <h3>Lunasin (Soy Peptide / Histone Acetylation) — No Demonstrated Clinical Effect</h3>
+        </div>
+        <div class="badge-row">
+          <span class="badge badge-rose">Refuted (negative)</span>
+          <span class="badge badge-violet">Supplements / Clinically Refuted</span>
+          <span class="badge badge-outline">Plausibility 8.0 / 100</span>
+        </div>
+      </header>
+
+      <div class="card-body">
+        <div class="three-col">
+          <div class="card-block">
+            <h4>1. Linked ALS Cause</h4>
+            <p>No direct match with the Top-5 probable causes in ALS Causes (als_causes.json)</p>
+          </div>
+          <div class="card-block">
+            <h4>2. Linked ALS Reversals (HealingALS)</h4>
+            <p>Not a recurring pillar in HealingALS directory (isolated historical claim)</p>
+          </div>
+          <div class="card-block">
+            <h4>3. Linked Promising Treatments (Bedlack)</h4>
+            <p>Publicly Documented Case: Lunasin (Soy Peptide) — Tested in R.O.A.R. + NCT02709330 (COMPLETED)</p>
+          </div>
+        </div>
+
+        <div class="card-block">
+          <h4>Intended Effect on Recovery (Reversal)</h4>
+          <p>Alleged ALS slowing or reversal via epigenetic histone acetylation based on a single publicized case — refuted in prospective clinical testing.</p>
+        </div>
+
+        <div class="card-block">
+          <h4>3-Source Substantiation</h4>
+          <p>Although a single publicized reversal was associated with Lunasin, Dr. Bedlack&#x27;s prospective 12-month R.O.A.R. trial (NCT02709330 / PMID:30663902, Promising Treatments) demonstrated that Lunasin improved neither histone acetylation nor ALS progression. It also lacks support in ALS Causes.</p>
+        </div>
+
+        <div class="card-block gap-box">
+          <h4>Evidence Level &amp; Missing / Hypothetical Data (Refuted / negative clinical evidence (R.O.A.R. trial showed no effect))</h4>
+          <ul class="gap-list"><li>Prospective clinical testing (NCT02709330, COMPLETED) refuted a replicable effect on ALS progression.</li><li>Demonstrates why anecdotal reversal associations require controlled clinical verification.</li></ul>
+        </div>
+
+        <div class="card-block">
+          <h4>Verified Sources</h4>
+          <ul class="source-list"><li><span class="src-tag src-tag-blue">Promising Treatments (Bedlack)</span> <a href="https://pubmed.ncbi.nlm.nih.gov/30663902/" target="_blank" rel="noopener noreferrer">Lunasin does not slow ALS progression: results of an open-label, single-center, hybrid-virtual 12-month trial</a><span class="muted"> (2019)</span> <code class="id-code">PMID:30663902</code></li><li><span class="src-tag src-tag-blue">Promising Treatments (Bedlack)</span> <a href="https://clinicaltrials.gov/study/NCT02709330" target="_blank" rel="noopener noreferrer">NCT02709330: ALS Reversals - Lunasin Regimen</a><span class="muted"></span> <code class="id-code">NCT02709330</code></li><li><span class="src-tag src-tag-blue">Promising Treatments (Bedlack)</span> <a href="https://www.als.org/blog/als-reversals-what-are-they-and-how-can-we-make-them-happen-more-often" target="_blank" rel="noopener noreferrer">ALS Reversals: What Are They and How Can We Make Them Happen ...</a><span class="muted"></span></li></ul>
+        </div>
+      </div>
+    </article>
+    
+      </div>
+      <p class="empty-filter-msg" id="correlations-empty" hidden>No correlations match the active filter.</p>
+    </section>
+    
+
+    <footer>
+      <span>Generated by <strong>central/agents/web_presentation</strong> on 2026-12-24 14:26 UTC</span>
+      <span>Strictly based on <code>als_causes.json</code>, <code>als_reversals.json</code>, <code>promising_treatments.json</code>, and <code>correlation_analysis.json</code></span>
+    </footer>
+  </main>
+
+  <script>
+    (function () {
+      // 1. Filter causes
+      let activeCauseFilter = 'all';
+      const causeButtons = document.querySelectorAll('[data-cause-filter]');
+      const causeSearch = document.getElementById('cause-search');
+      const causeItems = document.querySelectorAll('[data-cause-item]');
+      const causesEmpty = document.getElementById('causes-empty');
+
+      function applyCauseFilters() {
+        const q = (causeSearch ? causeSearch.value : '').trim().toLowerCase();
+        let visibleCards = 0;
+        causeItems.forEach((el) => {
+          const strength = el.getAttribute('data-strength') || '';
+          const haystack = el.getAttribute('data-search') || '';
+          const matchesPill = activeCauseFilter === 'all' || strength === activeCauseFilter;
+          const matchesQuery = !q || haystack.includes(q);
+          const show = matchesPill && matchesQuery;
+          el.hidden = !show;
+          if (show && el.tagName === 'ARTICLE') visibleCards += 1;
+        });
+        if (causesEmpty) causesEmpty.hidden = visibleCards > 0;
+      }
+
+      causeButtons.forEach((btn) => {
+        btn.addEventListener('click', () => {
+          activeCauseFilter = btn.getAttribute('data-cause-filter') || 'all';
+          causeButtons.forEach((b) => b.classList.toggle('active', b === btn));
+          applyCauseFilters();
+        });
+      });
+      if (causeSearch) causeSearch.addEventListener('input', applyCauseFilters);
+
+      // 2. Filter HealingALS reversals table
+      let activeHealingFilter = 'all';
+      const healingButtons = document.querySelectorAll('[data-healingals-filter]');
+      const healingSearch = document.getElementById('healingals-search');
+      const healingItems = document.querySelectorAll('[data-healingals-item]');
+      const healingEmpty = document.getElementById('healingals-empty');
+
+      function applyHealingFilters() {
+        const q = (healingSearch ? healingSearch.value : '').trim().toLowerCase();
+        let visibleRows = 0;
+        healingItems.forEach((el) => {
+          const cat = el.getAttribute('data-cat') || '';
+          const known = el.getAttribute('data-known') || '';
+          const haystack = el.getAttribute('data-search') || '';
+          let matchesPill = true;
+          if (activeHealingFilter === 'known' || activeHealingFilter === 'unknown') {
+            matchesPill = known === activeHealingFilter;
+          } else if (activeHealingFilter !== 'all') {
+            matchesPill = cat === activeHealingFilter;
+          }
+          const matchesQuery = !q || haystack.includes(q);
+          const show = matchesPill && matchesQuery;
+          el.hidden = !show;
+          if (show) visibleRows += 1;
+        });
+        if (healingEmpty) healingEmpty.hidden = visibleRows > 0;
+      }
+
+      healingButtons.forEach((btn) => {
+        btn.addEventListener('click', () => {
+          activeHealingFilter = btn.getAttribute('data-healingals-filter') || 'all';
+          healingButtons.forEach((b) => b.classList.toggle('active', b === btn));
+          applyHealingFilters();
+        });
+      });
+      if (healingSearch) healingSearch.addEventListener('input', applyHealingFilters);
+
+      // 3. Filter promising treatments (Bedlack / ST.A.R. / R.O.A.R.)
+      let activeReversalFilter = 'all';
+      const reversalButtons = document.querySelectorAll('[data-reversal-filter]');
+      const reversalSearch = document.getElementById('reversal-search');
+      const reversalItems = document.querySelectorAll('[data-reversal-item]');
+      const reversalsEmpty = document.getElementById('reversals-empty');
+
+      function applyReversalFilters() {
+        const q = (reversalSearch ? reversalSearch.value : '').trim().toLowerCase();
+        let visibleCards = 0;
+        reversalItems.forEach((el) => {
+          const etype = el.getAttribute('data-entry-type') || '';
+          const haystack = el.getAttribute('data-search') || '';
+          const matchesPill = activeReversalFilter === 'all' || etype === activeReversalFilter;
+          const matchesQuery = !q || haystack.includes(q);
+          const show = matchesPill && matchesQuery;
+          el.hidden = !show;
+          if (show && el.tagName === 'ARTICLE') visibleCards += 1;
+        });
+        if (reversalsEmpty) reversalsEmpty.hidden = visibleCards > 0;
+      }
+
+      reversalButtons.forEach((btn) => {
+        btn.addEventListener('click', () => {
+          activeReversalFilter = btn.getAttribute('data-reversal-filter') || 'all';
+          reversalButtons.forEach((b) => b.classList.toggle('active', b === btn));
+          applyReversalFilters();
+        });
+      });
+      if (reversalSearch) reversalSearch.addEventListener('input', applyReversalFilters);
+
+      // 4. Filter correlations
+      let activeCorrFilter = 'all';
+      const corrButtons = document.querySelectorAll('[data-correlation-filter]');
+      const corrSearch = document.getElementById('correlation-search');
+      const corrItems = document.querySelectorAll('[data-correlation-item]');
+      const corrEmpty = document.getElementById('correlations-empty');
+
+      function applyCorrelationFilters() {
+        const q = (corrSearch ? corrSearch.value : '').trim().toLowerCase();
+        let visibleCards = 0;
+        corrItems.forEach((el) => {
+          const tgroup = el.getAttribute('data-tier-group') || '';
+          const haystack = el.getAttribute('data-search') || '';
+          const matchesPill = activeCorrFilter === 'all' || tgroup === activeCorrFilter;
+          const matchesQuery = !q || haystack.includes(q);
+          const show = matchesPill && matchesQuery;
+          el.hidden = !show;
+          if (show && el.tagName === 'ARTICLE') visibleCards += 1;
+        });
+        if (corrEmpty) corrEmpty.hidden = visibleCards > 0;
+      }
+
+      corrButtons.forEach((btn) => {
+        btn.addEventListener('click', () => {
+          activeCorrFilter = btn.getAttribute('data-correlation-filter') || 'all';
+          corrButtons.forEach((b) => b.classList.toggle('active', b === btn));
+          applyCorrelationFilters();
+        });
+      });
+      if (corrSearch) corrSearch.addEventListener('input', applyCorrelationFilters);
+    })();
+  </script>
+</body>
+</html>
