@@ -1069,6 +1069,7 @@ def _build_document_shell(
     """Wrap page content in the shared self-contained HTML5 shell with multi-page navigation."""
     nav_items = [
         ("home", home_filename, "Overview"),
+        ("pointers", "pointers.html", "Practical Pointers"),
         ("causes", "causes.html", "Causes"),
         ("reversals", "reversals.html", "ALS Reversals"),
         ("treatments", "treatments.html", "Promising Treatments"),
@@ -2149,34 +2150,8 @@ def _build_document_shell(
 """
 
 
-def _render_home_dashboard(
-    config: PresentationConfig,
-    causes_data: CausesReportData | None,
-    reversals_data: ALSReversalsDirectoryData | None,
-    treatments_data: PromisingTreatmentsReportData | None,
-    correlations_data: CorrelationReportData | None,
-    gaps: list[DataGapNotice],
-    suggestions_data: PracticalSuggestionsData | None = None,
-) -> str:
-    causes_count = len(causes_data.top_causes) if causes_data else 0
-    causes_sources_total = (
-        causes_data.total_web_sources + causes_data.total_scientific_sources if causes_data else 0
-    )
-    healingals_total = reversals_data.summary_stats.total_individuals if reversals_data else 0
-    healingals_known = reversals_data.summary_stats.approach_known_count if reversals_data else 0
-    confirmed_bedlack = (
-        str(treatments_data.program_overview.confirmed_reversals_count)
-        if treatments_data and treatments_data.program_overview.confirmed_reversals_count is not None
-        else (
-            str(reversals_data.bedlack_reference.confirmed_reversals_count)
-            if reversals_data and reversals_data.bedlack_reference.confirmed_reversals_count is not None
-            else "Unknown"
-        )
-    )
-    treatments_entries_count = len(treatments_data.treatments_overview) if treatments_data else 0
-    correlations_count = len(correlations_data.top_correlations) if correlations_data else 0
-    trials_count = len(treatments_data.clinical_trials) if treatments_data else 0
-
+def _render_pointers_section(suggestions_data: PracticalSuggestionsData | None) -> str:
+    """Render the dedicated plain-language Practical Pointers page (pointers.html)."""
     tier_badges = {
         "clinical_research": "badge-teal",
         "mixed_signals": "badge-blue",
@@ -2241,16 +2216,79 @@ def _render_home_dashboard(
     disclaimer_text = (
         suggestions_data.disclaimer
         if suggestions_data and suggestions_data.disclaimer
+        else "These pointers are informational starting points for exploration and do not constitute medical advice."
+    )
+
+    return f"""
+    <section id="pointers" class="domain-section">
+      <div class="section-banner healingals-banner">
+        <div>
+          <span class="section-kicker">Plain-Language Guide · Practical Pointers</span>
+          <h2>5 Practical Pointers Worth Exploring</h2>
+          <p class="section-meta">
+            Ordered first by how often each theme appears in personal ALS recovery stories, and second by scientific research signals.
+          </p>
+        </div>
+      </div>
+
+      <div class="pointers-stack">
+        {''.join(suggestion_cards)}
+      </div>
+
+      <div class="callout callout-info" style="margin-top: 1.4rem;">
+        <strong>Please note:</strong> {_e(disclaimer_text)}
+      </div>
+    </section>
+    """
+
+
+def _render_home_dashboard(
+    config: PresentationConfig,
+    causes_data: CausesReportData | None,
+    reversals_data: ALSReversalsDirectoryData | None,
+    treatments_data: PromisingTreatmentsReportData | None,
+    correlations_data: CorrelationReportData | None,
+    gaps: list[DataGapNotice],
+    suggestions_data: PracticalSuggestionsData | None = None,
+) -> str:
+    causes_count = len(causes_data.top_causes) if causes_data else 0
+    causes_sources_total = (
+        causes_data.total_web_sources + causes_data.total_scientific_sources if causes_data else 0
+    )
+    healingals_total = reversals_data.summary_stats.total_individuals if reversals_data else 0
+    healingals_known = reversals_data.summary_stats.approach_known_count if reversals_data else 0
+    confirmed_bedlack = (
+        str(treatments_data.program_overview.confirmed_reversals_count)
+        if treatments_data and treatments_data.program_overview.confirmed_reversals_count is not None
+        else (
+            str(reversals_data.bedlack_reference.confirmed_reversals_count)
+            if reversals_data and reversals_data.bedlack_reference.confirmed_reversals_count is not None
+            else "Unknown"
+        )
+    )
+    treatments_entries_count = len(treatments_data.treatments_overview) if treatments_data else 0
+    correlations_count = len(correlations_data.top_correlations) if correlations_data else 0
+    trials_count = len(treatments_data.clinical_trials) if treatments_data else 0
+    pointers_count = len(suggestions_data.top_suggestions) if suggestions_data else 5
+
+    disclaimer_text = (
+        suggestions_data.disclaimer
+        if suggestions_data and suggestions_data.disclaimer
         else "This website is for informational exploration only and does not constitute medical advice."
     )
 
     return f"""
     <header class="hero">
-      <span class="hero-tag">Plain-language starting point · Updated weekly from public research</span>
+      <span class="hero-tag">Plain-language starting point · Updated weekly &amp; daily from public research</span>
       <h1>{_e(config.page_title)}</h1>
       <p>{_e(config.page_subtitle)}</p>
 
-      <div class="kpi-grid">
+      <div class="kpi-grid" style="grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));">
+        <a class="kpi-card" href="pointers.html">
+          <div class="kpi-label">Practical Pointers</div>
+          <div class="kpi-value">Top {pointers_count}</div>
+          <div class="kpi-sub">Plain-language ideas to explore →</div>
+        </a>
         <a class="kpi-card" href="causes.html">
           <div class="kpi-label">Possible Causes</div>
           <div class="kpi-value">Top {causes_count}</div>
@@ -2279,22 +2317,9 @@ def _render_home_dashboard(
       </div>
     </header>
 
-    <section class="pointers-section" aria-label="5 Practical Pointers to Explore">
-      <div class="pointers-intro">
-        <h2>5 Practical Pointers Worth Exploring</h2>
-        <p>
-          Ordered first by how often each theme appears in personal ALS recovery stories, and second by
-          scientific research signals. Click any source or page button below to read the deeper technical details.
-        </p>
-      </div>
-      <div class="pointers-stack">
-        {''.join(suggestion_cards)}
-      </div>
-    </section>
-
     <div class="callout callout-info" style="margin-top: 1.5rem;">
       <strong>Please note:</strong> {_e(disclaimer_text)}
-      We also openly document <strong>{len(gaps)}</strong> data gaps and limitations.
+      We openly document <strong>{len(gaps)}</strong> data gaps and limitations.
       <a href="transparency.html" style="font-weight:700; margin-left:0.35rem;">Read Data Gaps, Disclaimers &amp; Full Sources →</a>
     </div>
     """
@@ -2310,13 +2335,14 @@ def render_multipage_site(
     home_filename: str = "index.html",
     suggestions_data: PracticalSuggestionsData | None = None,
 ) -> dict[str, str]:
-    """Render the complete 6-page static HTML5 site (Simple Layman Overview + 5 technical subpages)."""
+    """Render the complete 7-page static HTML5 site (Ultra-Clean Overview + 6 dedicated pages; news.html built daily)."""
     built_at = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
-    back_link = f'<div class="back-bar"><a href="{_e(home_filename)}">← Back to Simple Overview</a><span>Updated {_e(built_at)}</span></div>'
+    back_link = f'<div class="back-bar"><a href="{_e(home_filename)}">← Back to Overview</a><span>Updated {_e(built_at)}</span></div>'
 
     home_body = _render_home_dashboard(
         config, causes_data, reversals_data, treatments_data, correlations_data, gaps, suggestions_data
     )
+    pointers_body = back_link + _render_pointers_section(suggestions_data)
     causes_body = back_link + _render_causes_section(causes_data)
     reversals_body = back_link + _render_healingals_reversals_section(reversals_data)
     treatments_body = (
@@ -2332,6 +2358,9 @@ def render_multipage_site(
     return {
         home_filename: _build_document_shell(
             config.page_title, config.language, "home", home_filename, home_body, built_at
+        ),
+        "pointers.html": _build_document_shell(
+            f"5 Practical Pointers — {config.page_title}", config.language, "pointers", home_filename, pointers_body, built_at
         ),
         "causes.html": _build_document_shell(
             f"Probable Causes — {config.page_title}", config.language, "causes", home_filename, causes_body, built_at

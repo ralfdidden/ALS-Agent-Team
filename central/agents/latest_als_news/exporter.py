@@ -387,6 +387,7 @@ def render_news_html(report: LatestALSNewsReport, home_filename: str = "index.ht
       <a class="brand-link" href="{_e(home_filename)}">ALS-Agent-Team · Research Overview</a>
       <div class="page-nav" role="navigation" aria-label="Pages">
         <a class="page-nav-link" href="{_e(home_filename)}">Overview</a>
+        <a class="page-nav-link" href="pointers.html">Practical Pointers</a>
         <a class="page-nav-link" href="causes.html">Causes</a>
         <a class="page-nav-link" href="reversals.html">ALS Reversals</a>
         <a class="page-nav-link" href="treatments.html">Promising Treatments</a>
