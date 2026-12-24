@@ -2151,6 +2151,7 @@ def _build_document_shell(
       if (corrSearch) corrSearch.addEventListener('input', applyCorrelationFilters);
     }})();
   </script>
+  <script data-goatcounter="https://als-agent-team.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
 </body>
 </html>
 """

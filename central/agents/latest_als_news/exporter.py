@@ -495,6 +495,7 @@ def render_news_html(report: LatestALSNewsReport, home_filename: str = "index.ht
       if (searchInput) searchInput.addEventListener('input', applyFilters);
     }})();
   </script>
+  <script data-goatcounter="https://als-agent-team.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
 </body>
 </html>
 """
