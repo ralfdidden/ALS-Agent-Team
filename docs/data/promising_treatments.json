@@ -1,0 +1,738 @@
+{
+  "schema_version": "1.0",
+  "agent_name": "promising_treatments",
+  "generated_at": "2026-12-24 12:28:30 UTC",
+  "instructions_file": "/home/ralfdidden/Repos/ALS-Agent-Team/central/agents/promising_treatments/instructions.md",
+  "data_policy": "No fabricated data. All candidate treatments, cohorts, clinical trials, and associated factors are strictly based on live-fetched and verified public sources.",
+  "topic": "Promising ALS Treatments, Supplements & Clinical Trials (Primary Source: Dr. Richard Bedlack / ST.A.R. / R.O.A.R. / ALSUntangled)",
+  "program_overview": {
+    "confirmed_reversals_count": 66,
+    "confirmed_count_source_url": "https://alsreversals.com/",
+    "official_definition": "",
+    "proposed_explanations": [],
+    "roar_trials_listed": [
+      "THERACURMIN / CURCUMIN (https://alsreversals.com/wp-content/uploads/2024/02/NEALSTheracurmin2.pdf)",
+      "LUNASIN (https://alsreversals.com/wp-content/uploads/2021/06/Lunasin-does-not-slow-ALS-progression-results-of-an-open-label-single-center-hybrid-virtual-12-month-trial.pdf)",
+      "DIGAP (https://onlinelibrary.wiley.com/doi/epdf/10.1002/mus.70018)",
+      "ROAR-HMB (https://alsreversals.com/wp-content/uploads/2026/10/ROAR_HMB_Protocol_08312026.pdf)"
+    ],
+    "collaborations": []
+  },
+  "treatments_overview": [
+    {
+      "id": "star1_supplements_treatments",
+      "label": "ST.A.R.-1 Cohort: Supplements & Off-Label Treatments (n=36)",
+      "entry_type": "clustered_cohort",
+      "documented_cases_count": 36,
+      "cohort_note": "Overlapping cohort within the overall Duke/ST.A.R. registry; 36 confirmed reversals compared against PRO-ACT and National ALS Registry (selected from 89 possible cases).",
+      "primary_factor_category": "Supplements / off-label treatments",
+      "suspected_or_associated_factors": [
+        "Curcumin / Theracurmin",
+        "Luteolin",
+        "Cannabidiol (CBD)",
+        "Azathioprine (immunosuppressant)",
+        "Copper",
+        "Glutathione",
+        "Vitamin D",
+        "Fish oil"
+      ],
+      "clinical_validation_status": "Statistical association in a case-control study (not proven causality). Follow-up in R.O.A.R.: NCT04499963 (COMPLETED).",
+      "summary": "In the ST.A.R.-1 case-control study (Duke ALS Clinic), patients with a confirmed ALS reversal reported significantly higher odds of taking specific supplements and compounds compared with control patients with typically progressive ALS. Individual patient regimens are not published per person.",
+      "evidence_excerpts": [
+        "Of 89 possible reversals identified, 36 cases were included because chart or literature review confirmed their diagnosis and a robust, sustained improvement in at least one objective measure. [PMID:29607695]"
+      ],
+      "sources": [
+        {
+          "title": "\"ALS reversals\": demographics, disease characteristics, treatments, and co-morbidities",
+          "url": "https://pubmed.ncbi.nlm.nih.gov/29607695/",
+          "source_type": "pubmed",
+          "domain": "pubmed.ncbi.nlm.nih.gov",
+          "year": 2018,
+          "identifier": "PMID:29607695"
+        },
+        {
+          "title": "ST.A.R. Program - ALS Reversals",
+          "url": "https://alsreversals.com/st-a-r-program/",
+          "source_type": "official_site",
+          "domain": "alsreversals.com",
+          "year": null,
+          "identifier": null
+        },
+        {
+          "title": "ALSUntangled 44: curcumin",
+          "url": "https://pubmed.ncbi.nlm.nih.gov/29493344/",
+          "source_type": "pubmed",
+          "domain": "pubmed.ncbi.nlm.nih.gov",
+          "year": 2018,
+          "identifier": "PMID:29493344"
+        },
+        {
+          "title": "NCT04499963: Trial of Theracurmin for Patients With Amyotrophic Lateral Sclerosis (ALS)",
+          "url": "https://clinicaltrials.gov/study/NCT04499963",
+          "source_type": "clinical_trial",
+          "domain": "clinicaltrials.gov",
+          "year": null,
+          "identifier": "NCT04499963"
+        }
+      ]
+    },
+    {
+      "id": "star1_immune_mimicker",
+      "label": "ST.A.R.-1 Subgroup: Immune Response / Possible ALS Mimicker (within n=36 cohort)",
+      "entry_type": "clustered_cohort",
+      "documented_cases_count": null,
+      "cohort_note": "Exact number of patients with MG/immune factors within the ST.A.R.-1 cohort is not separately reported in the public abstract; overlaps with ST.A.R.-1.",
+      "primary_factor_category": "Immune response / ALS mimicker",
+      "suspected_or_associated_factors": [
+        "Higher prevalence of myasthenia gravis (MG)",
+        "Hypothesis of a rare antibody-mediated ALS mimicker",
+        "Higher frequency of purely lower motor neuron (LMN) presentation",
+        "Higher use of azathioprine (immunomodulator)"
+      ],
+      "clinical_validation_status": "Hypothesis under investigation; authors note that clinical and EMG findings make a classic mimicker unlikely in most cases, though immune mechanisms remain relevant.",
+      "summary": "Within the ST.A.R.-1 cohort, myasthenia gravis and purely lower motor neuron presentations occurred more frequently than expected in the general population. Dr. Bedlack cites an unrecognized ALS mimicker or an endogenous immune/resistance response as one of four primary explanations.",
+      "evidence_excerpts": [
+        "The prevalences of myasthenia gravis (MG) and purely lower motor neuron disease in cases were higher than estimates of these prevalences in the general population. [PMID:29607695]",
+        "In this program, we will be looking for mimickers and endogenous mechanisms that might make someone more resistant to ALS. [alsreversals.com]"
+      ],
+      "sources": [
+        {
+          "title": "\"ALS reversals\": demographics, disease characteristics, treatments, and co-morbidities",
+          "url": "https://pubmed.ncbi.nlm.nih.gov/29607695/",
+          "source_type": "pubmed",
+          "domain": "pubmed.ncbi.nlm.nih.gov",
+          "year": 2018,
+          "identifier": "PMID:29607695"
+        },
+        {
+          "title": "ST.A.R. Program - ALS Reversals",
+          "url": "https://alsreversals.com/st-a-r-program/",
+          "source_type": "official_site",
+          "domain": "alsreversals.com",
+          "year": null,
+          "identifier": null
+        }
+      ]
+    },
+    {
+      "id": "star2_genetics_igfbp7",
+      "label": "ST.A.R.-2 Genetic Cohort: IGFBP7 Variant (n=22 WGS)",
+      "entry_type": "clustered_cohort",
+      "documented_cases_count": 22,
+      "cohort_note": "Overlapping subcohort of 22 documented ALS reversals compared against CReATe PGB (n=103) and Target ALS (n=140) controls (NCT03464903).",
+      "primary_factor_category": "Genetics",
+      "suspected_or_associated_factors": [
+        "IGFBP7 variant rs4242007 (OR = 12.0; lowers IGFBP7 expression)",
+        "3 reversals homozygous for rs4242007 (vs. 0/243 typical ALS controls)",
+        "Potentially enhanced neuroprotective IGF-1 signaling",
+        "IGFBP7-AS1 associated with ALS resistance (2026 follow-up study)",
+        "Secondary locus near GRIP1 (significance still uncertain)"
+      ],
+      "clinical_validation_status": "Genome-wide association replicated in a validation cohort (small sample size; IGFBP7 further supported as a therapeutic target in 2026). Active/planned R.O.A.R. follow-up trial using HMB to reduce IGFBP7: NCT07589764 (NOT_YET_RECRUITING).",
+      "summary": "Whole-genome sequencing in the ST.A.R.-2 program significantly linked the ALS reversal phenotype to a non-coding variant in the IGFBP7 gene (rs4242007), which lowers brain IGFBP7 expression and may enhance neuroprotective IGF-1 signaling.",
+      "evidence_excerpts": [
+        "The lead single nucleotide variant (SNV) from the first locus was rs4242007 (primary cohort GWAS OR = 12.0, 95% CI 4.1 to 34.6), which is in an IGFBP7 intron and is in near-perfect linkage disequilibrium with a SNV in the IGFBP7 promoter region. [PMID:39079071]",
+        "A single nucleotide variant in an insulin-like growth factor (IGFBP7) promotor, which reduces IGFBP7 levels in brain, was previously associated with an ALS \"reversal\" phenotype. [PMID:40944442]"
+      ],
+      "sources": [
+        {
+          "title": "Genetic Associations With an Amyotrophic Lateral Sclerosis Reversal Phenotype",
+          "url": "https://pubmed.ncbi.nlm.nih.gov/39079071/",
+          "source_type": "pubmed",
+          "domain": "pubmed.ncbi.nlm.nih.gov",
+          "year": 2024,
+          "identifier": "PMID:39079071"
+        },
+        {
+          "title": "Examining IGFBP7 as a potential therapeutic target in people with ALS",
+          "url": "https://pubmed.ncbi.nlm.nih.gov/40944442/",
+          "source_type": "pubmed",
+          "domain": "pubmed.ncbi.nlm.nih.gov",
+          "year": 2026,
+          "identifier": "PMID:40944442"
+        },
+        {
+          "title": "Genetics of ALS - genes and modifier",
+          "url": "https://pubmed.ncbi.nlm.nih.gov/40772638/",
+          "source_type": "pubmed",
+          "domain": "pubmed.ncbi.nlm.nih.gov",
+          "year": 2025,
+          "identifier": "PMID:40772638"
+        }
+      ]
+    },
+    {
+      "id": "starlite_environmental_exposures",
+      "label": "StARLiTE Cohort: Environmental Exposures (n=25)",
+      "entry_type": "clustered_cohort",
+      "documented_cases_count": 25,
+      "cohort_note": "Overlapping subcohort of 25 ALS reversals compared against 6,187 typical ALS controls.",
+      "primary_factor_category": "Environmental factors",
+      "suspected_or_associated_factors": [
+        "Highly heterogeneous lifetime environmental exposures (largely similar to controls)",
+        "Several specific differences flagged for follow-up research (not detailed in public abstract)"
+      ],
+      "clinical_validation_status": "Observational questionnaire study; no single uniform environmental factor explains the cohort.",
+      "summary": "In the StARLiTE study, ALS reversal participants completed comprehensive lifetime environmental exposure questionnaires. Overall exposure profiles were largely comparable to the large control group, with substantial heterogeneity among reversal cases.",
+      "evidence_excerpts": [
+        "For this study, twenty-five of these \"ALS Reversals\" completed extensive environmental exposure questionnaires. [PMID:35775279]"
+      ],
+      "sources": [
+        {
+          "title": "Study of \"ALS reversals\": LifeTime environmental exposures (StARLiTE)",
+          "url": "https://pubmed.ncbi.nlm.nih.gov/35775279/",
+          "source_type": "pubmed",
+          "domain": "pubmed.ncbi.nlm.nih.gov",
+          "year": 2023,
+          "identifier": "PMID:35775279"
+        }
+      ]
+    },
+    {
+      "id": "case_lunasin_roar",
+      "label": "Publicly Documented Case: Lunasin (Soy Peptide) — Tested in R.O.A.R.",
+      "entry_type": "individual_case",
+      "documented_cases_count": 1,
+      "cohort_note": "1 widely publicized ALS reversal that prompted an official R.O.A.R. trial (NCT02709330).",
+      "primary_factor_category": "Supplements / Diet",
+      "suspected_or_associated_factors": [
+        "Lunasin (soy peptide; associated with histone acetylation in vitro)"
+      ],
+      "clinical_validation_status": "NOT replicated: a 12-month open-label R.O.A.R. trial (NCT02709330) demonstrated that Lunasin did not slow ALS disease progression.",
+      "summary": "A widely publicized individual ALS reversal was associated with taking the soy peptide Lunasin. Dr. Bedlack's R.O.A.R. team evaluated Lunasin in an open-label clinical trial and found no slowing of ALS progression.",
+      "evidence_excerpts": [
+        "Objective: Lunasin, a soy peptide that reportedly alters histone acetylation in vitro, was associated with a single ALS reversal in the media. [PMID:30663902]"
+      ],
+      "sources": [
+        {
+          "title": "Lunasin does not slow ALS progression: results of an open-label, single-center, hybrid-virtual 12-month trial",
+          "url": "https://pubmed.ncbi.nlm.nih.gov/30663902/",
+          "source_type": "pubmed",
+          "domain": "pubmed.ncbi.nlm.nih.gov",
+          "year": 2019,
+          "identifier": "PMID:30663902"
+        },
+        {
+          "title": "NCT02709330: ALS Reversals - Lunasin Regimen",
+          "url": "https://clinicaltrials.gov/study/NCT02709330",
+          "source_type": "clinical_trial",
+          "domain": "clinicaltrials.gov",
+          "year": null,
+          "identifier": "NCT02709330"
+        },
+        {
+          "title": "ALS Reversals: What Are They and How Can We Make Them Happen ...",
+          "url": "https://www.als.org/blog/als-reversals-what-are-they-and-how-can-we-make-them-happen-more-often",
+          "source_type": "web",
+          "domain": "als.org",
+          "year": null,
+          "identifier": null
+        }
+      ]
+    },
+    {
+      "id": "case_alsuntangled_astaxanthin",
+      "label": "Publicly Documented Case (ALSUntangled # 69: astaxanthin)",
+      "entry_type": "individual_case",
+      "documented_cases_count": 1,
+      "cohort_note": "1 verified ALS reversal reported in ALSUntangled # 69: astaxanthin (occurred during use of a combination/cocktail of alternative therapies).",
+      "primary_factor_category": "Supplements / alternative combination",
+      "suspected_or_associated_factors": [
+        "Combination of alternative therapies including astaxanthin"
+      ],
+      "clinical_validation_status": "Single verified case within a multi-agent combination regimen; no clinical ALS trial establishing causality (ALSUntangled).",
+      "summary": "According to peer-reviewed ALSUntangled reporting (2023), one verified ALS reversal occurred in an individual using a cocktail of alternative treatments including astaxanthin. A single case within a combination regimen does not establish a causal relationship.",
+      "evidence_excerpts": [
+        "While there are no ALS-specific pre-clinical studies, one verified \"ALS reversal\" occurred in a person using a combination of alternative therapies which included astaxanthin. [PMID:36694292]"
+      ],
+      "sources": [
+        {
+          "title": "ALSUntangled # 69: astaxanthin",
+          "url": "https://pubmed.ncbi.nlm.nih.gov/36694292/",
+          "source_type": "pubmed",
+          "domain": "pubmed.ncbi.nlm.nih.gov",
+          "year": 2023,
+          "identifier": "PMID:36694292"
+        }
+      ]
+    },
+    {
+      "id": "case_alsuntangled_ozone_therapy",
+      "label": "Publicly Documented Case (ALSUntangled #68: ozone therapy)",
+      "entry_type": "individual_case",
+      "documented_cases_count": 1,
+      "cohort_note": "1 verified ALS reversal reported in ALSUntangled #68: ozone therapy (occurred during use of a combination/cocktail of alternative therapies).",
+      "primary_factor_category": "Alternative therapy / combination",
+      "suspected_or_associated_factors": [
+        "Combination of alternative therapies including ozone therapy"
+      ],
+      "clinical_validation_status": "Single verified case within a multi-agent combination regimen; no clinical ALS trial establishing causality (ALSUntangled).",
+      "summary": "According to peer-reviewed ALSUntangled reporting (2023), one verified ALS reversal occurred in an individual using a cocktail of alternative treatments including ozone therapy. A single case within a combination regimen does not establish a causal relationship.",
+      "evidence_excerpts": [
+        "One verified \"ALS reversal\" occurred on a cocktail of alternative treatments including ozone. [PMID:36398749]"
+      ],
+      "sources": [
+        {
+          "title": "ALSUntangled #68: ozone therapy",
+          "url": "https://pubmed.ncbi.nlm.nih.gov/36398749/",
+          "source_type": "pubmed",
+          "domain": "pubmed.ncbi.nlm.nih.gov",
+          "year": 2023,
+          "identifier": "PMID:36398749"
+        }
+      ]
+    },
+    {
+      "id": "non_public_individual_dossiers",
+      "label": "Other Individual Dossiers in Primary Registry — Duke/ST.A.R. Database (total registered: 66)",
+      "entry_type": "non_public_dossier",
+      "documented_cases_count": 66,
+      "cohort_note": "Current official counter on alsreversals.com (Duke ST.A.R. registry): 66 confirmed ALS reversals. Individual medical records are not published per patient online due to medical privacy laws (HIPAA); the ST.A.R. cohorts above represent overlapping sub-analyses within this overall total.",
+      "primary_factor_category": "Not publicly specified",
+      "suspected_or_associated_factors": [
+        "Not publicly specified per individual dossier (medical privacy / HIPAA)"
+      ],
+      "clinical_validation_status": "Ongoing multidisciplinary investigation through the Duke ST.A.R. program (genetics, microbiome, neuroimaging, tissue analysis, environmental exposures) and R.O.A.R. pilot trials.",
+      "summary": "The complete list of individual confirmed ALS reversals (including patient-specific interventions or suspected reasons per person) is not publicly accessible. As the most prominent international registry, Dr. Bedlack's ST.A.R. program investigates these de-identified records across four main hypotheses: an ALS mimicker, an unusual form of ALS, an innate compensatory mechanism, or an effective external intervention.",
+      "evidence_excerpts": [
+        "In this program, we will be looking for mimickers and endogenous mechanisms that might make someone more resistant to ALS. [alsreversals.com]"
+      ],
+      "sources": [
+        {
+          "title": "ALS Reversals",
+          "url": "https://alsreversals.com/",
+          "source_type": "official_site",
+          "domain": "alsreversals.com",
+          "year": null,
+          "identifier": null
+        },
+        {
+          "title": "ABOUT - ALS Reversals",
+          "url": "https://alsreversals.com/about/",
+          "source_type": "official_site",
+          "domain": "alsreversals.com",
+          "year": null,
+          "identifier": null
+        },
+        {
+          "title": "ST.A.R. Program - ALS Reversals",
+          "url": "https://alsreversals.com/st-a-r-program/",
+          "source_type": "official_site",
+          "domain": "alsreversals.com",
+          "year": null,
+          "identifier": null
+        }
+      ]
+    }
+  ],
+  "clinical_trials": [
+    {
+      "nct_id": "NCT02709330",
+      "title": "ALS Reversals - Lunasin Regimen",
+      "status": "COMPLETED",
+      "summary": "This is a 12-month, widely inclusive, largely virtual, single-center, open-label pilot trial utilizing a historical control group. Participants will receive a Lunasin regimen and will be asked to register for an account of PatientsLikeMe website, where after the initial in-clinic visit, they will be asked to enter specific data.",
+      "url": "https://clinicaltrials.gov/study/NCT02709330"
+    },
+    {
+      "nct_id": "NCT07589764",
+      "title": "Pilot Trial Utilizing β-hydroxy-β-methylbutyrate to Lower IGFBP7 Levels in People With ALS",
+      "status": "NOT_YET_RECRUITING",
+      "summary": "This is an open label trial of a supplement called HMB in patients with ALS. The researchers are evaluating its safety and tolerability, as well as its ability to lower insulin-like growth-factor binding protein 7 (IGFBP7) and Neurofilament light chain levels (NFL) and to slow ALS Functional Rating Scale, Revised (ALSFRS-R) progression.",
+      "url": "https://clinicaltrials.gov/study/NCT07589764"
+    },
+    {
+      "nct_id": "NCT04499963",
+      "title": "Trial of Theracurmin for Patients With Amyotrophic Lateral Sclerosis (ALS)",
+      "status": "COMPLETED",
+      "summary": "This will be a 6-month, widely inclusive, virtual, single-center, open-label pilot trial utilizing a historical control group.",
+      "url": "https://clinicaltrials.gov/study/NCT04499963"
+    },
+    {
+      "nct_id": "NCT03464903",
+      "title": "Study of ALS Reversals 2: Genetic Analyses",
+      "status": "COMPLETED",
+      "summary": "The purpose of this study is to try to understand why reversals of amyotrophic lateral sclerosis (ALS) and primary muscular atrophy (PMA) take place. The study will enroll patients with ALS or PMA reversals to give saliva samples in order to determine if the ALS or PMA reversal is because of certain changes in the genetic code.",
+      "url": "https://clinicaltrials.gov/study/NCT03464903"
+    },
+    {
+      "nct_id": "NCT03706391",
+      "title": "Study of ALS Reversals 4: LifeTime Exposures",
+      "status": "COMPLETED",
+      "summary": "Hypothesis: There exists patients who have met ALS or PMA diagnostic criteria and subsequently experienced robust and sustained improvement, i.e. a \"reversal.\" Thirty-eight of these patients were identified in the prior Duke University study, Documentation of Known ALS Reversals (St.A.R. Protocol 1, Duke IRB Pro00076395). The investigators hypothesize these patients have had different environmental exposures than patients with typically progressive ALS. Identification of specific environmental influences may point to exposures which are protective or exposure that lead to the development of a ",
+      "url": "https://clinicaltrials.gov/study/NCT03706391"
+    }
+  ],
+  "total_sources_collected": 33,
+  "sources_by_type": {
+    "official_site": 4,
+    "pubmed": 13,
+    "clinical_trial": 5,
+    "web": 11
+  },
+  "all_verified_sources": [
+    {
+      "title": "ALS Reversals",
+      "url": "https://alsreversals.com/",
+      "source_type": "official_site",
+      "domain": "alsreversals.com",
+      "year": null,
+      "identifier": null
+    },
+    {
+      "title": "ABOUT - ALS Reversals",
+      "url": "https://alsreversals.com/about/",
+      "source_type": "official_site",
+      "domain": "alsreversals.com",
+      "year": null,
+      "identifier": null
+    },
+    {
+      "title": "ST.A.R. Program - ALS Reversals",
+      "url": "https://alsreversals.com/st-a-r-program/",
+      "source_type": "official_site",
+      "domain": "alsreversals.com",
+      "year": null,
+      "identifier": null
+    },
+    {
+      "title": "R.O.A.R. PROGRAM - ALS Reversals",
+      "url": "https://alsreversals.com/r-o-a-r-program/",
+      "source_type": "official_site",
+      "domain": "alsreversals.com",
+      "year": null,
+      "identifier": null
+    },
+    {
+      "title": "ALSUntangled # 69: astaxanthin",
+      "url": "https://pubmed.ncbi.nlm.nih.gov/36694292/",
+      "source_type": "pubmed",
+      "domain": "pubmed.ncbi.nlm.nih.gov",
+      "year": 2023,
+      "identifier": "PMID:36694292"
+    },
+    {
+      "title": "ALSUntangled #68: ozone therapy",
+      "url": "https://pubmed.ncbi.nlm.nih.gov/36398749/",
+      "source_type": "pubmed",
+      "domain": "pubmed.ncbi.nlm.nih.gov",
+      "year": 2023,
+      "identifier": "PMID:36398749"
+    },
+    {
+      "title": "Lunasin does not slow ALS progression: results of an open-label, single-center, hybrid-virtual 12-month trial",
+      "url": "https://pubmed.ncbi.nlm.nih.gov/30663902/",
+      "source_type": "pubmed",
+      "domain": "pubmed.ncbi.nlm.nih.gov",
+      "year": 2019,
+      "identifier": "PMID:30663902"
+    },
+    {
+      "title": "\"ALS reversals\": demographics, disease characteristics, treatments, and co-morbidities",
+      "url": "https://pubmed.ncbi.nlm.nih.gov/29607695/",
+      "source_type": "pubmed",
+      "domain": "pubmed.ncbi.nlm.nih.gov",
+      "year": 2018,
+      "identifier": "PMID:29607695"
+    },
+    {
+      "title": "How common are ALS plateaus and reversals?",
+      "url": "https://pubmed.ncbi.nlm.nih.gov/26658909/",
+      "source_type": "pubmed",
+      "domain": "pubmed.ncbi.nlm.nih.gov",
+      "year": 2016,
+      "identifier": "PMID:26658909"
+    },
+    {
+      "title": "Genetic Associations With an Amyotrophic Lateral Sclerosis Reversal Phenotype",
+      "url": "https://pubmed.ncbi.nlm.nih.gov/39079071/",
+      "source_type": "pubmed",
+      "domain": "pubmed.ncbi.nlm.nih.gov",
+      "year": 2024,
+      "identifier": "PMID:39079071"
+    },
+    {
+      "title": "Study of \"ALS reversals\": LifeTime environmental exposures (StARLiTE)",
+      "url": "https://pubmed.ncbi.nlm.nih.gov/35775279/",
+      "source_type": "pubmed",
+      "domain": "pubmed.ncbi.nlm.nih.gov",
+      "year": 2023,
+      "identifier": "PMID:35775279"
+    },
+    {
+      "title": "Examining IGFBP7 as a potential therapeutic target in people with ALS",
+      "url": "https://pubmed.ncbi.nlm.nih.gov/40944442/",
+      "source_type": "pubmed",
+      "domain": "pubmed.ncbi.nlm.nih.gov",
+      "year": 2026,
+      "identifier": "PMID:40944442"
+    },
+    {
+      "title": "Author Response: Genetic Associations With an Amyotrophic Lateral Sclerosis Reversal Phenotype",
+      "url": "https://pubmed.ncbi.nlm.nih.gov/41043093/",
+      "source_type": "pubmed",
+      "domain": "pubmed.ncbi.nlm.nih.gov",
+      "year": 2025,
+      "identifier": "PMID:41043093"
+    },
+    {
+      "title": "ALSUntangled 44: curcumin",
+      "url": "https://pubmed.ncbi.nlm.nih.gov/29493344/",
+      "source_type": "pubmed",
+      "domain": "pubmed.ncbi.nlm.nih.gov",
+      "year": 2018,
+      "identifier": "PMID:29493344"
+    },
+    {
+      "title": "Genetics of ALS - genes and modifier",
+      "url": "https://pubmed.ncbi.nlm.nih.gov/40772638/",
+      "source_type": "pubmed",
+      "domain": "pubmed.ncbi.nlm.nih.gov",
+      "year": 2025,
+      "identifier": "PMID:40772638"
+    },
+    {
+      "title": "Plateaus and reversals evaluated by different methods in patients with limb-onset amyotrophic lateral sclerosis",
+      "url": "https://pubmed.ncbi.nlm.nih.gov/35074582/",
+      "source_type": "pubmed",
+      "domain": "pubmed.ncbi.nlm.nih.gov",
+      "year": 2022,
+      "identifier": "PMID:35074582"
+    },
+    {
+      "title": "[A patient with motor neuron syndrome clinically similar to amyotrophic lateral sclerosis, presenting spontaneous recovery]",
+      "url": "https://pubmed.ncbi.nlm.nih.gov/11332188/",
+      "source_type": "pubmed",
+      "domain": "pubmed.ncbi.nlm.nih.gov",
+      "year": 2000,
+      "identifier": "PMID:11332188"
+    },
+    {
+      "title": "NCT02709330: ALS Reversals - Lunasin Regimen",
+      "url": "https://clinicaltrials.gov/study/NCT02709330",
+      "source_type": "clinical_trial",
+      "domain": "clinicaltrials.gov",
+      "year": null,
+      "identifier": "NCT02709330"
+    },
+    {
+      "title": "NCT07589764: Pilot Trial Utilizing β-hydroxy-β-methylbutyrate to Lower IGFBP7 Levels in People With ALS",
+      "url": "https://clinicaltrials.gov/study/NCT07589764",
+      "source_type": "clinical_trial",
+      "domain": "clinicaltrials.gov",
+      "year": null,
+      "identifier": "NCT07589764"
+    },
+    {
+      "title": "NCT04499963: Trial of Theracurmin for Patients With Amyotrophic Lateral Sclerosis (ALS)",
+      "url": "https://clinicaltrials.gov/study/NCT04499963",
+      "source_type": "clinical_trial",
+      "domain": "clinicaltrials.gov",
+      "year": null,
+      "identifier": "NCT04499963"
+    },
+    {
+      "title": "NCT03464903: Study of ALS Reversals 2: Genetic Analyses",
+      "url": "https://clinicaltrials.gov/study/NCT03464903",
+      "source_type": "clinical_trial",
+      "domain": "clinicaltrials.gov",
+      "year": null,
+      "identifier": "NCT03464903"
+    },
+    {
+      "title": "NCT03706391: Study of ALS Reversals 4: LifeTime Exposures",
+      "url": "https://clinicaltrials.gov/study/NCT03706391",
+      "source_type": "clinical_trial",
+      "domain": "clinicaltrials.gov",
+      "year": null,
+      "identifier": "NCT03706391"
+    },
+    {
+      "title": "ALS Reversals",
+      "url": "https://www.beat-als.org/",
+      "source_type": "web",
+      "domain": "beat-als.org",
+      "year": null,
+      "identifier": null
+    },
+    {
+      "title": "ALS Reversals - The LVH ALS Foundation",
+      "url": "https://lvhalsfoundation.org/als-reversals/",
+      "source_type": "web",
+      "domain": "lvhalsfoundation.org",
+      "year": null,
+      "identifier": null
+    },
+    {
+      "title": "ALS Reversals - The 48 documented cases with Dr Richard ...Reversals - ALS Heroes",
+      "url": "https://www.youtube.com/watch?v=Lhs4T5NhdUc",
+      "source_type": "web",
+      "domain": "youtube.com",
+      "year": null,
+      "identifier": null
+    },
+    {
+      "title": "Reversals - ALS Heroes",
+      "url": "https://alsheroes.com/resources/reversals/",
+      "source_type": "web",
+      "domain": "alsheroes.com",
+      "year": null,
+      "identifier": null
+    },
+    {
+      "title": "ALS Untangled®",
+      "url": "https://www.alsuntangled.com/",
+      "source_type": "web",
+      "domain": "alsuntangled.com",
+      "year": null,
+      "identifier": null
+    },
+    {
+      "title": "Hyperbaric Oxygen - ALS Untangled®",
+      "url": "https://www.alsuntangled.com/review/hyperbaric-oxygen/",
+      "source_type": "web",
+      "domain": "alsuntangled.com",
+      "year": null,
+      "identifier": null
+    },
+    {
+      "title": "ALS Reversals: What Are They and How Can We Make Them Happen ...",
+      "url": "https://www.als.org/blog/als-reversals-what-are-they-and-how-can-we-make-them-happen-more-often",
+      "source_type": "web",
+      "domain": "als.org",
+      "year": null,
+      "identifier": null
+    },
+    {
+      "title": "ALS Reversals - Healing ALS",
+      "url": "https://healingals.org/als-reversals/",
+      "source_type": "web",
+      "domain": "healingals.org",
+      "year": null,
+      "identifier": null
+    },
+    {
+      "title": "Full article: ALSUntangled #81: Pyridostigmine (mestinon®)",
+      "url": "https://www.tandfonline.com/doi/full/10.1080/21678421.2025.2582830",
+      "source_type": "web",
+      "domain": "tandfonline.com",
+      "year": null,
+      "identifier": null
+    },
+    {
+      "title": "Our Team - Duke ALS Clinic",
+      "url": "https://alsclinic.duke.edu/our-team/",
+      "source_type": "web",
+      "domain": "alsclinic.duke.edu",
+      "year": null,
+      "identifier": null
+    },
+    {
+      "title": "Promising Alternative and Off-Label Treatments for ALS",
+      "url": "https://www.iamals.org/als-calendar/promising-alternative-and-off-label-treatments-for-als/",
+      "source_type": "web",
+      "domain": "iamals.org",
+      "year": null,
+      "identifier": null
+    }
+  ],
+  "steps": [
+    {
+      "step": "1. Instructions",
+      "tool": "ConfigLoader",
+      "detail": "instructions.md: 11 domains, 4 seed URLs, 3 PubMed queries",
+      "items_found": 10,
+      "duration_seconds": 0.0,
+      "status": "ok"
+    },
+    {
+      "step": "2. Primary Registry",
+      "tool": "OfficialSiteTool",
+      "detail": "4/4 pages fetched (counter=66)",
+      "items_found": 4,
+      "duration_seconds": 1.35,
+      "status": "ok"
+    },
+    {
+      "step": "3. PubMed",
+      "tool": "PubMedTool",
+      "detail": "Bedlack[Author] AND (\"ALS reversal\"[Title/Abstract] OR \"ALS reversals\"[Title/Abs...",
+      "items_found": 9,
+      "duration_seconds": 0.54,
+      "status": "ok"
+    },
+    {
+      "step": "3. PubMed",
+      "tool": "PubMedTool",
+      "detail": "Bedlack[Author] AND (ALSUntangled[Title] AND (reversal[Title/Abstract] OR curcum...",
+      "items_found": 1,
+      "duration_seconds": 0.49,
+      "status": "ok"
+    },
+    {
+      "step": "3. PubMed",
+      "tool": "PubMedTool",
+      "detail": "\"ALS reversals\"[Title/Abstract] OR \"ALS reversal phenotype\"[Title/Abstract] OR (...",
+      "items_found": 3,
+      "duration_seconds": 0.52,
+      "status": "ok"
+    },
+    {
+      "step": "4. ClinicalTrials",
+      "tool": "ClinicalTrialsTool",
+      "detail": "4 ALS trials found (Bedlack AND (reversal OR ROAR OR Lunasin OR Therac)",
+      "items_found": 4,
+      "duration_seconds": 0.22,
+      "status": "ok"
+    },
+    {
+      "step": "4. ClinicalTrials",
+      "tool": "ClinicalTrialsTool",
+      "detail": "5 ALS trials found (\"ALS reversal\" OR \"ALS reversals\")",
+      "items_found": 1,
+      "duration_seconds": 0.24,
+      "status": "ok"
+    },
+    {
+      "step": "5. Web Search",
+      "tool": "WebSearchTool",
+      "detail": "alsreversals.com Bedlack ROAR trials",
+      "items_found": 4,
+      "duration_seconds": 3.48,
+      "status": "ok"
+    },
+    {
+      "step": "5. Web Search",
+      "tool": "WebSearchTool",
+      "detail": "ALSUntangled \"ALS reversal\" promising treatments",
+      "items_found": 5,
+      "duration_seconds": 3.56,
+      "status": "ok"
+    },
+    {
+      "step": "5. Web Search",
+      "tool": "WebSearchTool",
+      "detail": "Bedlack ST.A.R. R.O.A.R. ALS promising supplements medications",
+      "items_found": 2,
+      "duration_seconds": 3.93,
+      "status": "ok"
+    },
+    {
+      "step": "5b. Page Extraction",
+      "tool": "PageFetcherTool",
+      "detail": "2/3 web pages fetched (alsuntangled.com, alsuntangled.com)",
+      "items_found": 2,
+      "duration_seconds": 1.34,
+      "status": "ok"
+    },
+    {
+      "step": "6. Synthesis",
+      "tool": "ReversalsExtractor",
+      "detail": "33 live sources -> 8 case/cohort entries",
+      "items_found": 8,
+      "duration_seconds": 0.01,
+      "status": "ok"
+    }
+  ],
+  "privacy_and_overlap_note": "Individual patient records in clinical registries (such as the Duke/ST.A.R. database) are largely not published individually due to medical privacy regulations (HIPAA). Counts in ST.A.R. substudies (such as ST.A.R.-1, ST.A.R.-2, and StARLiTE) represent overlapping subgroups within the same total pool of confirmed reversals and must not be added together.",
+  "disclaimer": "Medical Disclaimer: A statistical or case-level association between a supplement, medication, or intervention and ALS stabilization/reversal does not prove causality or clinical efficacy. This report is for informational purposes only and does not constitute medical advice."
+}

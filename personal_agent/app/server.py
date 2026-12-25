@@ -132,6 +132,26 @@ def make_handler(
                 if path in ("/", "/index.html"):
                     self._send_html(STATIC_DIR / "index.html")
                     return
+                if path == "/personal.html":
+                    self._send_html(STATIC_DIR / "personal.html")
+                    return
+                if path.startswith("/api/central-data/"):
+                    fname = path.split("/api/central-data/", 1)[1]
+                    allowed = {
+                        "correlation_analysis.json",
+                        "practical_suggestions.json",
+                        "promising_treatments.json",
+                        "als_causes.json",
+                    }
+                    if fname not in allowed:
+                        self._send_json({"error": "Not allowed"}, status=HTTPStatus.NOT_FOUND)
+                        return
+                    target = client.central_output_dir / fname
+                    if not target.is_file():
+                        self._send_json({"error": f"{fname} not found locally"}, status=HTTPStatus.NOT_FOUND)
+                        return
+                    self._send_json(json.loads(target.read_text(encoding="utf-8")))
+                    return
                 if path == "/api/health":
                     self._send_json(
                         {

@@ -1,0 +1,298 @@
+{
+  "schema_version": "1.0",
+  "agent_name": "als_causes",
+  "generated_at": "2026-12-24 12:27:21 UTC",
+  "topic": "Top 5 Most Suspected Probable Causes of ALS (Amyotrophic Lateral Sclerosis)",
+  "queries_executed": [
+    "causes of ALS amyotrophic lateral sclerosis",
+    "ALS genetic environmental risk factors pathogenesis",
+    "\"amyotrophic lateral sclerosis\"[Title] AND (etiology[Title/Abstract] OR pathogenesis[Title/Abstract]) AND review[Publication Type]",
+    "\"amyotrophic lateral sclerosis\"[Title] AND (\"risk factors\"[Title/Abstract] OR \"environmental\"[Title/Abstract] OR \"excitotoxicity\"[Title/Abstract] OR \"neuroinflammation\"[Title/Abstract])"
+  ],
+  "total_web_sources": 14,
+  "total_scientific_sources": 18,
+  "pages_fetched": 4,
+  "top_causes": [
+    {
+      "rank": 1,
+      "name": "Genetic Mutations and Hereditary Predisposition",
+      "category": "Genetic",
+      "evidence_strength": "Strongly supported",
+      "evidence_score": 144.6,
+      "web_mentions": 11,
+      "scientific_mentions": 13,
+      "summary": "Alterations in specific genes play a direct role in familial ALS (approximately 5-10% of cases) and likely also increase susceptibility in sporadic ALS through complex gene-environment interactions.",
+      "mechanism": "Mutations in genes such as C9orf72, SOD1, TARDBP, and FUS disrupt key cellular processes including protein folding, RNA processing, and motor neuron survival.",
+      "key_factors": [
+        "Familial inheritance",
+        "SOD1 gene",
+        "TARDBP gene",
+        "C9orf72 gene",
+        "FUS gene"
+      ],
+      "evidence_excerpts": [
+        "In 1993, an international consortium identified SOD1 as a gene responsible for autosomal dominant FALS cases, by means of linkage analysis in 18 ALS pedigrees (Rosen et al., 1993). [pmc.ncbi.nlm.nih.gov]",
+        "Recent advances in sequencing technologies and collaborative efforts have led to substantial progress in identifying the genetic causes of amyotrophic lateral sclerosis (ALS). [pubmed.ncbi.nlm.nih.gov]"
+      ],
+      "sources": [
+        {
+          "title": "Genetic causes of amyotrophic lateral sclerosis: new genetic ...",
+          "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC5916786/",
+          "source_type": "web",
+          "domain": "pmc.ncbi.nlm.nih.gov",
+          "year": null
+        },
+        {
+          "title": "Amyotrophic lateral sclerosis: translating genetic discoveries into therapies",
+          "url": "https://pubmed.ncbi.nlm.nih.gov/37024676/",
+          "source_type": "scientific",
+          "domain": "pubmed.ncbi.nlm.nih.gov",
+          "year": 2023
+        },
+        {
+          "title": "Amyotrophic lateral sclerosis (ALS) - Symptoms and causesAmyotrophic lateral sclerosis: one or multiple causes? - PMCAmyotrophic Lateral Sclerosis (ALS) Causes | Northwestern ...Amyotrophic Lateral Sclerosis (ALS) - National Institute of ...Genetic causes of amyotrophic lateral sclerosis: new genetic ...Causes of ALS - ALS News Today",
+          "url": "https://www.mayoclinic.org/diseases-conditions/amyotrophic-lateral-sclerosis/symptoms-causes/syc-20354022",
+          "source_type": "web",
+          "domain": "mayoclinic.org",
+          "year": null
+        }
+      ]
+    },
+    {
+      "rank": 2,
+      "name": "Environmental Factors and Toxic Exposures",
+      "category": "Environmental",
+      "evidence_strength": "Strongly supported",
+      "evidence_score": 45.6,
+      "web_mentions": 8,
+      "scientific_mentions": 2,
+      "summary": "Prolonged exposure to harmful environmental or occupational agents—such as pesticides, heavy metals, solvents, smoking, or cyanotoxins (BMAA)—is strongly suspected as a trigger in genetically susceptible individuals.",
+      "mechanism": "Neurotoxins and lifestyle exposures can directly injure neurons, amplify oxidative stress, and promote protein aggregation or neuroinflammation.",
+      "key_factors": [
+        "Heavy metals (e.g., lead/mercury)",
+        "Military service exposure",
+        "Pesticides / herbicides",
+        "Solvents / chemicals",
+        "Smoking"
+      ],
+      "evidence_excerpts": [
+        "6 Later in life men are also more likely to be exposed to many environmental risk factors, including physical activity, head trauma, military service, heavy metal exposure, high field electromagne [pmc.ncbi.nlm.nih.gov]",
+        "Possible risk factors for veterans include exposure to lead, pesticides, and other environmental toxins. [ninds.nih.gov]"
+      ],
+      "sources": [
+        {
+          "title": "Potential Environmental Factors in Amyotrophic Lateral ...",
+          "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC4646848/",
+          "source_type": "web",
+          "domain": "pmc.ncbi.nlm.nih.gov",
+          "year": null
+        },
+        {
+          "title": "Amyotrophic Lateral Sclerosis (ALS) - National Institute of ...",
+          "url": "https://www.ninds.nih.gov/health-information/disorders/amyotrophic-lateral-sclerosis-als",
+          "source_type": "web",
+          "domain": "ninds.nih.gov",
+          "year": null
+        },
+        {
+          "title": "Amyotrophic lateral sclerosis (ALS) - Symptoms and causesAmyotrophic lateral sclerosis: one or multiple causes? - PMCAmyotrophic Lateral Sclerosis (ALS) Causes | Northwestern ...Amyotrophic Lateral Sclerosis (ALS) - National Institute of ...Genetic causes of amyotrophic lateral sclerosis: new genetic ...Causes of ALS - ALS News Today",
+          "url": "https://www.mayoclinic.org/diseases-conditions/amyotrophic-lateral-sclerosis/symptoms-causes/syc-20354022",
+          "source_type": "web",
+          "domain": "mayoclinic.org",
+          "year": null
+        }
+      ]
+    },
+    {
+      "rank": 3,
+      "name": "Oxidative Stress and Mitochondrial Dysfunction",
+      "category": "Metabolic / Cellular",
+      "evidence_strength": "Strongly supported",
+      "evidence_score": 42.6,
+      "web_mentions": 2,
+      "scientific_mentions": 5,
+      "summary": "Damaged mitochondria (the cell's energy producers) and an excess of free radicals injure the DNA, proteins, and membranes of motor neurons.",
+      "mechanism": "Motor neurons have exceptionally high energy demands; defects in mitochondria and free-radical detoxification (such as via SOD1) cause energy depletion and oxidative injury.",
+      "key_factors": [
+        "Oxidative stress",
+        "Mitochondrial dysfunction",
+        "Free radicals / ROS"
+      ],
+      "evidence_excerpts": [
+        "Several suggested molecular pathways are reviewed including SOD1 gene mutation, protein nitrosylation, phosphorylation and oxidative stress, excitotoxicity, glutamate transporter deprivation, mitochondrial involvement, protein aggregation and motor neuron trophic factors. [pubmed.ncbi.nlm.nih.gov]",
+        "We reviewed the literature to discuss recent advancements in understanding molecular mechanisms such as protein misfolding, mitochondrial dysfunction, oxidative stress, and axonal transport defects, which are critical for identifying potential therapeutic targets. [pubmed.ncbi.nlm.nih.gov]"
+      ],
+      "sources": [
+        {
+          "title": "Amyotrophic lateral sclerosis",
+          "url": "https://pubmed.ncbi.nlm.nih.gov/30879475/",
+          "source_type": "scientific",
+          "domain": "pubmed.ncbi.nlm.nih.gov",
+          "year": 2019
+        },
+        {
+          "title": "Amyotrophic lateral sclerosis: one or multiple causes? - PMC",
+          "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC3141115/",
+          "source_type": "web",
+          "domain": "pmc.ncbi.nlm.nih.gov",
+          "year": null
+        },
+        {
+          "title": "Understanding Amyotrophic Lateral Sclerosis: Pathophysiology, Diagnosis, and Therapeutic Advances",
+          "url": "https://pubmed.ncbi.nlm.nih.gov/39337454/",
+          "source_type": "scientific",
+          "domain": "pubmed.ncbi.nlm.nih.gov",
+          "year": 2024
+        }
+      ]
+    },
+    {
+      "rank": 4,
+      "name": "Glutamate Excitotoxicity (Neuronal Overstimulation)",
+      "category": "Neurochemical",
+      "evidence_strength": "Moderate to strong",
+      "evidence_score": 33.5,
+      "web_mentions": 2,
+      "scientific_mentions": 3,
+      "summary": "An excess of the neurotransmitter glutamate around motor neurons causes prolonged overstimulation and cellular injury; this pathway is also the target of the drug riluzole.",
+      "mechanism": "Reduced glutamate reuptake (including via the astrocytic EAAT2 transporter) triggers excessive calcium influx into motor neurons and ultimately cell death.",
+      "key_factors": [
+        "Excess glutamate",
+        "Excitotoxicity",
+        "Riluzole mechanism",
+        "EAAT2 / GLT-1 transporter",
+        "Calcium dysregulation"
+      ],
+      "evidence_excerpts": [
+        "This review focuses on the origin and effects of glutamate-mediated excitotoxicity in ALS (the cortical hyperexcitability hypothesis), in which increased glutamatergic signaling causes motor neurons to become hyperexcitable and eventually die. [pubmed.ncbi.nlm.nih.gov]",
+        "Over the past decade, understanding of the key pathogenetic links of ALS, including glutamate-mediated excitotoxicity and oxidative stress, has significantly advanced. [pubmed.ncbi.nlm.nih.gov]"
+      ],
+      "sources": [
+        {
+          "title": "Revisiting Glutamate Excitotoxicity in Amyotrophic Lateral Sclerosis and Age-Related Neurodegeneration",
+          "url": "https://pubmed.ncbi.nlm.nih.gov/38891774/",
+          "source_type": "scientific",
+          "domain": "pubmed.ncbi.nlm.nih.gov",
+          "year": 2024
+        },
+        {
+          "title": "Amyotrophic lateral sclerosis: one or multiple causes? - PMC",
+          "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC3141115/",
+          "source_type": "web",
+          "domain": "pmc.ncbi.nlm.nih.gov",
+          "year": null
+        },
+        {
+          "title": "Amyotrophic Lateral Sclerosis (ALS) - National Institute of ...",
+          "url": "https://www.ninds.nih.gov/health-information/disorders/amyotrophic-lateral-sclerosis-als",
+          "source_type": "web",
+          "domain": "ninds.nih.gov",
+          "year": null
+        }
+      ]
+    },
+    {
+      "rank": 5,
+      "name": "Protein Aggregation and Impaired Protein Clearance (e.g., TDP-43)",
+      "category": "Cellular / Molecular",
+      "evidence_strength": "Moderate to strong",
+      "evidence_score": 27.8,
+      "web_mentions": 1,
+      "scientific_mentions": 3,
+      "summary": "Accumulation of misfolded proteins inside motor neurons—especially TDP-43, which is found in nearly all ALS patients—is considered a central disease mechanism.",
+      "mechanism": "Misfolded proteins clump together in the cytoplasm and overwhelm cellular clearance systems (autophagy and the proteasome), ultimately leading to motor neuron death.",
+      "key_factors": [
+        "Misfolded proteins",
+        "TDP-43 aggregation",
+        "Ubiquitin-proteasome system",
+        "Proteostasis failure"
+      ],
+      "evidence_excerpts": [
+        "However, TDP-43 pathology appears to be tightly linked with its mislocalization from the nucleus to the cytoplasm, making it difficult to decouple the consequences of nuclear-to-cytoplasmic mislocalization from protein aggregation. [pubmed.ncbi.nlm.nih.gov]",
+        "Variability in neuropathology has also been observed with TDP-43 positive inclusions dominating most cases, but other cases lacking these inclusions. [pmc.ncbi.nlm.nih.gov]"
+      ],
+      "sources": [
+        {
+          "title": "The role of TDP-43 mislocalization in amyotrophic lateral sclerosis",
+          "url": "https://pubmed.ncbi.nlm.nih.gov/32799899/",
+          "source_type": "scientific",
+          "domain": "pubmed.ncbi.nlm.nih.gov",
+          "year": 2020
+        },
+        {
+          "title": "Genetic causes of amyotrophic lateral sclerosis: new genetic ...",
+          "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC5916786/",
+          "source_type": "web",
+          "domain": "pmc.ncbi.nlm.nih.gov",
+          "year": null
+        },
+        {
+          "title": "Understanding Amyotrophic Lateral Sclerosis: Pathophysiology, Diagnosis, and Therapeutic Advances",
+          "url": "https://pubmed.ncbi.nlm.nih.gov/39337454/",
+          "source_type": "scientific",
+          "domain": "pubmed.ncbi.nlm.nih.gov",
+          "year": 2024
+        }
+      ]
+    }
+  ],
+  "steps": [
+    {
+      "step": "1. Research Plan",
+      "tool": "Planner",
+      "detail": "2 web queries + 2 PubMed literature queries",
+      "items_found": 4,
+      "duration_seconds": 0.0,
+      "status": "ok"
+    },
+    {
+      "step": "2. Web Search",
+      "tool": "WebSearchTool",
+      "detail": "causes of ALS amyotrophic lateral sclerosis",
+      "items_found": 7,
+      "duration_seconds": 1.92,
+      "status": "ok"
+    },
+    {
+      "step": "2. Web Search",
+      "tool": "WebSearchTool",
+      "detail": "ALS genetic environmental risk factors pathogenesis",
+      "items_found": 7,
+      "duration_seconds": 1.67,
+      "status": "ok"
+    },
+    {
+      "step": "3. Literature",
+      "tool": "PubMedTool",
+      "detail": "\"amyotrophic lateral sclerosis\"[Title] AND (etiology[Title/Abstract] OR pathogenesis[...",
+      "items_found": 10,
+      "duration_seconds": 1.14,
+      "status": "ok"
+    },
+    {
+      "step": "3. Literature",
+      "tool": "PubMedTool",
+      "detail": "\"amyotrophic lateral sclerosis\"[Title] AND (\"risk factors\"[Title/Abstract] OR \"enviro...",
+      "items_found": 8,
+      "duration_seconds": 1.14,
+      "status": "ok"
+    },
+    {
+      "step": "4. Page Extraction",
+      "tool": "PageFetcherTool",
+      "detail": "4/5 pages fetched (pmc.ncbi.nlm.nih.gov, ninds.nih.gov, pmc.ncbi.nlm.nih.gov, pmc.ncbi.nlm.nih.gov)",
+      "items_found": 4,
+      "duration_seconds": 2.34,
+      "status": "ok"
+    },
+    {
+      "step": "5. Synthesis",
+      "tool": "Synthesizer",
+      "detail": "32 sources analyzed -> top 5 causes selected",
+      "items_found": 5,
+      "duration_seconds": 0.08,
+      "status": "ok"
+    }
+  ],
+  "disclaimer": "Note: The exact cause of most (sporadic) cases of ALS has not yet been definitively established scientifically. This overview is automatically compiled from current public web and literature sources and does not constitute medical advice."
+}

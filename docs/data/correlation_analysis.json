@@ -1,0 +1,633 @@
+{
+  "schema_version": "2.0",
+  "agent_name": "correlation_analysis",
+  "generated_at": "2026-12-24 12:28:31 UTC",
+  "instructions_file": "/home/ralfdidden/Repos/ALS-Agent-Team/central/agents/correlation_analysis/instructions.md",
+  "source_files": {
+    "causes_json": "/home/ralfdidden/Repos/ALS-Agent-Team/central/output/als_causes.json",
+    "causes_generated_at": "2026-12-24 12:27:21 UTC",
+    "reversals_json": "/home/ralfdidden/Repos/ALS-Agent-Team/central/output/als_reversals.json",
+    "reversals_generated_at": "2026-12-24 12:28:12 UTC",
+    "treatments_json": "/home/ralfdidden/Repos/ALS-Agent-Team/central/output/promising_treatments.json",
+    "treatments_generated_at": "2026-12-24 12:28:30 UTC"
+  },
+  "data_policy": "Strictly source-driven: no fabricated facts, patient records, or extra medical claims. All links, counts, and source references are drawn directly from the outputs of als_causes (als_causes.json), als_reversals (als_reversals.json), and promising_treatments (promising_treatments.json).",
+  "methodology": "The Correlation Analysis agent cross-references three independent evidence streams: (1) top probable causes & mechanisms of ALS (als_causes), (2) documented individual ALS reversals and recovery approaches from HealingALS.org (als_reversals), and (3) Dr. Richard Bedlack's ST.A.R./R.O.A.R./ALSUntangled cohorts and ClinicalTrials.gov studies (promising_treatments), ranking the top 10 links in descending order of mechanistic overlap, convergence across sources, and clinical validation status.",
+  "top_correlations": [
+    {
+      "rank": 1,
+      "id": "corr_genetics_igfbp7_resistance",
+      "cause_or_factor": "Genetic Modification & Innate Disease Resistance (IGFBP7 / IGF-1 Pathway)",
+      "category": "Genetics & Endogenous Resistance",
+      "intended_effect_on_reversal": "Lowering brain IGFBP7 expression via a protective genetic variant (rs4242007) or targeted intervention (HMB) may lift inhibition of neuroprotective IGF-1 signaling and support motor neuron survival.",
+      "linked_cause": "#1 Genetic Mutations and Hereditary Predisposition (score 144.6)",
+      "linked_reversal": "HealingALS lists 65 individuals (few report WGS/genetic testing; 1 explicitly cross-reference ST.A.R. case numbers)",
+      "linked_treatment": "ST.A.R.-2 Genetic Cohort: IGFBP7 Variant (n=22 WGS) + NCT07589764 (NOT_YET_RECRUITING)",
+      "substantiation": "ALS Causes ranks genetic mechanisms at #1. Promising Treatments documents from Dr. Bedlack's ST.A.R.-2 whole-genome sequencing (n=22 reversals) a replicated association with IGFBP7 variant rs4242007 (OR=12.0), now translated into the ROAR-HMB trial (NCT07589764). While HealingALS captures personal lifestyle/integrative narratives (65 individuals), endogenous genetic resistance provides a biological explanation for why only select patients reverse.",
+      "evidence_certainty_level": "Moderate to strong (replicated GWAS association + active R.O.A.R. pilot trial)",
+      "certainty_tier": "moderate_to_strong",
+      "plausibility_score": 89.8,
+      "missing_or_hypothetical_notes": [
+        "ST.A.R.-2 WGS sample size is small (n=22 reversals) and HMB clinical efficacy has not yet been demonstrated.",
+        "HealingALS profiles generally do not include genetic sequencing results."
+      ],
+      "sources": [
+        {
+          "title": "Genetic Associations With an Amyotrophic Lateral Sclerosis Reversal Phenotype",
+          "url": "https://pubmed.ncbi.nlm.nih.gov/39079071/",
+          "origin_agent": "promising_treatments",
+          "source_type": "pubmed",
+          "year": 2024,
+          "identifier": "PMID:39079071"
+        },
+        {
+          "title": "Examining IGFBP7 as a potential therapeutic target in people with ALS",
+          "url": "https://pubmed.ncbi.nlm.nih.gov/40944442/",
+          "origin_agent": "promising_treatments",
+          "source_type": "pubmed",
+          "year": 2026,
+          "identifier": "PMID:40944442"
+        },
+        {
+          "title": "Genetics of ALS - genes and modifier",
+          "url": "https://pubmed.ncbi.nlm.nih.gov/40772638/",
+          "origin_agent": "promising_treatments",
+          "source_type": "pubmed",
+          "year": 2025,
+          "identifier": "PMID:40772638"
+        },
+        {
+          "title": "NCT07589764: Pilot Trial Utilizing β-hydroxy-β-methylbutyrate to Lower IGFBP7 Levels in People With ALS",
+          "url": "https://clinicaltrials.gov/study/NCT07589764",
+          "origin_agent": "promising_treatments",
+          "source_type": "clinical_trial",
+          "year": null,
+          "identifier": "NCT07589764"
+        },
+        {
+          "title": "NCT03464903: Study of ALS Reversals 2: Genetic Analyses",
+          "url": "https://clinicaltrials.gov/study/NCT03464903",
+          "origin_agent": "promising_treatments",
+          "source_type": "clinical_trial",
+          "year": null,
+          "identifier": "NCT03464903"
+        },
+        {
+          "title": "Genetic causes of amyotrophic lateral sclerosis: new genetic ...",
+          "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC5916786/",
+          "origin_agent": "als_causes",
+          "source_type": "web",
+          "year": null,
+          "identifier": null
+        },
+        {
+          "title": "Amyotrophic lateral sclerosis: translating genetic discoveries into therapies",
+          "url": "https://pubmed.ncbi.nlm.nih.gov/37024676/",
+          "origin_agent": "als_causes",
+          "source_type": "scientific",
+          "year": 2023,
+          "identifier": null
+        }
+      ]
+    },
+    {
+      "rank": 2,
+      "id": "corr_curcumin_neuroinflammation_oxidative",
+      "cause_or_factor": "Bioavailable Curcumin (Theracurmin) & Anti-Inflammatory / Antioxidant Modulation",
+      "category": "Supplements / Neuroinflammation & Oxidative Stress",
+      "intended_effect_on_reversal": "Modulating neuroinflammation, microglial activation, and oxidative stress via bioavailable curcumin (Theracurmin) — investigated in R.O.A.R. and frequently paired with anti-inflammatory regimens.",
+      "linked_cause": "Oxidative Stress & Neuroinflammation (ALS Causes)",
+      "linked_reversal": "21/41 documented HealingALS individuals (e.g., Butch Machlan, Carol Jensen, Cathy Cummins, Derek Swinnard)",
+      "linked_treatment": "R.O.A.R. Theracurmin / Curcumin",
+      "substantiation": "ALS Causes identifies oxidative stress/mitochondrial dysfunction and neuroinflammation as core disease drivers. Promising Treatments links curcumin/Theracurmin to both ST.A.R.-1 supplement signals and Dr. Bedlack's R.O.A.R. pilot trial (NCT04499963). In the HealingALS directory, 21/41 individuals with documented approaches reported supplement regimens (including 0 specifically mentioning curcumin/turmeric).",
+      "evidence_certainty_level": "Moderate (mechanistic overlap + completed R.O.A.R. pilot + patient reports; efficacy unconfirmed)",
+      "certainty_tier": "moderate",
+      "plausibility_score": 74.6,
+      "missing_or_hypothetical_notes": [
+        "Full efficacy outcomes of NCT04499963 are not itemized in the loaded ClinicalTrials summary.",
+        "HealingALS individuals typically combined supplements with diet/detox rather than testing curcumin in isolation."
+      ],
+      "sources": [
+        {
+          "title": "\"ALS reversals\": demographics, disease characteristics, treatments, and co-morbidities",
+          "url": "https://pubmed.ncbi.nlm.nih.gov/29607695/",
+          "origin_agent": "promising_treatments",
+          "source_type": "pubmed",
+          "year": 2018,
+          "identifier": "PMID:29607695"
+        },
+        {
+          "title": "ST.A.R. Program - ALS Reversals",
+          "url": "https://alsreversals.com/st-a-r-program/",
+          "origin_agent": "promising_treatments",
+          "source_type": "official_site",
+          "year": null,
+          "identifier": null
+        },
+        {
+          "title": "ALSUntangled 44: curcumin",
+          "url": "https://pubmed.ncbi.nlm.nih.gov/29493344/",
+          "origin_agent": "promising_treatments",
+          "source_type": "pubmed",
+          "year": 2018,
+          "identifier": "PMID:29493344"
+        },
+        {
+          "title": "NCT04499963: Trial of Theracurmin for Patients With Amyotrophic Lateral Sclerosis (ALS)",
+          "url": "https://clinicaltrials.gov/study/NCT04499963",
+          "origin_agent": "promising_treatments",
+          "source_type": "clinical_trial",
+          "year": null,
+          "identifier": "NCT04499963"
+        },
+        {
+          "title": "HealingALS — Butch Machlan (Full ALS Reversal)",
+          "url": "https://healingals.org/alsreversals/butch-machlan/",
+          "origin_agent": "als_reversals",
+          "source_type": "healingals_directory",
+          "year": null,
+          "identifier": null
+        },
+        {
+          "title": "HealingALS — Carol Jensen (Full ALS Reversal)",
+          "url": "https://healingals.org/alsreversals/carol-jensen/",
+          "origin_agent": "als_reversals",
+          "source_type": "healingals_directory",
+          "year": null,
+          "identifier": null
+        },
+        {
+          "title": "Amyotrophic lateral sclerosis",
+          "url": "https://pubmed.ncbi.nlm.nih.gov/30879475/",
+          "origin_agent": "als_causes",
+          "source_type": "scientific",
+          "year": 2019,
+          "identifier": null
+        },
+        {
+          "title": "Amyotrophic lateral sclerosis: one or multiple causes? - PMC",
+          "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC3141115/",
+          "origin_agent": "als_causes",
+          "source_type": "web",
+          "year": null,
+          "identifier": null
+        }
+      ]
+    },
+    {
+      "rank": 3,
+      "id": "corr_nutrition_supplements_multimodal",
+      "cause_or_factor": "Targeted Nutrition, Clean Diet & Multi-Supplement Regimens",
+      "category": "Nutrition & Supplements",
+      "intended_effect_on_reversal": "Supporting mitochondrial energy metabolism, reducing systemic inflammation, and correcting micronutrient deficiencies through clean/organic/ketogenic diets and targeted supplements.",
+      "linked_cause": "#3 Oxidative Stress and Mitochondrial Dysfunction (score 42.6)",
+      "linked_reversal": "19/41 documented HealingALS individuals (e.g., Butch Machlan, Carol Jensen, Cathy Cummins, Derek Swinnard)",
+      "linked_treatment": "ST.A.R.-1 Cohort: Supplements & Off-Label Treatments (n=36) (n=36)",
+      "substantiation": "HealingALS shows that nutrition/diet (19 individuals) and supplements (21 individuals) are among the most frequently reported pillars in documented reversal stories. Promising Treatments corroborates this statistically through Dr. Bedlack's ST.A.R.-1 cohort (n=36), which found ALS reversals were significantly more likely to take specific supplements (e.g., curcumin, glutathione, vitamin D, fish oil, CoQ10) compared to typical ALS controls. ALS Causes connects these pathways to mitochondrial and oxidative stress.",
+      "evidence_certainty_level": "Moderate (high convergence in HealingALS + ST.A.R.-1 cohort; confounding by multi-agent use)",
+      "certainty_tier": "moderate",
+      "plausibility_score": 71.8,
+      "missing_or_hypothetical_notes": [
+        "ST.A.R.-1 is observational and cannot separate supplement effects from confounders or spontaneous recovery.",
+        "HealingALS profiles rarely report standardized dosages or biomarkers."
+      ],
+      "sources": [
+        {
+          "title": "\"ALS reversals\": demographics, disease characteristics, treatments, and co-morbidities",
+          "url": "https://pubmed.ncbi.nlm.nih.gov/29607695/",
+          "origin_agent": "promising_treatments",
+          "source_type": "pubmed",
+          "year": 2018,
+          "identifier": "PMID:29607695"
+        },
+        {
+          "title": "ST.A.R. Program - ALS Reversals",
+          "url": "https://alsreversals.com/st-a-r-program/",
+          "origin_agent": "promising_treatments",
+          "source_type": "official_site",
+          "year": null,
+          "identifier": null
+        },
+        {
+          "title": "ALSUntangled 44: curcumin",
+          "url": "https://pubmed.ncbi.nlm.nih.gov/29493344/",
+          "origin_agent": "promising_treatments",
+          "source_type": "pubmed",
+          "year": 2018,
+          "identifier": "PMID:29493344"
+        },
+        {
+          "title": "NCT03464903: Study of ALS Reversals 2: Genetic Analyses",
+          "url": "https://clinicaltrials.gov/study/NCT03464903",
+          "origin_agent": "promising_treatments",
+          "source_type": "clinical_trial",
+          "year": null,
+          "identifier": "NCT03464903"
+        },
+        {
+          "title": "HealingALS — Butch Machlan (Full ALS Reversal)",
+          "url": "https://healingals.org/alsreversals/butch-machlan/",
+          "origin_agent": "als_reversals",
+          "source_type": "healingals_directory",
+          "year": null,
+          "identifier": null
+        },
+        {
+          "title": "HealingALS — Carol Jensen (Full ALS Reversal)",
+          "url": "https://healingals.org/alsreversals/carol-jensen/",
+          "origin_agent": "als_reversals",
+          "source_type": "healingals_directory",
+          "year": null,
+          "identifier": null
+        },
+        {
+          "title": "Amyotrophic lateral sclerosis",
+          "url": "https://pubmed.ncbi.nlm.nih.gov/30879475/",
+          "origin_agent": "als_causes",
+          "source_type": "scientific",
+          "year": 2019,
+          "identifier": null
+        },
+        {
+          "title": "Amyotrophic lateral sclerosis: one or multiple causes? - PMC",
+          "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC3141115/",
+          "origin_agent": "als_causes",
+          "source_type": "web",
+          "year": null,
+          "identifier": null
+        }
+      ]
+    },
+    {
+      "rank": 4,
+      "id": "corr_environmental_detox_exposures",
+      "cause_or_factor": "Environmental Toxin Reduction, Detoxification & Dental Amalgam Removal",
+      "category": "Environmental Factors & Detoxification",
+      "intended_effect_on_reversal": "Reducing ongoing neurotoxic burden (heavy metals/mercury, pesticides, mold/mycotoxins) to remove environmental triggers contributing to motor neuron degeneration.",
+      "linked_cause": "#2 Environmental Factors and Toxic Exposures (score 45.6)",
+      "linked_reversal": "15/41 documented HealingALS individuals (e.g., Carol Jensen, Carol Jensen, Cathy Cummins, Derek Swinnard)",
+      "linked_treatment": "StARLiTE Cohort: Environmental Exposures (n=25) (n=25)",
+      "substantiation": "ALS Causes links environmental neurotoxins (heavy metals, pesticides, military/occupational exposures) to ALS risk. HealingALS shows strong patient-level convergence: 15/41 individuals with known approaches specifically reported detoxification protocols, heavy-metal chelation, mold remediation, or amalgam filling removal. Promising Treatments confirms via Dr. Bedlack's StARLiTE study (n=25) that environmental exposure differences between ALS reversals and typical ALS controls are actively investigated.",
+      "evidence_certainty_level": "Moderate (convergent across all 3 sources; observational, not clinically proven)",
+      "certainty_tier": "moderate",
+      "plausibility_score": 67.0,
+      "missing_or_hypothetical_notes": [
+        "StARLiTE is an observational case-control study and cannot prove causal toxin elimination.",
+        "HealingALS detoxification protocols vary widely per person and lack controlled clinical trials."
+      ],
+      "sources": [
+        {
+          "title": "Study of \"ALS reversals\": LifeTime environmental exposures (StARLiTE)",
+          "url": "https://pubmed.ncbi.nlm.nih.gov/35775279/",
+          "origin_agent": "promising_treatments",
+          "source_type": "pubmed",
+          "year": 2023,
+          "identifier": "PMID:35775279"
+        },
+        {
+          "title": "HealingALS — Carol Jensen (Full ALS Reversal)",
+          "url": "https://healingals.org/alsreversals/carol-jensen-2/",
+          "origin_agent": "als_reversals",
+          "source_type": "healingals_directory",
+          "year": null,
+          "identifier": null
+        },
+        {
+          "title": "HealingALS — Carol Jensen (Full ALS Reversal)",
+          "url": "https://healingals.org/alsreversals/carol-jensen/",
+          "origin_agent": "als_reversals",
+          "source_type": "healingals_directory",
+          "year": null,
+          "identifier": null
+        },
+        {
+          "title": "Potential Environmental Factors in Amyotrophic Lateral ...",
+          "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC4646848/",
+          "origin_agent": "als_causes",
+          "source_type": "web",
+          "year": null,
+          "identifier": null
+        },
+        {
+          "title": "Amyotrophic Lateral Sclerosis (ALS) - National Institute of ...",
+          "url": "https://www.ninds.nih.gov/health-information/disorders/amyotrophic-lateral-sclerosis-als",
+          "origin_agent": "als_causes",
+          "source_type": "web",
+          "year": null,
+          "identifier": null
+        }
+      ]
+    },
+    {
+      "rank": 5,
+      "id": "corr_integrative_offlabel_modalities",
+      "cause_or_factor": "Integrative, Off-Label & Alternative Clinical Modalities (Functional Medicine, Ozone, etc.)",
+      "category": "Integrative & Off-Label Therapies",
+      "intended_effect_on_reversal": "Combining functional medicine diagnostics, off-label compounds, or alternative clinical modalities to address multiple suspected biological pathways simultaneously.",
+      "linked_cause": "#5 Protein Aggregation and Impaired Protein Clearance (e.g., TDP-43) & #3 Oxidative Stress and Mitochondrial Dysfunction",
+      "linked_reversal": "24/41 documented HealingALS individuals (e.g., Ben Johnson, Carol Jensen, Carol Jensen, Cathy Cummins)",
+      "linked_treatment": "ST.A.R.-1 Cohort: Supplements & Off-Label Treatments (n=36) + ALSUntangled evaluations",
+      "substantiation": "In HealingALS, 24/41 documented individuals pursued integrative, functional, or alternative modalities (e.g., naturopathy, ozone, hyperbaric oxygen, acupuncture, or holistic protocols). Promising Treatments tracks systematic ALSUntangled reviews of such alternative therapies to evaluate plausibility, safety, and case verification.",
+      "evidence_certainty_level": "Hypothetical to weak (heterogeneous protocols; ALSUntangled grades vary widely)",
+      "certainty_tier": "hypothetical",
+      "plausibility_score": 48.9,
+      "missing_or_hypothetical_notes": [
+        "Modalities grouped under 'integrative/alternative' are highly heterogeneous and rarely standardized.",
+        "Safety, cost, and lack of controlled efficacy data must be weighed carefully (per ALSUntangled reviews)."
+      ],
+      "sources": [
+        {
+          "title": "\"ALS reversals\": demographics, disease characteristics, treatments, and co-morbidities",
+          "url": "https://pubmed.ncbi.nlm.nih.gov/29607695/",
+          "origin_agent": "promising_treatments",
+          "source_type": "pubmed",
+          "year": 2018,
+          "identifier": "PMID:29607695"
+        },
+        {
+          "title": "ST.A.R. Program - ALS Reversals",
+          "url": "https://alsreversals.com/st-a-r-program/",
+          "origin_agent": "promising_treatments",
+          "source_type": "official_site",
+          "year": null,
+          "identifier": null
+        },
+        {
+          "title": "ALSUntangled 44: curcumin",
+          "url": "https://pubmed.ncbi.nlm.nih.gov/29493344/",
+          "origin_agent": "promising_treatments",
+          "source_type": "pubmed",
+          "year": 2018,
+          "identifier": "PMID:29493344"
+        },
+        {
+          "title": "HealingALS — Ben Johnson (Full ALS Reversal)",
+          "url": "https://healingals.org/alsreversals/ben-johnson/",
+          "origin_agent": "als_reversals",
+          "source_type": "healingals_directory",
+          "year": null,
+          "identifier": null
+        },
+        {
+          "title": "HealingALS — Carol Jensen (Full ALS Reversal)",
+          "url": "https://healingals.org/alsreversals/carol-jensen-2/",
+          "origin_agent": "als_reversals",
+          "source_type": "healingals_directory",
+          "year": null,
+          "identifier": null
+        },
+        {
+          "title": "The role of TDP-43 mislocalization in amyotrophic lateral sclerosis",
+          "url": "https://pubmed.ncbi.nlm.nih.gov/32799899/",
+          "origin_agent": "als_causes",
+          "source_type": "scientific",
+          "year": 2020,
+          "identifier": null
+        },
+        {
+          "title": "Genetic causes of amyotrophic lateral sclerosis: new genetic ...",
+          "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC5916786/",
+          "origin_agent": "als_causes",
+          "source_type": "web",
+          "year": null,
+          "identifier": null
+        }
+      ]
+    },
+    {
+      "rank": 6,
+      "id": "corr_infections_mimickers_neuroinflammation",
+      "cause_or_factor": "Underlying Infections (Lyme / Coinfections), Immune Modulation & ALS Mimickers",
+      "category": "Immune Response / Infections & Mimickers",
+      "intended_effect_on_reversal": "Treating an underlying infectious, autoimmune, or inflammatory condition that either triggers neuroinflammation or mimics clinical ALS, leading to sustained neurological recovery.",
+      "linked_cause": "Neuroinflammation & Immune Dysregulation (ALS Causes)",
+      "linked_reversal": "5/41 documented HealingALS individuals (e.g., Carol Jensen, Derek Swinnard, Mark Manchester, Stephen Sherry)",
+      "linked_treatment": "Dr. Bedlack's 4 ST.A.R. hypotheses explicitly include 'ALS mimicker' and 'immune/endogenous response'",
+      "substantiation": "ALS Causes highlights neuroinflammation and immune dysregulation as major disease mechanisms. In HealingALS, 5/41 individuals with known approaches specifically mentioned addressing Lyme disease, coinfections, parasites, or chronic infections. Promising Treatments notes that Dr. Bedlack's ST.A.R. framework explicitly investigates undiagnosed ALS mimickers and immune-mediated recovery mechanisms.",
+      "evidence_certainty_level": "Hypothetical to moderate (biologically plausible; hard to verify retrospectively)",
+      "certainty_tier": "hypothetical",
+      "plausibility_score": 48.0,
+      "missing_or_hypothetical_notes": [
+        "Distinguishing a true ALS reversal from a treatable ALS mimicker requires longitudinal EMG and diagnostic verification.",
+        "Laboratory confirmation of Lyme/coinfections is not independently audited in HealingALS summaries."
+      ],
+      "sources": [
+        {
+          "title": "\"ALS reversals\": demographics, disease characteristics, treatments, and co-morbidities",
+          "url": "https://pubmed.ncbi.nlm.nih.gov/29607695/",
+          "origin_agent": "promising_treatments",
+          "source_type": "pubmed",
+          "year": 2018,
+          "identifier": "PMID:29607695"
+        },
+        {
+          "title": "ST.A.R. Program - ALS Reversals",
+          "url": "https://alsreversals.com/st-a-r-program/",
+          "origin_agent": "promising_treatments",
+          "source_type": "official_site",
+          "year": null,
+          "identifier": null
+        },
+        {
+          "title": "ALSUntangled 44: curcumin",
+          "url": "https://pubmed.ncbi.nlm.nih.gov/29493344/",
+          "origin_agent": "promising_treatments",
+          "source_type": "pubmed",
+          "year": 2018,
+          "identifier": "PMID:29493344"
+        },
+        {
+          "title": "HealingALS — Carol Jensen (Full ALS Reversal)",
+          "url": "https://healingals.org/alsreversals/carol-jensen/",
+          "origin_agent": "als_reversals",
+          "source_type": "healingals_directory",
+          "year": null,
+          "identifier": null
+        },
+        {
+          "title": "HealingALS — Derek Swinnard (Full ALS Reversal)",
+          "url": "https://healingals.org/alsreversals/derek-swinnard/",
+          "origin_agent": "als_reversals",
+          "source_type": "healingals_directory",
+          "year": null,
+          "identifier": null
+        }
+      ]
+    },
+    {
+      "rank": 7,
+      "id": "corr_mindbody_stress_neuroinflammation",
+      "cause_or_factor": "Mind-Body, Emotional Healing, Stress Reduction & Spiritual Approaches",
+      "category": "Psychoneuroimmunology & Lifestyle",
+      "intended_effect_on_reversal": "Reducing chronic physiological stress and autonomic dysregulation, potentially modulating neuroinflammatory signaling and resilience alongside other lifestyle changes.",
+      "linked_cause": "Neuroinflammation & Lifestyle Modifiers (ALS Causes)",
+      "linked_reversal": "26/41 documented HealingALS individuals (e.g., Antonia Raco, Ben Johnson, Butch Machlan, Carol Jensen)",
+      "linked_treatment": "Not yet tested in a dedicated R.O.A.R. randomized clinical trial (observed qualitatively in reversal interviews)",
+      "substantiation": "Across HealingALS, 26/41 individuals with documented approaches explicitly emphasized deep introspection, emotional/trauma work, positive mental attitude (PMA), meditation, or spiritual faith as central to their recovery. While ALS Causes links chronic inflammation to disease progression, Promising Treatments currently contains no prospective clinical trials isolating mind-body interventions in ALS.",
+      "evidence_certainty_level": "Hypothetical (very frequent in HealingALS stories; no controlled ALS clinical trials)",
+      "certainty_tier": "hypothetical",
+      "plausibility_score": 43.0,
+      "missing_or_hypothetical_notes": [
+        "Self-reported mind-body benefits are subject to survivorship bias and nearly always co-occur with other changes.",
+        "No R.O.A.R. or ClinicalTrials.gov efficacy data exists for mind-body protocols as standalone ALS therapy."
+      ],
+      "sources": [
+        {
+          "title": "HealingALS — Antonia Raco (Full ALS Reversal)",
+          "url": "https://healingals.org/alsreversals/antonia-raco/",
+          "origin_agent": "als_reversals",
+          "source_type": "healingals_directory",
+          "year": null,
+          "identifier": null
+        },
+        {
+          "title": "HealingALS — Ben Johnson (Full ALS Reversal)",
+          "url": "https://healingals.org/alsreversals/ben-johnson/",
+          "origin_agent": "als_reversals",
+          "source_type": "healingals_directory",
+          "year": null,
+          "identifier": null
+        }
+      ]
+    },
+    {
+      "rank": 8,
+      "id": "corr_astaxanthin_oxidative_n1",
+      "cause_or_factor": "Astaxanthin & Targeted Carotenoid Antioxidants (ALSUntangled #69)",
+      "category": "Supplements / Oxidative Stress (N=1)",
+      "intended_effect_on_reversal": "Potent antioxidant and anti-inflammatory protection against motor neuron oxidative stress (used within a multi-agent alternative cocktail).",
+      "linked_cause": "#3 Oxidative Stress and Mitochondrial Dysfunction (score 42.6)",
+      "linked_reversal": "17/41 documented HealingALS individuals (e.g., Carol Jensen, Cathy Cummins, Derek Swinnard, Eric Edney)",
+      "linked_treatment": "Publicly Documented Case (ALSUntangled # 69: astaxanthin)",
+      "substantiation": "ALS Causes confirms oxidative stress as a core mechanism. Promising Treatments documents via ALSUntangled #69 one verified ALS reversal in a patient taking an alternative cocktail that included astaxanthin, though no ALS-specific clinical trials exist.",
+      "evidence_certainty_level": "Weak (single N=1 case within combination therapy; no ALS clinical trials)",
+      "certainty_tier": "weak",
+      "plausibility_score": 27.0,
+      "missing_or_hypothetical_notes": [
+        "Only 1 verified case (N=1), taken as part of an unseparated multi-agent cocktail.",
+        "No ALS-specific preclinical or clinical trials of astaxanthin have been conducted."
+      ],
+      "sources": [
+        {
+          "title": "ALSUntangled # 69: astaxanthin",
+          "url": "https://pubmed.ncbi.nlm.nih.gov/36694292/",
+          "origin_agent": "promising_treatments",
+          "source_type": "pubmed",
+          "year": 2023,
+          "identifier": "PMID:36694292"
+        },
+        {
+          "title": "Amyotrophic lateral sclerosis",
+          "url": "https://pubmed.ncbi.nlm.nih.gov/30879475/",
+          "origin_agent": "als_causes",
+          "source_type": "scientific",
+          "year": 2019,
+          "identifier": null
+        },
+        {
+          "title": "Amyotrophic lateral sclerosis: one or multiple causes? - PMC",
+          "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC3141115/",
+          "origin_agent": "als_causes",
+          "source_type": "web",
+          "year": null,
+          "identifier": null
+        }
+      ]
+    },
+    {
+      "rank": 9,
+      "id": "corr_unknown_nonpublic_factors",
+      "cause_or_factor": "Unknown / Non-Public Individual Recovery Factors (HealingALS Unknowns & HIPAA Dossiers)",
+      "category": "Not Publicly Specified / Data Gaps",
+      "intended_effect_on_reversal": "Varies per individual: may include unpublished clinical interventions, spontaneous endogenous resistance, or undocumented factors not disclosed publicly.",
+      "linked_cause": "Unknown etiology of the majority of sporadic ALS cases (ALS Causes disclaimer)",
+      "linked_reversal": "24/65 HealingALS individuals currently have 'Unknown — not found on public web sources'",
+      "linked_treatment": "Other Individual Dossiers in Primary Registry — Duke/ST.A.R. Database (total registered: 66)",
+      "substantiation": "Both reversal sources contain substantial public data gaps: in HealingALS, 24 of 65 listed individuals lack a publicly verifiable recovery approach; in Dr. Bedlack's Duke/ST.A.R. registry (66 confirmed reversals), individual patient dossiers remain non-public under HIPAA.",
+      "evidence_certainty_level": "Unknown / not publicly specified (privacy protections & missing public profiles)",
+      "certainty_tier": "unknown",
+      "plausibility_score": 15.0,
+      "missing_or_hypothetical_notes": [
+        "24 HealingALS individuals have no publicly available recovery approach on their profile or web search.",
+        "Individual dossiers in Duke/ST.A.R. (n=66) are HIPAA-protected and cannot be audited individually.",
+        "HealingALS counts and Duke ST.A.R. counts overlap and must never be added together."
+      ],
+      "sources": [
+        {
+          "title": "ALS Reversals",
+          "url": "https://alsreversals.com/",
+          "origin_agent": "promising_treatments",
+          "source_type": "official_site",
+          "year": null,
+          "identifier": null
+        },
+        {
+          "title": "ABOUT - ALS Reversals",
+          "url": "https://alsreversals.com/about/",
+          "origin_agent": "promising_treatments",
+          "source_type": "official_site",
+          "year": null,
+          "identifier": null
+        },
+        {
+          "title": "ST.A.R. Program - ALS Reversals",
+          "url": "https://alsreversals.com/st-a-r-program/",
+          "origin_agent": "promising_treatments",
+          "source_type": "official_site",
+          "year": null,
+          "identifier": null
+        }
+      ]
+    },
+    {
+      "rank": 10,
+      "id": "corr_lunasin_refuted",
+      "cause_or_factor": "Lunasin (Soy Peptide / Histone Acetylation) — No Demonstrated Clinical Effect",
+      "category": "Supplements / Clinically Refuted",
+      "intended_effect_on_reversal": "Alleged ALS slowing or reversal via epigenetic histone acetylation based on a single publicized case — refuted in prospective clinical testing.",
+      "linked_cause": "No direct match with the Top-5 probable causes in ALS Causes (als_causes.json)",
+      "linked_reversal": "Not a recurring pillar in HealingALS directory (isolated historical claim)",
+      "linked_treatment": "Publicly Documented Case: Lunasin (Soy Peptide) — Tested in R.O.A.R. + NCT02709330 (COMPLETED)",
+      "substantiation": "Although a single publicized reversal was associated with Lunasin, Dr. Bedlack's prospective 12-month R.O.A.R. trial (NCT02709330 / PMID:30663902, Promising Treatments) demonstrated that Lunasin improved neither histone acetylation nor ALS progression. It also lacks support in ALS Causes.",
+      "evidence_certainty_level": "Refuted / negative clinical evidence (R.O.A.R. trial showed no effect)",
+      "certainty_tier": "refuted",
+      "plausibility_score": 8.0,
+      "missing_or_hypothetical_notes": [
+        "Prospective clinical testing (NCT02709330, COMPLETED) refuted a replicable effect on ALS progression.",
+        "Demonstrates why anecdotal reversal associations require controlled clinical verification."
+      ],
+      "sources": [
+        {
+          "title": "Lunasin does not slow ALS progression: results of an open-label, single-center, hybrid-virtual 12-month trial",
+          "url": "https://pubmed.ncbi.nlm.nih.gov/30663902/",
+          "origin_agent": "promising_treatments",
+          "source_type": "pubmed",
+          "year": 2019,
+          "identifier": "PMID:30663902"
+        },
+        {
+          "title": "NCT02709330: ALS Reversals - Lunasin Regimen",
+          "url": "https://clinicaltrials.gov/study/NCT02709330",
+          "origin_agent": "promising_treatments",
+          "source_type": "clinical_trial",
+          "year": null,
+          "identifier": "NCT02709330"
+        },
+        {
+          "title": "ALS Reversals: What Are They and How Can We Make Them Happen ...",
+          "url": "https://www.als.org/blog/als-reversals-what-are-they-and-how-can-we-make-them-happen-more-often",
+          "origin_agent": "promising_treatments",
+          "source_type": "web",
+          "year": null,
+          "identifier": null
+        }
+      ]
+    }
+  ],
+  "global_limitations": [
+    "Do not sum directories or cohorts: HealingALS lists 65 public individuals (41 with documented approach, 24 unknown), while Dr. Bedlack's Duke ST.A.R. registry reports 66 medically confirmed reversals (with overlapping subcohorts ST.A.R.-1 n=36, ST.A.R.-2 n=22, StARLiTE n=25). Individuals may appear in both.",
+    "Self-reported vs. medically audited cases: HealingALS profiles are community-cataloged personal narratives without standardized clinical trial controls, whereas Duke ST.A.R. dossiers are HIPAA-protected.",
+    "Correlation does not imply causation: recurring patient-reported approaches (diet, detox, supplements, mind-body) and observational cohort differences are research hypotheses — not proven clinical treatments (as illustrated by the negative Lunasin R.O.A.R. trial NCT02709330)."
+  ],
+  "disclaimer": "Medical Disclaimer: This correlation overview is an analytical cross-comparison of existing research outputs. Correlation does not imply causation, and this report does not constitute medical advice or proof of therapeutic efficacy."
+}

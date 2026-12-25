@@ -10,7 +10,11 @@ Provides a standalone, strictly local, privacy-first personal assistant for a pe
 - **Central knowledge snapshots (read-only):** `central/output/als_causes.json`, `als_reversals.json`, and `correlation_analysis.json` (or an optional `--central-url` HTTP endpoint).
 
 ## Outputs
-- **Interactive web GUI (`http://127.0.0.1:8080`):** Live Q&A cards and 4-part private investigation reports (probable cause hypotheses, care-team discussion suggestions, included/skipped file tables + citations + anonymized query trace, and explicit caveats).
+- **Interactive web GUI (`http://127.0.0.1:8080` and client-side `personal_agent/app/static/personal.html` mirrored to `docs/personal.html`):**
+  - On-demand personal analysis generated strictly in browser/local memory (personal reports are **never** committed to Git).
+  - **Conditional Timeline** (rendered when dated records are present): ALSFRS-R disease course chart & events, Treatments/Medications, and Measurements (FVC, weight, climate/indoor sensors, sleep/HRV, labs).
+  - **Context-Aware Practical Suggestions** (cross-referenced with `correlation_analysis.json`): Climate & Indoor Environment, Geographic/Regional Factors, Medication & Supplements, Nutrition & Weight, Sleep/Breathing/Stress, and Labs/Genetics.
+  - File audit table (analyzed vs. skipped/unreadable), live Q&A cards, and local Print/Save PDF option.
 - **Optional saved local reports (`personal_agent/data/analyses/analysis_<timestamp>.json`, gitignored):** Written only when the user opts in via UI toggle.
 - **Optional Drive cache (`personal_agent/data/drive_cache/`, gitignored):** Written only when `GOOGLE_DRIVE_LOCAL_CACHE=true`.
 

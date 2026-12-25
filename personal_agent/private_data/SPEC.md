@@ -16,7 +16,9 @@ Investigates private pALS documents and folders strictly on the user's local mac
   - `documents_processed` — Table of included files (`name`, `file_format`, `origin`, `status`, `char_count`, `note`).
   - `skipped_files` — Structured list of `SkippedFile` items (`temporary_file`, `hidden_or_system_file`, `unsupported_format`, `file_too_large`, `read_or_parse_error`) skipped cleanly without aborting the batch.
   - `file_summary` — Counts of included, skipped, and total seen items.
-  - `detected_themes` — Domain signal categories matched in extracted text (`genetic`, `environmental`, `oxidative`, `glutamate`, `protein`, `immune_mimicker`, `supplements_lifestyle`).
+  - `detected_themes` — Domain signal categories matched in extracted text (`genetic`, `environmental`, `climate_indoor`, `geographic_regional`, `oxidative`, `glutamate`, `protein`, `immune_mimicker`, `supplements_lifestyle`).
+  - `timeline` — Conditional chronological timeline (`alsfrs_points`, `treatments`, `measurements`) extracted strictly from dated personal files when available.
+  - `contextual_suggestions` — Context-aware practical pointers (climate/indoor, geographic, medication/supplements, nutrition/weight, sleep/breathing, labs/genetics) matched against `correlation_analysis.json`.
   - `probable_causes` — Ranked `CauseHypothesisMatch` items comparing document overlap against Central Causes.
   - `slowing_suggestions` — Care-team `SlowingSuggestion` discussion topics (including explicit warnings on refuted/N=1 protocols).
   - `sources`, `anonymized_topic_query`, `loaded_central_reports`, `caveats_and_nuance`, and optional `saved_report_path`.

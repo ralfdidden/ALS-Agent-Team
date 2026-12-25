@@ -1,0 +1,945 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Personal ALS Timeline &amp; Practical Suggestions — Private Client-Side Tool</title>
+  <style>
+    :root {
+      --bg: #f5f7fa;
+      --surface: #ffffff;
+      --surface-soft: #f8fafc;
+      --ink: #0f172a;
+      --ink-secondary: #334155;
+      --muted: #64748b;
+      --border: #e2e8f0;
+      --teal: #0f766e;
+      --teal-soft: #f0fdfa;
+      --teal-border: #99f6e4;
+      --emerald: #047857;
+      --emerald-soft: #ecfdf5;
+      --emerald-border: #a7f3d0;
+      --blue: #1d4ed8;
+      --blue-soft: #eff6ff;
+      --blue-border: #bfdbfe;
+      --violet: #6d28d9;
+      --violet-soft: #f5f3ff;
+      --violet-border: #ddd6fe;
+      --amber: #b45309;
+      --amber-soft: #fffbeb;
+      --amber-border: #fcd34d;
+      --rose: #be123c;
+      --rose-soft: #fff1f2;
+      --radius: 12px;
+      --shadow: 0 2px 10px rgba(15, 23, 42, 0.05);
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      background: var(--bg);
+      color: var(--ink);
+      line-height: 1.55;
+    }
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 50;
+      background: rgba(255, 255, 255, 0.95);
+      backdrop-filter: blur(8px);
+      border-bottom: 1px solid var(--border);
+    }
+    .topbar-inner {
+      max-width: 1180px;
+      margin: 0 auto;
+      padding: 0.72rem 1.25rem;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+    }
+    .brand {
+      text-decoration: none;
+      color: var(--ink);
+      font-weight: 700;
+      font-size: 0.96rem;
+    }
+    .privacy-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.35rem;
+      background: var(--emerald-soft);
+      color: var(--emerald);
+      border: 1px solid var(--emerald-border);
+      padding: 0.28rem 0.75rem;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      font-weight: 700;
+    }
+    .nav-links {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.4rem;
+    }
+    .nav-links a {
+      text-decoration: none;
+      color: var(--ink-secondary);
+      font-size: 0.84rem;
+      font-weight: 600;
+      padding: 0.35rem 0.72rem;
+      border-radius: 999px;
+    }
+    .nav-links a:hover { background: var(--surface-soft); color: var(--ink); }
+    .container {
+      max-width: 1180px;
+      margin: 0 auto;
+      padding: 1.5rem 1.25rem 3rem;
+    }
+    .hero {
+      background: linear-gradient(135deg, #0f172a 0%, #1e3a5f 60%, #0f766e 100%);
+      color: #ffffff;
+      border-radius: 16px;
+      padding: 1.85rem 2rem;
+      margin-bottom: 1.4rem;
+      box-shadow: var(--shadow);
+    }
+    .hero h1 { margin: 0 0 0.45rem; font-size: 1.7rem; }
+    .hero p { margin: 0; color: #e2e8f0; max-width: 820px; font-size: 0.95rem; }
+    .status-strip {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.6rem;
+      margin-top: 1rem;
+    }
+    .status-badge {
+      background: rgba(255, 255, 255, 0.14);
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      border-radius: 999px;
+      padding: 0.28rem 0.78rem;
+      font-size: 0.8rem;
+      color: #f8fafc;
+    }
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+      gap: 1.15rem;
+      margin-bottom: 1.35rem;
+    }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 1.3rem 1.4rem;
+      box-shadow: var(--shadow);
+    }
+    .card h2, .card h3 { margin: 0 0 0.45rem; color: var(--ink); }
+    .card h2 { font-size: 1.15rem; }
+    .muted { color: var(--muted); font-size: 0.86rem; }
+    .btn-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.55rem;
+      margin-top: 0.85rem;
+      align-items: center;
+    }
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.4rem;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--ink);
+      padding: 0.55rem 1rem;
+      border-radius: 9px;
+      font-size: 0.88rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .btn:hover { background: var(--surface-soft); }
+    .btn-primary {
+      background: var(--teal);
+      border-color: var(--teal);
+      color: #ffffff;
+    }
+    .btn-primary:hover { background: #0d665f; }
+    .btn-blue {
+      background: var(--blue);
+      border-color: var(--blue);
+      color: #ffffff;
+    }
+    .btn-blue:hover { background: #1e40af; }
+    .btn-danger {
+      color: var(--rose);
+      border-color: #fecdd3;
+      background: var(--rose-soft);
+    }
+    input[type="text"], input[type="password"] {
+      width: 100%;
+      padding: 0.52rem 0.75rem;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      font-size: 0.88rem;
+      margin-top: 0.3rem;
+      margin-bottom: 0.6rem;
+    }
+    label { font-size: 0.83rem; font-weight: 600; color: var(--ink-secondary); display: block; }
+    .callout {
+      border-radius: 10px;
+      padding: 0.85rem 1.05rem;
+      font-size: 0.87rem;
+      margin-bottom: 1.15rem;
+    }
+    .callout-info { background: var(--blue-soft); border-left: 4px solid var(--blue); color: #1e3a8a; }
+    .callout-warn { background: var(--amber-soft); border-left: 4px solid var(--amber); color: #78350f; }
+    .callout-ok { background: var(--emerald-soft); border-left: 4px solid var(--emerald); color: #064e3b; }
+    .section-title {
+      font-size: 1.35rem;
+      margin: 1.7rem 0 0.7rem;
+      color: var(--ink);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+    }
+    .filter-pills { display: flex; flex-wrap: wrap; gap: 0.4rem; margin-bottom: 0.9rem; }
+    .pill {
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--ink-secondary);
+      padding: 0.36rem 0.78rem;
+      border-radius: 999px;
+      font-size: 0.81rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .pill.active { background: var(--ink); color: #ffffff; border-color: var(--ink); }
+    .badge {
+      display: inline-block;
+      padding: 0.18rem 0.55rem;
+      border-radius: 999px;
+      font-size: 0.73rem;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+    .b-alsfrs { background: var(--violet-soft); color: var(--violet); border: 1px solid var(--violet-border); }
+    .b-treatment { background: var(--blue-soft); color: var(--blue); border: 1px solid var(--blue-border); }
+    .b-measurement { background: var(--teal-soft); color: var(--teal); border: 1px solid var(--teal-border); }
+    .b-amber { background: var(--amber-soft); color: var(--amber); border: 1px solid var(--amber-border); }
+    .chart-box {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 1rem 1.2rem;
+      margin-bottom: 1rem;
+      overflow-x: auto;
+      box-shadow: var(--shadow);
+    }
+    .timeline-list {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      overflow-x: auto;
+      box-shadow: var(--shadow);
+    }
+    table { width: 100%; border-collapse: collapse; font-size: 0.87rem; }
+    thead th {
+      text-align: left;
+      padding: 0.72rem 0.85rem;
+      background: var(--surface-soft);
+      border-bottom: 1px solid var(--border);
+      font-size: 0.76rem;
+      text-transform: uppercase;
+      color: var(--muted);
+    }
+    tbody td {
+      padding: 0.72rem 0.85rem;
+      border-bottom: 1px solid var(--border);
+      vertical-align: top;
+    }
+    tbody tr:last-child td { border-bottom: none; }
+    .sugg-stack { display: flex; flex-direction: column; gap: 1rem; }
+    .sugg-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-left: 5px solid var(--teal);
+      border-radius: var(--radius);
+      padding: 1.2rem 1.35rem;
+      box-shadow: var(--shadow);
+    }
+    .sugg-card h3 { margin: 0.25rem 0 0.4rem; font-size: 1.06rem; }
+    .sugg-card p { margin: 0.35rem 0; font-size: 0.91rem; color: var(--ink-secondary); }
+    .chip-list { display: flex; flex-wrap: wrap; gap: 0.35rem; margin: 0.45rem 0; }
+    .chip {
+      background: var(--surface-soft);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 0.14rem 0.55rem;
+      font-size: 0.76rem;
+      color: var(--ink-secondary);
+    }
+    .sugg-sources { margin: 0.5rem 0 0; padding-left: 1.1rem; font-size: 0.83rem; }
+    .sugg-sources a { color: var(--blue); text-decoration: none; }
+    .sugg-sources a:hover { text-decoration: underline; }
+    footer {
+      margin-top: 2.5rem;
+      padding-top: 1rem;
+      border-top: 1px solid var(--border);
+      font-size: 0.82rem;
+      color: var(--muted);
+      display: flex;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+    }
+    @media print {
+      .topbar, .no-print { display: none !important; }
+      body { background: #ffffff; }
+      .card, .sugg-card, .chart-box, .timeline-list { box-shadow: none; break-inside: avoid; }
+    }
+  </style>
+</head>
+<body>
+  <nav class="topbar">
+    <div class="topbar-inner">
+      <a class="brand" href="index.html">ALS-Agent-Team · Personal Analyzer</a>
+      <span class="privacy-pill">🔒 100% Client-Side · Zero Data Leaves Your Browser</span>
+      <div class="nav-links">
+        <a href="index.html">Public Overview</a>
+        <a href="correlations.html">Correlations</a>
+        <a href="pointers.html">5 Pointers</a>
+      </div>
+    </div>
+  </nav>
+
+  <main class="container">
+    <header class="hero">
+      <h1>Personal ALS Timeline &amp; Practical Suggestions</h1>
+      <p>
+        Choose a local folder on your device or a read-only Google Drive folder containing your personal
+        measurements, ALSFRS-R logs, treatments, or reports. Everything is analyzed strictly inside your
+        browser memory against the latest public <code>correlation_analysis.json</code> — nothing is ever
+        uploaded or saved to GitHub.
+      </p>
+      <div class="status-strip">
+        <span class="status-badge" id="corr-status">Loading correlation_analysis.json...</span>
+        <span class="status-badge" id="files-status">No personal folder loaded yet</span>
+      </div>
+    </header>
+
+    <section class="grid-2 no-print" aria-label="Select personal data source">
+      <div class="card">
+        <h2>1. Local Folder (Recommended)</h2>
+        <p class="muted">
+          Select a folder on your computer containing CSV, Excel (<code>.xlsx</code>), Word (<code>.docx</code>),
+          text/Markdown, JSON, or text PDF files. Read strictly in browser memory.
+        </p>
+        <input type="file" id="local-folder-input" webkitdirectory multiple hidden />
+        <input type="file" id="local-files-input" multiple hidden />
+        <div class="btn-row">
+          <button type="button" class="btn btn-primary" id="btn-pick-folder">Choose Local Folder</button>
+          <button type="button" class="btn" id="btn-pick-files">Choose Individual Files</button>
+          <button type="button" class="btn" id="btn-demo">Try Demo Data</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>2. Google Drive Folder (Read-Only)</h2>
+        <p class="muted">
+          Reads files strictly via <code>GET</code> (<code>drive.readonly</code>) directly into your browser.
+          No files are ever modified or uploaded.
+        </p>
+        <label for="drive-folder-id">Google Drive Folder URL or Folder ID</label>
+        <input type="text" id="drive-folder-id" placeholder="https://drive.google.com/drive/folders/..." />
+        <label for="drive-token">Read-Only OAuth Access Token (kept in memory only)</label>
+        <input type="password" id="drive-token" placeholder="ya29...." />
+        <div class="btn-row">
+          <button type="button" class="btn btn-blue" id="btn-load-drive">Read Google Drive Folder</button>
+        </div>
+      </div>
+    </section>
+
+    <div id="progress-box" class="callout callout-info no-print" hidden></div>
+
+    <div id="results-root" hidden>
+      <div class="btn-row no-print" style="justify-content: flex-end; margin-bottom: 0.75rem;">
+        <button type="button" class="btn" onclick="window.print()">Print / Save Local PDF</button>
+        <button type="button" class="btn btn-danger" id="btn-clear">Clear Personal Data from Memory</button>
+      </div>
+
+      <!-- SECTION 1: TIMELINE -->
+      <div id="timeline-section">
+        <div class="section-title">
+          <span>1. Personal Timeline (Disease Course, Treatments &amp; Measurements)</span>
+          <span class="muted" id="timeline-counts"></span>
+        </div>
+        <div id="alsfrs-chart-wrap" class="chart-box" hidden></div>
+        <div id="timeline-empty" class="callout callout-warn" hidden>
+          No dated ALSFRS-R scores, treatments, or measurements were automatically detected in the selected files.
+          Tip: lines or spreadsheet rows with a date (e.g. <code>2026-10-15</code>) alongside <code>ALSFRS-R: 39</code>,
+          medication names, <code>FVC: 82%</code>, <code>Weight: 74 kg</code>, or indoor <code>Humidity: 68%</code> / <code>CO2: 1100 ppm</code> are automatically plotted here.
+        </div>
+        <div id="timeline-content" hidden>
+          <div class="filter-pills no-print" id="timeline-filters">
+            <button type="button" class="pill active" data-track="all">All Events</button>
+            <button type="button" class="pill" data-track="alsfrs">Disease Course (ALSFRS-R)</button>
+            <button type="button" class="pill" data-track="treatment">Treatments &amp; Medication</button>
+            <button type="button" class="pill" data-track="measurement">Measurements</button>
+          </div>
+          <div class="timeline-list">
+            <table>
+              <thead>
+                <tr>
+                  <th>Date</th>
+                  <th>Track</th>
+                  <th>Item</th>
+                  <th>Value / Detail</th>
+                  <th>Source File</th>
+                </tr>
+              </thead>
+              <tbody id="timeline-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- SECTION 2: CONTEXT-AWARE PRACTICAL SUGGESTIONS -->
+      <div id="suggestions-section">
+        <div class="section-title">
+          <span>2. Relevant Practical Suggestions (Matched Against correlation_analysis.json)</span>
+          <span class="muted" id="sugg-counts"></span>
+        </div>
+        <div id="sugg-empty" class="callout callout-warn" hidden>
+          No specific climate, geographic, medication, nutrition, sleep, or lab signals were detected in the loaded files.
+        </div>
+        <div class="sugg-stack" id="sugg-stack"></div>
+      </div>
+
+      <!-- SECTION 3: FILE AUDIT -->
+      <div id="audit-section">
+        <div class="section-title">
+          <span>3. Processed &amp; Skipped Files</span>
+          <span class="muted" id="audit-counts"></span>
+        </div>
+        <div class="timeline-list">
+          <table>
+            <thead>
+              <tr>
+                <th>File</th>
+                <th>Status</th>
+                <th>Details</th>
+              </tr>
+            </thead>
+            <tbody id="audit-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <div class="callout callout-warn" style="margin-top: 1.6rem;">
+      <strong>Privacy &amp; Medical Disclaimer:</strong>
+      Your personal files are processed exclusively in your browser memory and are never stored on GitHub or any external server.
+      All timeline patterns and practical pointers are informational starting points for exploration — correlation does not imply causation, and nothing here is medical advice.
+    </div>
+
+    <footer>
+      <span>Personal pALS Environment (<code>personal_agent/</code>) · On-demand client-side generation</span>
+      <span>Cross-referenced with public <code>correlation_analysis.json</code></span>
+    </footer>
+  </main>
+
+  <!-- Optional client-side parsers for Excel (.xlsx), Word (.docx), and text PDFs -->
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js" defer></script>
+  <script src="https://cdn.jsdelivr.net/npm/mammoth@1.8.0/mammoth.browser.min.js" defer></script>
+  <script src="https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js" defer></script>
+
+  <script>
+    (function () {
+      let correlationData = null;
+      let allTimelineEvents = [];
+      let activeTrack = 'all';
+
+      const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+      // 1. Load public correlation_analysis.json (supports GitHub Pages ./data/ AND localhost /api/central-data/)
+      async function loadCentralCorrelations() {
+        const statusEl = document.getElementById('corr-status');
+        const candidates = ['./data/correlation_analysis.json', '/api/central-data/correlation_analysis.json'];
+        for (const url of candidates) {
+          try {
+            const resp = await fetch(url, { cache: 'no-store' });
+            if (resp.ok) {
+              correlationData = await resp.json();
+              const count = (correlationData.top_correlations || []).length;
+              statusEl.textContent = `✓ Loaded correlation_analysis.json (${count} correlations · ${correlationData.generated_at || 'latest'})`;
+              return;
+            }
+          } catch (_e) { /* try next */ }
+        }
+        statusEl.textContent = '⚠ correlation_analysis.json not reachable (offline fallback active)';
+      }
+      loadCentralCorrelations();
+
+      // 2. Patterns for Timeline & Contextual Practical Suggestions
+      const DATE_RE = /\b(20[1-3]\d[-/.](?:0?[1-9]|1[0-2])[-/.](?:0?[1-9]|[12]\d|3[01])|(?:0?[1-9]|[12]\d|3[01])[-/.](?:0?[1-9]|1[0-2])[-/.]20[1-3]\d)\b/;
+      const ALSFRS_RE = /(?:alsfrs[\s\-_]*r?|frs[\s\-_]*score)\s*[:=\-]?\s*(\d{1,2}(?:\.\d)?)\s*(?:\/\s*48)?/i;
+      const TREATMENT_RE = /\b(riluzole|rilutek|edaravone|radicava|tofersen|qalsody|curcumin|theracurmin|lunasin|glutathione|coq10|vitamin\s*d3?|vitamin\s*b12|methylcobalamin|hmb|astaxanthin|creatine|tudca|omega[\s\-]?3|magnesium|nac|deanna\s+protocol|niv|bipap|ozone|stem\s+cell|antibiotic|doxycycline)\b/gi;
+
+      const MEASUREMENT_PATTERNS = [
+        ['Lung function (FVC)', /\b(?:fvc|svc|vital\s+capacity)\s*[:=\-]?\s*(\d{2,3}(?:\.\d)?\s*%?)/i],
+        ['Body weight', /\b(?:weight|gewicht)\s*[:=\-]?\s*(\d{2,3}(?:[.,]\d)?\s*(?:kg|lbs?))/i],
+        ['Indoor humidity', /\b(?:humidity|luchtvochtigheid|rh)\s*[:=\-]?\s*(\d{2,3}(?:\.\d)?\s*%)/i],
+        ['CO2 / Indoor air', /\b(?:co2|pm2\.?5|voc)\s*[:=\-]?\s*(\d{1,5}(?:\.\d)?\s*(?:ppm|ug\/m3|µg\/m3)?)/i],
+        ['Temperature / Climate', /\b(?:temp(?:erature|eratuur)?)\s*[:=\-]?\s*(-?\d{1,2}(?:[.,]\d)?\s*°?[cf])/i],
+        ['Lab / Biomarker', /\b(?:nfl|neurofilament|vitamin\s*d|vit\s*d|b12|crp|ferritin|mercury|lead)\s*[:=\-]?\s*(\d{1,4}(?:[.,]\d+)?\s*[a-z/%µ]+)/i],
+      ];
+
+      const CONTEXT_SIGNALS = {
+        climate_indoor: /\b(humidity|luchtvochtigheid|co2|pm2\.?5|mold|schimmel|damp|vocht|ventilation|ventilatie|indoor\s+air|temperatuur|climate|klimaat|mycotoxin)\b/gi,
+        geographic_regional: /\b(pesticide|landbouw|agriculture|farm|cyanobacter|bmaa|lake|meer|well\s+water|putwater|industrial|mining|factory|postcode|zip\s*code|region|regio|rural|coastal|elevation|hoogte)\b/gi,
+        medication_supplements: TREATMENT_RE,
+        nutrition_weight: /\b(weight|gewicht|calorie|kcal|diet|dieet|nutrition|voeding|ketogenic|keto|protein|eiwit|swallow|slikken|peg|feeding)\b/gi,
+        sleep_breathing_stress: /\b(sleep|slaap|hrv|stress|breathing|ademhaling|fvc|svc|bipap|niv|oxygen|spo2|fatigue|vermoeidheid|meditation|mindfulness)\b/gi,
+        labs_genetics_infections: /\b(sod1|c9orf72|tardbp|fus|igfbp7|genetic|genetisch|lyme|borrelia|bartonella|babesia|nfl|neurofilament|emg|heavy\s+metal|mercury|kwik|amalgam|amalgaam)\b/gi,
+      };
+
+      function normalizeDate(raw) {
+        const p = raw.replace(/[/.]/g, '-').split('-');
+        if (p.length !== 3) return raw;
+        if (p[0].length === 4) return `${p[0]}-${p[1].padStart(2,'0')}-${p[2].padStart(2,'0')}`;
+        return `${p[2]}-${p[1].padStart(2,'0')}-${p[0].padStart(2,'0')}`;
+      }
+
+      // 3. Client-side file parsers (all in browser memory)
+      async function extractTextFromFile(name, arrayBuffer, mimeType) {
+        const lower = name.toLowerCase();
+        if (lower.endsWith('.csv') || lower.endsWith('.tsv') || lower.endsWith('.txt') || lower.endsWith('.md') || lower.endsWith('.json') || lower.endsWith('.log')) {
+          return new TextDecoder('utf-8', { fatal: false }).decode(arrayBuffer);
+        }
+        if ((lower.endsWith('.xlsx') || lower.endsWith('.xls') || lower.endsWith('.ods')) && window.XLSX) {
+          const wb = window.XLSX.read(arrayBuffer, { type: 'array' });
+          return wb.SheetNames.map((sn) => {
+            const csv = window.XLSX.utils.sheet_to_csv(wb.Sheets[sn], { FS: ' | ' });
+            return `[Sheet: ${sn}]\n${csv}`;
+          }).join('\n');
+        }
+        if (lower.endsWith('.docx') && window.mammoth) {
+          const res = await window.mammoth.extractRawText({ arrayBuffer });
+          return res.value || '';
+        }
+        if (lower.endsWith('.pdf') && window.pdfjsLib) {
+          window.pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.worker.min.js';
+          const pdf = await window.pdfjsLib.getDocument({ data: arrayBuffer }).promise;
+          let full = '';
+          for (let p = 1; p <= Math.min(pdf.numPages, 40); p++) {
+            const page = await pdf.getPage(p);
+            const content = await page.getTextContent();
+            full += content.items.map((it) => it.str).join(' ') + '\n';
+          }
+          return full;
+        }
+        return null;
+      }
+
+      // 4. Analyze parsed documents & render Timeline + Contextual Practical Suggestions
+      function analyzeDocuments(parsedDocs, auditRows) {
+        const events = [];
+        const seen = new Set();
+        const domains = {};
+
+        for (const doc of parsedDocs) {
+          const text = doc.text || '';
+          for (const [dom, re] of Object.entries(CONTEXT_SIGNALS)) {
+            const matches = [...text.matchAll(re)].map((m) => m[0].trim());
+            if (matches.length) {
+              if (!domains[dom]) domains[dom] = new Set();
+              matches.slice(0, 12).forEach((m) => domains[dom].add(m));
+            }
+          }
+
+          for (const rawLine of text.split(/\r?\n/)) {
+            const line = rawLine.trim();
+            if (!line) continue;
+            const dm = line.match(DATE_RE);
+            if (!dm) continue;
+            const date = normalizeDate(dm[1]);
+
+            const am = line.match(ALSFRS_RE);
+            if (am) {
+              const v = parseFloat(am[1]);
+              if (v >= 0 && v <= 48) {
+                const k = `${date}|alsfrs|${v}`;
+                if (!seen.has(k)) {
+                  seen.add(k);
+                  events.push({ date, track: 'alsfrs', label: 'ALSFRS-R Score', value: `${v} / 48`, numeric: v, file: doc.name });
+                }
+              }
+            }
+
+            for (const tm of line.matchAll(TREATMENT_RE)) {
+              const tName = tm[1].trim();
+              const k = `${date}|treatment|${tName.toLowerCase()}`;
+              if (!seen.has(k)) {
+                seen.add(k);
+                events.push({ date, track: 'treatment', label: tName, value: 'Logged / Mentioned', numeric: null, file: doc.name });
+              }
+            }
+
+            for (const [mLabel, mRe] of MEASUREMENT_PATTERNS) {
+              const mm = line.match(mRe);
+              if (mm) {
+                const val = mm[1].trim();
+                const k = `${date}|measurement|${mLabel}|${val.toLowerCase()}`;
+                if (!seen.has(k)) {
+                  seen.add(k);
+                  events.push({ date, track: 'measurement', label: mLabel, value: val, numeric: null, file: doc.name });
+                }
+              }
+            }
+          }
+        }
+
+        events.sort((a, b) => a.date.localeCompare(b.date) || a.track.localeCompare(b.track));
+        allTimelineEvents = events;
+
+        renderTimeline(events);
+        renderSuggestions(domains);
+        renderAudit(auditRows);
+
+        document.getElementById('results-root').hidden = false;
+        document.getElementById('files-status').textContent = `Loaded ${parsedDocs.length} readable file(s) in memory`;
+      }
+
+      function renderTimeline(events) {
+        const alsfrsPts = events.filter((e) => e.track === 'alsfrs');
+        const trCount = events.filter((e) => e.track === 'treatment').length;
+        const msCount = events.filter((e) => e.track === 'measurement').length;
+        document.getElementById('timeline-counts').textContent =
+          `${alsfrsPts.length} ALSFRS-R · ${trCount} treatments · ${msCount} measurements`;
+
+        const chartWrap = document.getElementById('alsfrs-chart-wrap');
+        if (alsfrsPts.length >= 2) {
+          const W = 760, H = 200, padL = 46, padR = 24, padT = 22, padB = 34;
+          const plotW = W - padL - padR, plotH = H - padT - padB;
+          const pts = alsfrsPts.map((pt, i) => {
+            const x = padL + (i / (alsfrsPts.length - 1)) * plotW;
+            const y = padT + (1 - pt.numeric / 48) * plotH;
+            return { ...pt, x, y };
+          });
+          const poly = pts.map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' ');
+          const delta = (alsfrsPts[alsfrsPts.length - 1].numeric - alsfrsPts[0].numeric).toFixed(1);
+          const dots = pts.map((p) =>
+            `<circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="4.5" fill="#6d28d9" stroke="#ffffff" stroke-width="1.5"/>` +
+            `<text x="${p.x.toFixed(1)}" y="${(p.y - 9).toFixed(1)}" text-anchor="middle" font-size="10.5" font-weight="700" fill="#4c1d95">${p.numeric}</text>` +
+            `<text x="${p.x.toFixed(1)}" y="${H - 10}" text-anchor="middle" font-size="9.5" fill="#64748b">${esc(p.date)}</text>`
+          ).join('');
+          chartWrap.innerHTML = `
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:0.4rem;">
+              <strong>ALSFRS-R Score Trajectory (0–48 scale)</strong>
+              <span class="badge b-alsfrs">Change: ${delta >= 0 ? '+' : ''}${delta} pts (${esc(alsfrsPts[0].date)} → ${esc(alsfrsPts[alsfrsPts.length-1].date)})</span>
+            </div>
+            <svg viewBox="0 0 ${W} ${H}" width="100%" style="max-width:${W}px;height:auto;display:block;">
+              <line x1="${padL}" y1="${padT}" x2="${padL}" y2="${H-padB}" stroke="#cbd5e1"/>
+              <line x1="${padL}" y1="${H-padB}" x2="${W-padR}" y2="${H-padB}" stroke="#cbd5e1"/>
+              <text x="8" y="${padT+4}" font-size="10" fill="#64748b">48</text>
+              <text x="8" y="${padT+plotH/2+4}" font-size="10" fill="#64748b">24</text>
+              <text x="14" y="${H-padB+4}" font-size="10" fill="#64748b">0</text>
+              <polyline points="${poly}" fill="none" stroke="#6d28d9" stroke-width="2.5"/>
+              ${dots}
+            </svg>`;
+          chartWrap.hidden = false;
+        } else {
+          chartWrap.hidden = true;
+        }
+
+        document.getElementById('timeline-empty').hidden = events.length > 0;
+        document.getElementById('timeline-content').hidden = events.length === 0;
+        drawTimelineRows();
+      }
+
+      function drawTimelineRows() {
+        const tbody = document.getElementById('timeline-tbody');
+        const filtered = activeTrack === 'all' ? allTimelineEvents : allTimelineEvents.filter((e) => e.track === activeTrack);
+        const badgeMap = {
+          alsfrs: ['b-alsfrs', 'ALSFRS-R'],
+          treatment: ['b-treatment', 'Treatment'],
+          measurement: ['b-measurement', 'Measurement'],
+        };
+        tbody.innerHTML = filtered.map((ev) => {
+          const [cls, lbl] = badgeMap[ev.track] || ['b-amber', ev.track];
+          return `<tr>
+            <td style="white-space:nowrap;font-variant-numeric:tabular-nums;"><strong>${esc(ev.date)}</strong></td>
+            <td><span class="badge ${cls}">${lbl}</span></td>
+            <td><strong>${esc(ev.label)}</strong></td>
+            <td>${esc(ev.value)}</td>
+            <td class="muted">${esc(ev.file)}</td>
+          </tr>`;
+        }).join('') || '<tr><td colspan="5" class="muted">No events in this track.</td></tr>';
+      }
+
+      function findCorrelation(...keywords) {
+        const items = (correlationData && correlationData.top_correlations) || [];
+        for (const item of items) {
+          const hay = `${item.id || ''} ${item.cause_or_factor || ''}`.toLowerCase();
+          if (keywords.some((k) => hay.includes(k))) {
+            return {
+              label: `#${item.rank} ${item.cause_or_factor} (plausibility ${item.plausibility_score}/100)`,
+              sources: (item.sources || []).slice(0, 3),
+            };
+          }
+        }
+        return { label: 'Public correlation_analysis.json context', sources: [] };
+      }
+
+      function renderSuggestions(domains) {
+        const cards = [];
+        const addCard = (domain, title, evidenceSet, pointer, corr, caution) => {
+          const chips = [...evidenceSet].slice(0, 8).map((x) => `<span class="chip">${esc(x)}</span>`).join('');
+          const srcs = (corr.sources || []).map((s) =>
+            `<li><a href="${esc(s.url)}" target="_blank" rel="noopener noreferrer">${esc(s.title || s.url)} ↗</a></li>`
+          ).join('');
+          cards.push(`
+            <article class="sugg-card">
+              <span class="badge b-measurement">${esc(domain)}</span>
+              <h3>${esc(title)}</h3>
+              <div class="chip-list"><span class="muted" style="align-self:center;">Detected in your files:</span> ${chips}</div>
+              <p>${esc(pointer)}</p>
+              <p class="muted"><strong>Linked correlation:</strong> ${esc(corr.label)}</p>
+              <div class="callout callout-warn" style="margin:0.55rem 0 0.45rem;padding:0.5rem 0.75rem;">
+                <strong>Keep in mind:</strong> ${esc(caution)}
+              </div>
+              ${srcs ? `<ul class="sugg-sources">${srcs}</ul>` : ''}
+            </article>
+          `);
+        };
+
+        if (domains.climate_indoor) {
+          addCard(
+            'Climate & Indoor Environment',
+            'Explore links between indoor climate measurements (humidity, CO2, mold, air quality) and symptom trends',
+            domains.climate_indoor,
+            'Your files contain indoor climate or air-quality measurements. Compare spikes in humidity, dampness/mold, or CO2 on your timeline against fatigue, breathing, or ALSFRS-R stability.',
+            findCorrelation('environmental', 'detox'),
+            'Improving ventilation or checking indoor dampness is low-risk, though observational indoor patterns do not prove causation.'
+          );
+        }
+        if (domains.geographic_regional) {
+          addCard(
+            'Geographic & Regional Factors',
+            'Review regional and environmental exposure context (agriculture, water, industrial proximity)',
+            domains.geographic_regional,
+            'Geographic or regional environment terms appeared in your files. Research studies (including Dr. Bedlack’s StARLiTE exposure study) examine whether environmental exposures like pesticides, well water, or cyanobacterial lakes correlate with ALS.',
+            findCorrelation('environmental', 'detox'),
+            'Regional factors are population-level research risk signals, not proof of an individual cause.'
+          );
+        }
+        if (domains.medication_supplements) {
+          const hasLunasin = [...domains.medication_supplements].some((m) => m.toLowerCase().includes('lunasin'));
+          addCard(
+            'Medication & Supplements',
+            'Cross-check your logged medications & supplements against ST.A.R. / R.O.A.R. clinical evidence',
+            domains.medication_supplements,
+            'Compare start and stop dates of your medications and supplements on the timeline above against your ALSFRS-R trajectory, and review which compounds have active pilot trials (e.g., Theracurmin, HMB) versus negative trials.',
+            findCorrelation('curcumin', 'theracurmin', 'nutrition'),
+            (hasLunasin ? 'Lunasin was detected in your files — note that Dr. Bedlack’s R.O.A.R. clinical trial (NCT02709330) showed no benefit in ALS. ' : '') +
+            'Do not start, stop, or combine medications/supplements without checking safety and interactions.'
+          );
+        }
+        if (domains.nutrition_weight) {
+          addCard(
+            'Nutrition & Weight',
+            'Track weight stability and nutrient-dense everyday eating alongside disease course',
+            domains.nutrition_weight,
+            'Weight or nutrition logs were detected. Maintaining stable weight and adequate energy intake while favoring whole, anti-inflammatory foods is a recurring theme across both clinical guidance and HealingALS stories.',
+            findCorrelation('nutrition', 'oxidative'),
+            'Avoid restrictive diets that could accelerate unintended weight loss.'
+          );
+        }
+        if (domains.sleep_breathing_stress) {
+          addCard(
+            'Sleep, Breathing & Stress',
+            'Compare breathing (FVC), sleep quality, and stress indicators on your timeline',
+            domains.sleep_breathing_stress,
+            'Sleep, stress, or breathing measurements appeared in your files. Stress reduction, restorative sleep, and breathing routines are the single most frequently reported theme in HealingALS recovery stories.',
+            findCorrelation('mindbody', 'mind-body'),
+            'Valuable for quality of life and daily resilience; not proven in clinical trials to reverse ALS.'
+          );
+        }
+        if (domains.labs_genetics_infections) {
+          addCard(
+            'Labs, Infections & Genetics',
+            'Review genetic markers, biomarker trends, or infection tests against active studies',
+            domains.labs_genetics_infections,
+            'Genetic, lab, or infection terms appeared in your files. These connect directly to the highest-ranked scientific correlations (genetic modifiers like IGFBP7/ROAR-HMB and ruling out treatable ALS look-alike conditions).',
+            findCorrelation('genetics', 'igfbp7', 'infections'),
+            'Genetic and laboratory results require qualified clinical interpretation.'
+          );
+        }
+
+        document.getElementById('sugg-counts').textContent = `${cards.length} relevant domain(s) detected`;
+        document.getElementById('sugg-empty').hidden = cards.length > 0;
+        document.getElementById('sugg-stack').innerHTML = cards.join('');
+      }
+
+      function renderAudit(rows) {
+        const okCount = rows.filter((r) => r.ok).length;
+        const skipCount = rows.length - okCount;
+        document.getElementById('audit-counts').textContent = `${okCount} analyzed · ${skipCount} skipped`;
+        document.getElementById('audit-tbody').innerHTML = rows.map((r) => `
+          <tr>
+            <td><strong>${esc(r.name)}</strong></td>
+            <td><span class="badge ${r.ok ? 'b-measurement' : 'b-amber'}">${r.ok ? 'Analyzed' : 'Skipped'}</span></td>
+            <td class="muted">${esc(r.detail)}</td>
+          </tr>
+        `).join('');
+      }
+
+      // 5. Local folder / files handler
+      async function handleLocalFiles(fileList) {
+        const files = [...fileList];
+        if (!files.length) return;
+        const prog = document.getElementById('progress-box');
+        prog.hidden = false;
+        prog.textContent = `Reading ${files.length} local file(s) strictly in browser memory...`;
+
+        const parsedDocs = [];
+        const auditRows = [];
+        for (const f of files.slice(0, 100)) {
+          const relName = f.webkitRelativePath || f.name;
+          if (f.name.startsWith('.') || f.name.startsWith('~$') || f.size > 12 * 1024 * 1024) {
+            auditRows.push({ name: relName, ok: false, detail: 'Skipped (hidden/temporary or >12 MB)' });
+            continue;
+          }
+          try {
+            const buf = await f.arrayBuffer();
+            const text = await extractTextFromFile(f.name, buf, f.type);
+            if (text && text.trim().length > 0) {
+              parsedDocs.push({ name: relName, text });
+              auditRows.push({ name: relName, ok: true, detail: `Extracted ${text.length.toLocaleString()} characters` });
+            } else {
+              auditRows.push({ name: relName, ok: false, detail: 'Unsupported format or no extractable text (e.g., scanned image PDF)' });
+            }
+          } catch (err) {
+            auditRows.push({ name: relName, ok: false, detail: `Parse error: ${err.message}` });
+          }
+        }
+        prog.hidden = true;
+        analyzeDocuments(parsedDocs, auditRows);
+      }
+
+      // 6. Read-Only Google Drive Folder handler (GET-only directly from browser!)
+      async function handleDriveFolder() {
+        const rawInput = document.getElementById('drive-folder-id').value.trim();
+        const token = document.getElementById('drive-token').value.trim();
+        const prog = document.getElementById('progress-box');
+        if (!rawInput || !token) {
+          prog.hidden = false;
+          prog.className = 'callout callout-warn no-print';
+          prog.textContent = 'Please provide both a Google Drive folder URL/ID and a read-only OAuth access token.';
+          return;
+        }
+        const m = rawInput.match(/\/folders\/([a-zA-Z0-9_-]+)/);
+        const folderId = m ? m[1] : rawInput;
+
+        prog.hidden = false;
+        prog.className = 'callout callout-info no-print';
+        prog.textContent = 'Listing Google Drive folder (strictly read-only GET)...';
+
+        try {
+          const q = encodeURIComponent(`'${folderId}' in parents and trashed = false`);
+          const listUrl = `https://www.googleapis.com/drive/v3/files?q=${q}&fields=files(id,name,mimeType,size)&pageSize=50`;
+          const resp = await fetch(listUrl, { method: 'GET', headers: { Authorization: `Bearer ${token}` } });
+          if (!resp.ok) throw new Error(`Google Drive API returned HTTP ${resp.status}`);
+          const data = await resp.json();
+          const files = data.files || [];
+
+          const parsedDocs = [];
+          const auditRows = [];
+          for (const f of files) {
+            try {
+              let url = `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(f.id)}?alt=media`;
+              let virtualName = f.name;
+              if (f.mimeType === 'application/vnd.google-apps.document') {
+                url = `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(f.id)}/export?mimeType=text/plain`;
+                virtualName = f.name + '.txt';
+              } else if (f.mimeType === 'application/vnd.google-apps.spreadsheet') {
+                url = `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(f.id)}/export?mimeType=text/csv`;
+                virtualName = f.name + '.csv';
+              } else if (f.mimeType === 'application/vnd.google-apps.folder') {
+                auditRows.push({ name: f.name, ok: false, detail: 'Subfolder (skipped in single-level browser fetch)' });
+                continue;
+              }
+              const fResp = await fetch(url, { method: 'GET', headers: { Authorization: `Bearer ${token}` } });
+              if (!fResp.ok) throw new Error(`HTTP ${fResp.status}`);
+              const buf = await fResp.arrayBuffer();
+              const text = await extractTextFromFile(virtualName, buf, f.mimeType);
+              if (text && text.trim()) {
+                parsedDocs.push({ name: `Drive/${f.name}`, text });
+                auditRows.push({ name: `Drive/${f.name}`, ok: true, detail: `Read-only GET (${text.length.toLocaleString()} chars)` });
+              } else {
+                auditRows.push({ name: `Drive/${f.name}`, ok: false, detail: 'Unsupported format or no extractable text' });
+              }
+            } catch (err) {
+              auditRows.push({ name: `Drive/${f.name}`, ok: false, detail: `Read error: ${err.message}` });
+            }
+          }
+          prog.hidden = true;
+          analyzeDocuments(parsedDocs, auditRows);
+        } catch (err) {
+          prog.className = 'callout callout-warn no-print';
+          prog.textContent = `Google Drive read failed: ${err.message}`;
+        }
+      }
+
+      // 7. Synthetic Demo Data button
+      function runDemo() {
+        const demoDocs = [
+          {
+            name: 'demo_alsfrs_log.csv',
+            text: [
+              'date,alsfrs_r,fvc,weight,notes',
+              '2026-06-10, ALSFRS-R: 42, FVC: 91%, Weight: 76 kg, Started Riluzole 50mg',
+              '2026-08-12, ALSFRS-R: 40, FVC: 87%, Weight: 75 kg, Added Theracurmin and Vitamin D3',
+              '2026-10-15, ALSFRS-R: 39, FVC: 85%, Weight: 75.5 kg, Improved sleep and breathing exercises',
+              '2026-12-10, ALSFRS-R: 39, FVC: 85%, Weight: 76 kg, Stable quarter with CoQ10 and clean nutrition',
+            ].join('\n'),
+          },
+          {
+            name: 'demo_home_climate_and_notes.txt',
+            text: [
+              '2026-09-05 Bedroom sensor: Humidity: 74%, CO2: 1450 ppm, Temp: 21C — noticed dampness near window.',
+              '2026-11-01 After ventilation upgrade: Humidity: 51%, CO2: 720 ppm — sleep quality improved.',
+              'Geographic note: rural agriculture region near freshwater lake; well water tested.',
+              'Lab note 2026-07-02: Vitamin D: 62 nmol/L, Genetic panel pending.',
+            ].join('\n'),
+          },
+        ];
+        const demoAudit = demoDocs.map((d) => ({ name: d.name, ok: true, detail: `Synthetic demo (${d.text.length} chars)` }));
+        analyzeDocuments(demoDocs, demoAudit);
+      }
+
+      // Wire buttons
+      document.getElementById('btn-pick-folder').addEventListener('click', () => document.getElementById('local-folder-input').click());
+      document.getElementById('btn-pick-files').addEventListener('click', () => document.getElementById('local-files-input').click());
+      document.getElementById('local-folder-input').addEventListener('change', (e) => handleLocalFiles(e.target.files));
+      document.getElementById('local-files-input').addEventListener('change', (e) => handleLocalFiles(e.target.files));
+      document.getElementById('btn-load-drive').addEventListener('click', handleDriveFolder);
+      document.getElementById('btn-demo').addEventListener('click', runDemo);
+      document.getElementById('btn-clear').addEventListener('click', () => {
+        allTimelineEvents = [];
+        document.getElementById('results-root').hidden = true;
+        document.getElementById('drive-token').value = '';
+        document.getElementById('files-status').textContent = 'Cleared from browser memory';
+      });
+      document.querySelectorAll('#timeline-filters .pill').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          activeTrack = btn.getAttribute('data-track') || 'all';
+          document.querySelectorAll('#timeline-filters .pill').forEach((b) => b.classList.toggle('active', b === btn));
+          drawTimelineRows();
+        });
+      });
+    })();
+  </script>
+</body>
+</html>

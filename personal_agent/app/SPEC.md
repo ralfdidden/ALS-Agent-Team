@@ -10,7 +10,9 @@ Serves the lightweight, zero-dependency localhost web interface and JSON HTTP AP
   - `--central-output` (default: `central/output/`).
   - `--central-url` (optional future Central Agent Network HTTP base URL).
 - **HTTP requests:**
-  - `GET /` or `/index.html` — Load the single-page web GUI.
+  - `GET /` or `/index.html` — Load the localhost dialogue & investigation web GUI.
+  - `GET /personal.html` — Load the standalone client-side Personal Timeline & Practical Suggestions web app (also published empty to `docs/personal.html` for GitHub Pages).
+  - `GET /api/central-data/<filename>` — Serve public read-only Central JSON snapshots (`correlation_analysis.json`, `practical_suggestions.json`, `promising_treatments.json`, `als_causes.json`) to `personal.html`.
   - `GET /api/health` — Retrieve server status, active endpoints, supported extensions, Drive scope, and Central hook status.
   - `GET /api/drive/config` — Retrieve non-secret Google Picker configuration (`api_key`, `client_id`, `app_id`, `scope`, `default_folder`).
   - `POST /api/ask` — JSON `{question, include_central}` for interactive ALS dialogue.

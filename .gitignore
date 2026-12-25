@@ -8,3 +8,4 @@ central/output/
 personal_agent/data/*
 !personal_agent/data/.gitkeep
 *.json
+!docs/data/*.json
