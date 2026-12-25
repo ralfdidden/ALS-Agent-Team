@@ -4,6 +4,10 @@ This document defines the top-level system architecture of **ALS-Agent-Team**, s
 
 For detailed per-layer contracts, see [../SPEC.md](../SPEC.md), [../central/SPEC.md](../central/SPEC.md), and [../personal_agent/SPEC.md](../personal_agent/SPEC.md).
 
+## BPMN 2.0 Team Process Diagram
+
+![ALS-Agent-Team BPMN 2.0 Process Diagram](bpmn_process.png)
+
 ## System Architecture Diagram
 
 ```mermaid
