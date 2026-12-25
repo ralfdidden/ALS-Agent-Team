@@ -20,7 +20,9 @@ ALS-Agent-Team/
 │   │   ├── als_reversals/              # HealingALS individual reversals & recovery approaches (+ SPEC.md)
 │   │   ├── promising_treatments/       # Dr. Bedlack ST.A.R./R.O.A.R./ALSUntangled & trials (+ SPEC.md)
 │   │   ├── correlation_analysis/       # 3-source correlation into Top-10 ranking (+ SPEC.md)
-│   │   └── web_presentation/           # Generates self-contained HTML5 overview (+ SPEC.md)
+│   │   ├── practical_suggestions/      # 5 plain-language practical pointers to explore (+ SPEC.md)
+│   │   ├── latest_als_news/            # Independent daily 1-min surf for latest ALS news (+ SPEC.md)
+│   │   └── web_presentation/           # Generates multi-page HTML5 site (+ SPEC.md)
 │   └── output/                         # Generated JSON, Markdown, and HTML reports (gitignored)
 ├── personal_agent/                     # Personal pALS Environment (standalone subproject)
 │   ├── SPEC.md                         # Personal environment overview & privacy boundaries
@@ -80,10 +82,13 @@ Pass `--no-pause` when running non-interactively from a terminal (`run_all.bat -
 - **2. ALS Reversals (HealingALS):** `.venv/bin/python central/agents/als_reversals/main.py` → `central/output/als_reversals.json` & `.md`
 - **3. Promising Treatments (Dr. Bedlack):** `.venv/bin/python central/agents/promising_treatments/main.py` → `central/output/promising_treatments.json` & `.md`
 - **4. Correlation Analysis (3-Source):** `.venv/bin/python central/agents/correlation_analysis/main.py` → `central/output/correlation_analysis.json` & `.md`
-- **5. Web Presentation:** `.venv/bin/python central/agents/web_presentation/main.py` → `central/output/als_overview.html` (pass `--output docs/index.html` to update the published snapshot)
+- **5. Practical Suggestions:** `.venv/bin/python central/agents/practical_suggestions/main.py` → `central/output/practical_suggestions.json` & `.md`
+- **6. Web Presentation:** `.venv/bin/python central/agents/web_presentation/main.py` → `central/output/als_overview.html` (+ 6 subpages; pass `--output docs/index.html` to publish to GitHub Pages)
+- **Daily News (Independent):** `.venv/bin/python central/agents/latest_als_news/main.py` → `central/output/latest_als_news.json`, `.md`, & `news.html` (pass `--html-output docs/news.html` for GitHub Pages)
 
-### Automated Weekly GitHub Pages Update
-The GitHub Actions workflow [`.github/workflows/weekly-update.yml`](.github/workflows/weekly-update.yml) automatically runs the full `central/` pipeline once a week (default: Mondays at `06:00 UTC`), validates the generated outputs, updates `docs/index.html`, and pushes the result back to `main`. It can also be triggered manually at any time via **Actions → Weekly ALS Research & Pages Update → Run workflow**. To publish automatically, configure **Settings → Pages** to deploy from branch `main` and folder `/docs`.
+### Automated GitHub Pages Updates
+- **Weekly research pipeline ([`.github/workflows/weekly-update.yml`](.github/workflows/weekly-update.yml)):** Runs all 6 stages every Monday at `06:00 UTC` (or manually via *Run workflow*) and updates the 7 research pages in `docs/`.
+- **Daily ALS news monitor ([`.github/workflows/daily-news.yml`](.github/workflows/daily-news.yml)):** Runs daily at `06:30 UTC` (or manually via *Run workflow*) for up to 1 minute and updates only `docs/news.html`.
 
 ## 2. Running the Personal pALS Environment (`personal_agent/`)
 

@@ -17,8 +17,10 @@ ALS-Agent-Team is a modular, privacy-conscious research and personal assistance 
   - `als_reversals.json` & `als_reversals.md` — Individual ALS reversals directory from `healingals.org/als-reversals/` with each person's documented recovery approach (or explicit unknown marker) and Dr. Bedlack cross-reference.
   - `promising_treatments.json` & `promising_treatments.md` — Promising treatments, supplements, ST.A.R./R.O.A.R. cohorts, ALSUntangled reviews, and ClinicalTrials.gov studies (Dr. Bedlack).
   - `correlation_analysis.json` & `correlation_analysis.md` — 3-source Top-10 plausibility-ranked correlations across causes, individual reversals, and promising treatments.
-  - `als_overview.html` — Self-contained interactive HTML5 research overview.
-- **Published web snapshot (`docs/index.html`):** Static snapshot generated from `central/agents/web_presentation/`.
+  - `practical_suggestions.json` & `practical_suggestions.md` — 5 plain-language, cautiously framed practical pointers ranked by HealingALS frequency first, then clinical strength.
+  - `latest_als_news.json`, `latest_als_news.md` & `news.html` — Independent daily 1-minute live surf of the latest 20–25 ALS postings (last 30 days), labeled `Curated` vs. `Community / Uncurated`.
+  - `als_overview.html` (+ subpages `pointers.html`, `causes.html`, `reversals.html`, `treatments.html`, `correlations.html`, `transparency.html`) — Multi-page HTML5 research site.
+- **Published GitHub Pages site (`docs/*.html`):** 8-page static site automatically refreshed weekly (`weekly-update.yml`) and daily for `docs/news.html` (`daily-news.yml`), with privacy-friendly cookie-free GoatCounter analytics.
 - **Local personal outputs (`personal_agent/data/`, gitignored):** Interactive browser responses and optional saved JSON investigation reports (`personal_agent/data/analyses/`).
 
 ## Responsibilities / Tasks
