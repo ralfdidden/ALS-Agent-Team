@@ -24,7 +24,7 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
         with:
-          fetch-depth: 1
+          fetch-depth: 0
 
       - name: Set up Python
         uses: actions/setup-python@v5
@@ -71,4 +71,5 @@ jobs:
           fi
 
           git commit -m "chore(news): daily ALS news update ($(date -u +'%Y-%m-%d'))"
+          git pull --rebase -X theirs origin main
           git push
