@@ -524,34 +524,44 @@
     </header>
 
     <div class="tabs" role="tablist" aria-label="Personal Agent Modes">
-      <button type="button" class="tab-btn active" data-tab="qa" role="tab" aria-selected="true">
-        1. Interactive ALS Dialogue
+      <button type="button" class="tab-btn active" data-tab="analyze" role="tab" aria-selected="true">
+        1. Investigate Private Files / Folder
       </button>
-      <button type="button" class="tab-btn" data-tab="analyze" role="tab" aria-selected="false">
-        2. Investigate Private Files / Folder
+      <button type="button" class="tab-btn" data-tab="qa" role="tab" aria-selected="false">
+        2. Interactive ALS Dialogue
       </button>
     </div>
 
-    <!-- TAB 1: Interactive ALS Dialogue -->
-    <div id="tab-qa">
+    <!-- TAB 2: Interactive ALS Dialogue -->
+    <div id="tab-qa" hidden>
       <section class="panel" aria-label="Ask an ALS question">
         <form id="qa-form">
           <label class="field-label" for="question-input">Ask a question about ALS</label>
           <div class="input-row">
             <textarea
               id="question-input"
-              placeholder="Example: What are the most suspected causes of ALS, or what is known about IGFBP7 in ALS reversals?"
+              placeholder="Example: What is known about oxidative stress, mycotoxins, or IGFBP7 in ALS — and how does that relate to my folder?"
               required
             ></textarea>
             <button type="submit" class="btn-primary" id="ask-btn">Ask Question</button>
           </div>
 
-          <div class="composer-meta">
+          <div class="composer-meta" style="flex-direction:column;align-items:flex-start;gap:0.45rem;">
             <label class="toggle-label">
               <input type="checkbox" id="central-toggle" checked />
-              Forward privacy-minimized query to Central Knowledge
+              Include Central Agent Network Knowledge (<code>central/output/</code>)
             </label>
-            <span>Personal data stays local in <code>personal_agent/data/</code> (gitignored).</span>
+            <label class="toggle-label">
+              <input type="checkbox" id="web-toggle" checked />
+              Include live internet &amp; literature search (PubMed, ClinicalTrials.gov, Wikipedia — anonymized query only)
+            </label>
+            <label class="toggle-label">
+              <input type="checkbox" id="local-context-toggle" checked />
+              Include latest Local Investigation as private context (stays 100% local)
+            </label>
+            <div id="local-context-status" style="font-size:0.82rem;color:var(--muted);">
+              Local Investigation context: <em>not loaded yet — run Tab 1 first to include your folder findings.</em>
+            </div>
           </div>
         </form>
 
@@ -572,8 +582,8 @@
       </section>
     </div>
 
-    <!-- TAB 2: Private Data Investigation -->
-    <div id="tab-analyze" hidden>
+    <!-- TAB 1: Private Data Investigation -->
+    <div id="tab-analyze">
       <section class="panel" aria-label="Provide personal files or folder for local analysis">
         <h2>Investigate Private Files or Folder Locally</h2>
         <div id="stale-server-banner" class="caveat-box" style="margin-bottom:0.9rem;" hidden>
@@ -775,6 +785,58 @@
       const feed = document.getElementById('qa-feed');
       const emptyState = document.getElementById('empty-state');
 
+      const webToggle = document.getElementById('web-toggle');
+      const localContextToggle = document.getElementById('local-context-toggle');
+      const localContextStatusEl = document.getElementById('local-context-status');
+      let lastAnalysisReport = null;
+
+      function buildLocalContextPayload(report) {
+        if (!report) return null;
+        const tl = report.timeline || {};
+        const alsfrsPts = (tl.alsfrs_points || []).filter((p) => typeof p.numeric_value === 'number');
+        let incCount = 0;
+        for (let i = 1; i < alsfrsPts.length; i++) {
+          if (alsfrsPts[i].numeric_value > alsfrsPts[i - 1].numeric_value) incCount++;
+        }
+        const alsfrsSummary = alsfrsPts.length
+          ? {
+              count: alsfrsPts.length,
+              first_date: alsfrsPts[0].date,
+              first_score: alsfrsPts[0].numeric_value,
+              last_date: alsfrsPts[alsfrsPts.length - 1].date,
+              last_score: alsfrsPts[alsfrsPts.length - 1].numeric_value,
+              increase_count: incCount,
+            }
+          : null;
+        return {
+          files_count: (report.documents_processed || []).length,
+          detected_themes: report.detected_themes || {},
+          alsfrs_summary: alsfrsSummary,
+          notable_events: (tl.events || []).filter((e) => e.track !== 'alsfrs').slice(0, 40),
+          probable_causes: (report.probable_causes || []).slice(0, 5),
+          documents: (report.documents_processed || []).slice(0, 30).map((d) => ({
+            name: d.name,
+            content_summary: d.content_summary || [],
+          })),
+        };
+      }
+
+      function updateLocalContextStatus() {
+        if (!localContextStatusEl) return;
+        if (!lastAnalysisReport) {
+          localContextStatusEl.innerHTML =
+            'Local Investigation context: <em>not loaded yet — run Tab 1 first to include your folder findings.</em>';
+          return;
+        }
+        const docsCount = (lastAnalysisReport.documents_processed || []).length;
+        const tlCounts = (lastAnalysisReport.timeline && lastAnalysisReport.timeline.counts) || {};
+        const themeKeys = Object.keys(lastAnalysisReport.detected_themes || {});
+        localContextStatusEl.innerHTML =
+          `<span class="badge badge-teal">Local Investigation Ready</span> ` +
+          `${esc(docsCount)} file(s) · ${esc(tlCounts.alsfrs || 0)} ALSFRS-R · ${esc((tlCounts.events || 0) + (tlCounts.treatments || 0) + (tlCounts.measurements || 0))} event(s)` +
+          (themeKeys.length ? ` · themes: <code>${esc(themeKeys.join(', '))}</code>` : '');
+      }
+
       function renderQaCard(data) {
         if (emptyState) emptyState.remove();
         const isStub = data.mode !== 'central_local_hook';
@@ -785,16 +847,37 @@
               ? 'Central HTTP Stub'
               : 'Local Stub';
 
+        const localCtxHtml =
+          data.local_context_used && (data.local_context_highlights || []).length
+            ? `<div class="section-block" style="background:#f0fdfa;border:1px solid #99f6e4;border-radius:10px;padding:0.75rem 0.9rem;">
+                 <h3 style="margin-top:0;color:#0f766e;">Your Local Investigation Context (Strictly Local)</h3>
+                 <ul class="bullet-list">${data.local_context_highlights.map((h) => `<li>${esc(h)}</li>`).join('')}</ul>
+               </div>`
+            : '';
+
         const highlightsHtml = (data.highlights || []).length
           ? `<div class="section-block">
-               <h3>Key Points</h3>
+               <h3>Central Knowledge Key Points</h3>
                <ul class="bullet-list">${data.highlights.map((h) => `<li>${esc(h)}</li>`).join('')}</ul>
              </div>`
           : '';
 
+        const webResultsHtml =
+          data.web_search_used && (data.web_results || []).length
+            ? `<div class="section-block" style="background:#eff6ff;border:1px solid #bfdbfe;border-radius:10px;padding:0.75rem 0.9rem;">
+                 <h3 style="margin-top:0;color:#1d4ed8;">Live Internet &amp; Scientific Literature</h3>
+                 <ul class="bullet-list">${data.web_results
+                   .map(
+                     (w) =>
+                       `<li><span class="source-tag">${esc(w.origin || 'Live Web')}</span><a href="${esc(w.url)}" target="_blank" rel="noopener noreferrer"><strong>${esc(w.title)}</strong> ↗</a>${w.snippet ? `<br /><span style="font-size:0.84rem;color:var(--muted);">${esc(w.snippet)}</span>` : ''}</li>`
+                   )
+                   .join('')}</ul>
+               </div>`
+            : '';
+
         const sourcesHtml = (data.sources || []).length
           ? `<div class="section-block">
-               <h3>Source Citations</h3>
+               <h3>All Source Citations</h3>
                <ul class="bullet-list">${data.sources
                  .map(
                    (s) =>
@@ -811,22 +894,33 @@
              </div>`
           : '';
 
+        const badgesHtml = [
+          `<span class="badge ${isStub ? 'badge-amber' : 'badge-blue'}">${esc(modeLabel)}</span>`,
+          data.web_search_used ? '<span class="badge badge-teal">Live Web</span>' : '',
+          data.local_context_used ? '<span class="badge badge-violet">Local Context</span>' : '',
+        ]
+          .filter(Boolean)
+          .join(' ');
+
         const card = document.createElement('article');
         card.className = 'qa-card';
         card.innerHTML = `
           <div class="card-head">
             <h3>${esc(data.question)}</h3>
-            <span class="badge ${isStub ? 'badge-amber' : 'badge-blue'}">${esc(modeLabel)}</span>
+            <div style="display:flex;flex-wrap:wrap;gap:0.35rem;">${badgesHtml}</div>
           </div>
           <div class="card-body">
+            ${localCtxHtml}
             <p style="margin:0;">${esc(data.answer)}</p>
             ${highlightsHtml}
+            ${webResultsHtml}
             ${sourcesHtml}
             ${caveatsHtml}
             <div class="privacy-trace">
               <strong>Privacy Boundary:</strong>
-              ${data.forwarded_to_central ? 'Forwarded sanitized query' : 'Kept strictly local (not forwarded)'}:
+              ${data.forwarded_to_central ? 'Sanitized query' : 'Kept strictly local'}:
               <code>${esc(data.sanitized_central_query)}</code>
+              ${data.web_search_used && data.web_query ? `<br /><strong>Anonymized live web query:</strong> <code>${esc(data.web_query)}</code> (zero personal files or identifiers sent)` : ''}
             </div>
           </div>
         `;
@@ -837,12 +931,20 @@
         const question = (qText || input.value).trim();
         if (!question) return;
         askBtn.disabled = true;
-        askBtn.textContent = 'Thinking...';
+        askBtn.textContent = 'Searching Central + Web...';
         try {
+          const payload = {
+            question,
+            include_central: centralToggle.checked,
+            include_web: webToggle ? webToggle.checked : true,
+          };
+          if (localContextToggle && localContextToggle.checked && lastAnalysisReport) {
+            payload.local_context = buildLocalContextPayload(lastAnalysisReport);
+          }
           const res = await fetch('/api/ask', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ question, include_central: centralToggle.checked }),
+            body: JSON.stringify(payload),
           });
           const data = await parseApiJson(res, '/api/ask');
           if (data._nonJsonError) alert(data._nonJsonError);
@@ -1352,13 +1454,22 @@
 
         let alsfrsChartHtml = '';
         if (alsfrsPts.length >= 2) {
-          const W = 760, H = 220, padL = 46, padR = 28, padT = 26, padB = 38;
-          const plotW = W - padL - padR, plotH = H - padT - padB;
+          const W = 760, padL = 46, padR = 28, padT = 26, axisH = 34;
+          const plotW = W - padL - padR, plotH = 165;
+          const axisY = padT + plotH;
+          const DAY_MS = 24 * 60 * 60 * 1000;
+
           const parsedTimes = alsfrsPts.map((pt) => Date.parse(pt.date));
           const allValidTimes = parsedTimes.every((t) => !Number.isNaN(t));
           const minT = allValidTimes ? Math.min(...parsedTimes) : 0;
           const maxT = allValidTimes ? Math.max(...parsedTimes) : 0;
           const spanT = maxT - minT;
+
+          const timeToX = (ms) => {
+            if (!allValidTimes || spanT <= 0) return padL;
+            const frac = (ms - minT) / spanT;
+            return padL + Math.max(0, Math.min(1, frac)) * plotW;
+          };
 
           const pts = alsfrsPts.map((pt, i) => {
             const frac =
@@ -1373,8 +1484,116 @@
           const poly = pts.map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' ');
           const deltaNum = pts[pts.length - 1].numeric_value - pts[0].numeric_value;
           const deltaStr = `${deltaNum >= 0 ? '+' : ''}${deltaNum.toFixed(1).replace(/\.0$/, '')}`;
-          const labelStep = pts.length > 8 ? Math.ceil(pts.length / 7) : 1;
           const sourceFiles = [...new Set(pts.map((p) => p.source_file).filter(Boolean))];
+
+          // --- Smart, collision-free X-axis tick algorithm ---
+          function buildSmartTimeTicks() {
+            if (!allValidTimes || spanT <= 0) {
+              return [
+                { x: padL, label: pts[0].date },
+                { x: padL + plotW, label: pts[pts.length - 1].date },
+              ];
+            }
+            const spanDays = spanT / DAY_MS;
+            const MIN_TICK_PX = 78;
+            const maxTicks = Math.max(2, Math.floor(plotW / MIN_TICK_PX));
+            const rawTicks = [];
+
+            const fmtIsoMonth = (d) =>
+              `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}`;
+            const fmtIsoDate = (d) =>
+              `${fmtIsoMonth(d)}-${String(d.getUTCDate()).padStart(2, '0')}`;
+
+            if (spanDays <= 100) {
+              // Step in days (7, 14, or 30 days)
+              const stepDays = spanDays / maxTicks <= 7 ? 7 : spanDays / maxTicks <= 14 ? 14 : 30;
+              for (let t = minT; t <= maxT; t += stepDays * DAY_MS) {
+                rawTicks.push({ x: timeToX(t), label: fmtIsoDate(new Date(t)) });
+              }
+            } else {
+              // Choose clean calendar month step: 1, 2, 3, 6, 12, or 24 months
+              const spanMonths = spanDays / 30.4375;
+              const candidates = [1, 2, 3, 6, 12, 24, 36];
+              const stepMonths = candidates.find((m) => spanMonths / m <= maxTicks) || 36;
+              const startD = new Date(minT);
+              let y = startD.getUTCFullYear();
+              let m = startD.getUTCMonth();
+              // Align to clean boundary (e.g. Jan/Jul for 6m, Jan/Apr/Jul/Oct for 3m, Jan for 12m+)
+              if (stepMonths >= 12) {
+                m = 0;
+              } else if (stepMonths > 1) {
+                m = Math.floor(m / stepMonths) * stepMonths;
+              }
+              let cur = Date.UTC(y, m, 1);
+              if (cur < minT) {
+                const nextD = new Date(cur);
+                nextD.setUTCMonth(nextD.getUTCMonth() + stepMonths);
+                cur = nextD.getTime();
+              }
+              while (cur <= maxT) {
+                const d = new Date(cur);
+                const lbl = stepMonths >= 12 ? String(d.getUTCFullYear()) : fmtIsoMonth(d);
+                rawTicks.push({ x: timeToX(cur), label: lbl });
+                const nextD = new Date(cur);
+                nextD.setUTCMonth(nextD.getUTCMonth() + stepMonths);
+                cur = nextD.getTime();
+              }
+            }
+
+            // Ensure start & end are represented if space allows, and enforce strict >= 74px spacing
+            const spaced = [];
+            for (const tk of rawTicks) {
+              if (!spaced.length || tk.x - spaced[spaced.length - 1].x >= 74) {
+                spaced.push(tk);
+              }
+            }
+            // Fallback if fewer than 2 calendar ticks fell inside the span
+            if (spaced.length < 2) {
+              return [
+                { x: padL, label: pts[0].date.slice(0, spanDays > 180 ? 7 : 10) },
+                { x: padL + plotW, label: pts[pts.length - 1].date.slice(0, spanDays > 180 ? 7 : 10) },
+              ];
+            }
+            return spaced;
+          }
+
+          const xTicks = buildSmartTimeTicks();
+
+          // --- Period events (horizontal bars below the X-axis) ---
+          const periodEvents = timelineEvents.filter((ev) => ev.track !== 'alsfrs' && ev.end_date);
+          const overlappingPeriods = [];
+          const priorPeriods = [];
+          if (allValidTimes && spanT > 0) {
+            for (const ev of periodEvents) {
+              const sMs = Date.parse(ev.date);
+              if (Number.isNaN(sMs)) continue;
+              const isOngoing = ev.end_date === 'ongoing';
+              const eMs = isOngoing ? Math.max(maxT, Date.now()) : Date.parse(ev.end_date);
+              if (Number.isNaN(eMs)) continue;
+              const detail =
+                ev.value && ev.value !== 'Logged' && ev.value !== 'Mentioned / Logged' && ev.value !== ev.label
+                  ? `${ev.label} — ${ev.value}`
+                  : ev.label;
+              if (eMs < minT) {
+                priorPeriods.push({ ...ev, detail });
+              } else if (sMs <= maxT) {
+                overlappingPeriods.push({
+                  ...ev,
+                  detail,
+                  sMs,
+                  eMs,
+                  isOngoing,
+                  clippedLeft: sMs < minT,
+                  clippedRight: isOngoing || eMs > maxT,
+                });
+              }
+            }
+          }
+
+          const BAR_ROW_H = 24;
+          const BAR_TOP_PAD = overlappingPeriods.length ? 12 : 0;
+          const barsSectionH = overlappingPeriods.length ? BAR_TOP_PAD + overlappingPeriods.length * BAR_ROW_H + 8 : 0;
+          const H = axisY + axisH + barsSectionH;
 
           const gridLines = [48, 36, 24, 12, 0]
             .map((v) => {
@@ -1386,13 +1605,36 @@
             })
             .join('');
 
+          const xAxisSvg = xTicks
+            .map(
+              (tk) =>
+                `<line x1="${tk.x.toFixed(1)}" y1="${padT}" x2="${tk.x.toFixed(1)}" y2="${axisY}" stroke="#eef2f7" stroke-dasharray="2,3"/>` +
+                `<line x1="${tk.x.toFixed(1)}" y1="${axisY}" x2="${tk.x.toFixed(1)}" y2="${axisY + 5}" stroke="#94a3b8"/>` +
+                `<text x="${tk.x.toFixed(1)}" y="${axisY + 18}" text-anchor="middle" font-size="10" fill="#475569">${esc(tk.label)}</text>`
+            )
+            .join('');
+
+          // Collision-free score labels above dots (prioritize first, last, and upward steps)
+          const labelPriority = pts.map((p, i) => {
+            const stepDelta = i > 0 ? p.numeric_value - pts[i - 1].numeric_value : 0;
+            const isIncrease = stepDelta > 0;
+            return { i, x: p.x, stepDelta, isIncrease, prio: i === 0 || i === pts.length - 1 ? 3 : isIncrease ? 2 : 1 };
+          });
+          const placedLabelXs = [];
+          const showValSet = new Set();
+          for (const item of [...labelPriority].sort((a, b) => b.prio - a.prio || a.i - b.i)) {
+            if (placedLabelXs.every((px) => Math.abs(px - item.x) >= 24)) {
+              placedLabelXs.push(item.x);
+              showValSet.add(item.i);
+            }
+          }
+
           const dots = pts
             .map((p, i) => {
               const stepDelta = i > 0 ? p.numeric_value - pts[i - 1].numeric_value : 0;
               const isIncrease = stepDelta > 0;
               const deltaTag = isIncrease ? ` (+${stepDelta.toFixed(1).replace(/\.0$/, '')} pts)` : '';
-              const showDate = i === 0 || i === pts.length - 1 || isIncrease || i % labelStep === 0;
-              const showVal = pts.length <= 16 || showDate;
+              const showVal = showValSet.has(i);
               const dotFill = isIncrease ? '#0d9488' : '#6d28d9';
               const valFill = isIncrease ? '#0f766e' : '#4c1d95';
               return (
@@ -1402,26 +1644,73 @@
                 (showVal
                   ? `<text x="${p.x.toFixed(1)}" y="${(p.y - 9).toFixed(1)}" text-anchor="middle" font-size="10.5" font-weight="700" fill="${valFill}">${esc(p.numeric_value)}</text>`
                   : '') +
-                (showDate
-                  ? `<text x="${p.x.toFixed(1)}" y="${H - 12}" text-anchor="middle" font-size="9.5" fill="#64748b">${esc(p.date)}</text>`
-                  : '') +
                 `</g>`
               );
             })
             .join('');
 
+          const barPalette = [
+            { fill: '#ccfbf1', stroke: '#0d9488', text: '#115e59' },
+            { fill: '#dbeafe', stroke: '#2563eb', text: '#1e40af' },
+            { fill: '#fef3c7', stroke: '#d97706', text: '#92400e' },
+            { fill: '#ede9fe', stroke: '#7c3aed', text: '#5b21b6' },
+          ];
+
+          const periodBarsSvg = overlappingPeriods.length
+            ? `<line x1="${padL}" y1="${axisY + axisH - 4}" x2="${W - padR}" y2="${axisY + axisH - 4}" stroke="#e2e8f0"/>` +
+              overlappingPeriods
+                .map((p, idx) => {
+                  const pal = barPalette[idx % barPalette.length];
+                  const bx1 = timeToX(p.sMs);
+                  const bx2 = Math.max(bx1 + 10, timeToX(p.eMs));
+                  const bw = Math.max(10, bx2 - bx1);
+                  const by = axisY + axisH + BAR_TOP_PAD + idx * BAR_ROW_H - 6;
+                  const prefix = p.clippedLeft ? '← ' : '';
+                  const suffix = p.clippedRight ? ' →' : '';
+                  const barLabel = `${prefix}${p.label} (${p.display_date || p.date})${suffix}`;
+                  const maxChars = Math.max(10, Math.floor((bw - 12) / 5.8));
+                  const shortLabel = barLabel.length > maxChars ? barLabel.slice(0, maxChars - 1) + '…' : barLabel;
+                  const labelFitsInside = bw >= 95;
+                  return (
+                    `<g>` +
+                    `<title>${esc(p.detail)} · ${esc(p.display_date || p.date)} (${esc(p.source_file || 'local')})</title>` +
+                    `<rect x="${bx1.toFixed(1)}" y="${by.toFixed(1)}" width="${bw.toFixed(1)}" height="18" rx="4" fill="${pal.fill}" stroke="${pal.stroke}" stroke-width="1"/>` +
+                    (labelFitsInside
+                      ? `<text x="${(bx1 + 6).toFixed(1)}" y="${(by + 12.5).toFixed(1)}" font-size="10" font-weight="600" fill="${pal.text}">${esc(shortLabel)}</text>`
+                      : `<text x="${(bx2 + 6).toFixed(1)}" y="${(by + 12.5).toFixed(1)}" font-size="10" font-weight="600" fill="${pal.text}">${esc(barLabel.slice(0, 48))}</text>`) +
+                    `</g>`
+                  );
+                })
+                .join('')
+            : '';
+
+          const priorPeriodsHtml = priorPeriods.length
+            ? `<div style="margin-top:0.45rem;padding-top:0.45rem;border-top:1px dashed #ddd6fe;font-size:0.8rem;color:var(--muted);display:flex;flex-wrap:wrap;gap:0.4rem;align-items:center;">
+                 <strong>Prior periods (before ${esc(pts[0].date)}):</strong>
+                 ${priorPeriods
+                   .map(
+                     (p) =>
+                       `<span class="badge badge-amber" title="${esc(p.detail)} (${esc(p.source_file || 'local')})">${esc(p.display_date || p.date)}: ${esc(p.label)}</span>`
+                   )
+                   .join('')}
+               </div>`
+            : '';
+
           alsfrsChartHtml = `
             <div style="background:#faf5ff;border:1px solid #ddd6fe;border-radius:10px;padding:0.9rem 1rem;margin-bottom:0.9rem;">
               <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.4rem;margin-bottom:0.45rem;">
-                <strong>ALSFRS-R Score Trajectory (0–48 scale · ${esc(pts.length)} points)</strong>
+                <strong>ALSFRS-R Score Trajectory (0–48 scale · ${esc(pts.length)} points${overlappingPeriods.length ? ` · ${overlappingPeriods.length} period bar(s)` : ''})</strong>
                 <span class="badge badge-violet">Change: ${esc(deltaStr)} pts (${esc(pts[0].date)} → ${esc(pts[pts.length - 1].date)})</span>
               </div>
               <svg viewBox="0 0 ${W} ${H}" width="100%" style="max-width:${W}px;height:auto;display:block;">
                 ${gridLines}
-                <line x1="${padL}" y1="${padT}" x2="${padL}" y2="${H - padB}" stroke="#cbd5e1"/>
+                ${xAxisSvg}
+                <line x1="${padL}" y1="${padT}" x2="${padL}" y2="${axisY}" stroke="#cbd5e1"/>
                 <polyline points="${poly}" fill="none" stroke="#6d28d9" stroke-width="2.5" stroke-linejoin="round"/>
                 ${dots}
+                ${periodBarsSvg}
               </svg>
+              ${priorPeriodsHtml}
               ${sourceFiles.length ? `<div style="margin-top:0.35rem;font-size:0.8rem;color:var(--muted);">Extracted from: ${sourceFiles.map((f) => `<code>${esc(f)}</code>`).join(', ')}</div>` : ''}
             </div>
           `;
@@ -1844,6 +2133,8 @@
           } else if (!res.ok) {
             alert(data.error || 'Analysis failed.');
           } else {
+            lastAnalysisReport = data;
+            updateLocalContextStatus();
             renderAnalysisReport(data);
           }
         } catch (err) {

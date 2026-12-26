@@ -4,6 +4,9 @@ from __future__ import annotations
 
 import json
 import re
+import urllib.error
+import urllib.parse
+import urllib.request
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Any
@@ -37,6 +40,11 @@ class QAResponse:
     highlights: list[str] = field(default_factory=list)
     sources: list[SourceCitation] = field(default_factory=list)
     caveats: list[str] = field(default_factory=list)
+    web_search_used: bool = False
+    web_query: str = ""
+    web_results: list[dict[str, str]] = field(default_factory=list)
+    local_context_used: bool = False
+    local_context_highlights: list[str] = field(default_factory=list)
 
     def to_dict(self) -> dict[str, Any]:
         payload = asdict(self)
@@ -97,41 +105,279 @@ class CentralKnowledgeClient:
             "local_reports_available": available,
         }
 
-    def answer_question(self, question: str, include_central: bool = True) -> QAResponse:
-        """Answer a pALS question using the Central Knowledge hook or local stub fallback."""
+    def answer_question(
+        self,
+        question: str,
+        include_central: bool = True,
+        include_web: bool = True,
+        local_context: dict[str, Any] | None = None,
+    ) -> QAResponse:
+        """Answer a pALS question combining Central Knowledge, live sanitized web lookup, and optional Local Investigation context."""
         sanitized = sanitize_for_central(question)
 
         if not include_central:
-            return self._build_local_stub_response(
+            resp = self._build_local_stub_response(
                 question=question,
                 sanitized=sanitized,
                 forwarded=False,
                 note="Central Knowledge forwarding is paused by user toggle; showing local stub guidance.",
             )
+        elif self.central_api_url:
+            resp = self._query_remote_central_stub(question, sanitized)
+        else:
+            causes_report = self._load_json("als_causes.json")
+            reversals_report = self._load_json("als_reversals.json")
+            correlations_report = self._load_json("correlation_analysis.json")
+            if not any((causes_report, reversals_report, correlations_report)):
+                resp = self._build_local_stub_response(
+                    question=question,
+                    sanitized=sanitized,
+                    forwarded=True,
+                    note=(
+                        "No central JSON snapshots were found in central/output/ yet. "
+                        "Run run_all.bat (Windows) or ./run_all.sh (Linux/macOS) to populate live verified data."
+                    ),
+                )
+            else:
+                resp = self._answer_from_central_reports(
+                    question, sanitized, causes_report, reversals_report, correlations_report
+                )
 
-        # Future HTTP endpoint hook for Central Agent Network knowledge queries
-        if self.central_api_url:
-            return self._query_remote_central_stub(question, sanitized)
+        # 1. Enrich strictly locally with Local Investigation context (never sent to internet or Central)
+        if local_context and isinstance(local_context, dict):
+            ctx_highlights = self._synthesize_local_context(question, local_context)
+            if ctx_highlights:
+                resp.local_context_used = True
+                resp.local_context_highlights = ctx_highlights
 
-        # Local bridge to central/output/*.json snapshots when present
-        causes_report = self._load_json("als_causes.json")
-        reversals_report = self._load_json("als_reversals.json")
-        correlations_report = self._load_json("correlation_analysis.json")
+        # 2. Enrich with live, privacy-sanitized public internet / scientific literature lookup
+        if include_web:
+            web_query, web_items, web_note = self._search_public_web(sanitized)
+            resp.web_search_used = True
+            resp.web_query = web_query
+            resp.web_results = web_items
+            seen_urls = {s.url for s in resp.sources if s.url}
+            for item in web_items:
+                url = item.get("url", "")
+                if url and url not in seen_urls:
+                    seen_urls.add(url)
+                    resp.sources.append(
+                        SourceCitation(
+                            title=item.get("title", url),
+                            url=url,
+                            origin=item.get("origin", "Live Web"),
+                        )
+                    )
+            if web_note:
+                resp.caveats.insert(0, web_note)
 
-        if not any((causes_report, reversals_report, correlations_report)):
-            return self._build_local_stub_response(
-                question=question,
-                sanitized=sanitized,
-                forwarded=True,
-                note=(
-                    "No central JSON snapshots were found in central/output/ yet. "
-                    "Run run_all.bat (Windows) or ./run_all.sh (Linux/macOS) to populate live verified data."
-                ),
+        return resp
+
+    @staticmethod
+    def _build_web_query(sanitized_question: str) -> str:
+        """Convert a sanitized user question into concise search keywords for medical/scientific web search."""
+        stopwords = {
+            "what", "which", "where", "when", "why", "how", "does", "do", "is", "are", "was", "were",
+            "can", "could", "should", "would", "the", "and", "for", "with", "from", "about", "that",
+            "this", "there", "have", "has", "been", "into", "over", "under", "between", "your", "our",
+            "wat", "welke", "waar", "wanneer", "waarom", "hoe", "zijn", "een", "het", "van", "voor",
+            "met", "over", "naar", "kan", "kun", "kunnen", "zou", "mijn", "ons", "ook", "nog", "wel",
+            "niet", "geen", "meer", "minder", "deze", "dat", "die", "redacted", "email", "phone", "date",
+            "pals", "user",
+        }
+        tokens = re.findall(r"[A-Za-z0-9][A-Za-z0-9\-]{1,32}", sanitized_question)
+        keywords: list[str] = []
+        for tok in tokens:
+            low = tok.lower()
+            if low in stopwords or len(low) < 2:
+                continue
+            if low not in {k.lower() for k in keywords}:
+                keywords.append(tok)
+            if len(keywords) >= 8:
+                break
+        if not keywords:
+            return "ALS amyotrophic lateral sclerosis"
+        if not any(k.lower() in ("als", "amyotrophic", "motor", "alsfrs") for k in keywords):
+            keywords.insert(0, "ALS")
+        return " ".join(keywords)
+
+    @staticmethod
+    def _http_get_json(url: str, timeout: float = 6.0) -> Any:
+        req = urllib.request.Request(
+            url,
+            headers={
+                "Accept": "application/json",
+                "User-Agent": "PersonalPALSAgent/1.0 (PrivacySanitizedResearchLookup)",
+            },
+            method="GET",
+        )
+        with urllib.request.urlopen(req, timeout=timeout) as resp:
+            return json.loads(resp.read(256 * 1024).decode("utf-8", errors="ignore"))
+
+    def _search_public_web(self, sanitized_question: str) -> tuple[str, list[dict[str, str]], str]:
+        """Run a privacy-sanitized live lookup against PubMed, ClinicalTrials.gov, and Wikipedia."""
+        web_query = self._build_web_query(sanitized_question)
+        results: list[dict[str, str]] = []
+        errors: list[str] = []
+
+        # 1. PubMed E-utilities (peer-reviewed biomedical literature)
+        try:
+            esearch_url = (
+                "https://eutils.ncbi.nlm.nih.gov/entrez/eutils/esearch.fcgi?"
+                + urllib.parse.urlencode({"db": "pubmed", "term": web_query, "retmode": "json", "retmax": "3", "sort": "relevance"})
+            )
+            es_data = self._http_get_json(esearch_url, timeout=6.0)
+            pmids = (es_data.get("esearchresult") or {}).get("idlist") or []
+            if pmids:
+                esum_url = (
+                    "https://eutils.ncbi.nlm.nih.gov/entrez/eutils/esummary.fcgi?"
+                    + urllib.parse.urlencode({"db": "pubmed", "id": ",".join(pmids), "retmode": "json"})
+                )
+                sum_data = (self._http_get_json(esum_url, timeout=6.0) or {}).get("result") or {}
+                for pmid in pmids:
+                    rec = sum_data.get(str(pmid))
+                    if not isinstance(rec, dict):
+                        continue
+                    title = str(rec.get("title") or "").strip().rstrip(".")
+                    journal = str(rec.get("fulljournalname") or rec.get("source") or "").strip()
+                    pubdate = str(rec.get("pubdate") or "").strip()
+                    if title:
+                        snippet = " · ".join(p for p in (journal, pubdate, f"PMID {pmid}") if p)
+                        results.append(
+                            {
+                                "title": title,
+                                "url": f"https://pubmed.ncbi.nlm.nih.gov/{pmid}/",
+                                "snippet": snippet,
+                                "origin": "Live Web · PubMed",
+                            }
+                        )
+        except Exception as exc:  # noqa: BLE001
+            errors.append(f"PubMed lookup unavailable ({exc.__class__.__name__})")
+
+        # 2. ClinicalTrials.gov v2 API (live registered studies)
+        try:
+            ct_url = (
+                "https://clinicaltrials.gov/api/v2/studies?"
+                + urllib.parse.urlencode({"query.cond": "ALS", "query.term": web_query, "pageSize": "2"})
+            )
+            ct_data = self._http_get_json(ct_url, timeout=6.0)
+            for study in (ct_data.get("studies") or [])[:2]:
+                proto = study.get("protocolSection") or {}
+                ident = proto.get("identificationModule") or {}
+                status_mod = proto.get("statusModule") or {}
+                nct_id = str(ident.get("nctId") or "").strip()
+                title = str(ident.get("briefTitle") or ident.get("officialTitle") or "").strip()
+                status = str(status_mod.get("overallStatus") or "").strip()
+                if nct_id and title:
+                    results.append(
+                        {
+                            "title": f"{nct_id}: {title}",
+                            "url": f"https://clinicaltrials.gov/study/{nct_id}",
+                            "snippet": f"ClinicalTrials.gov status: {status or 'Registered'}",
+                            "origin": "Live Web · ClinicalTrials.gov",
+                        }
+                    )
+        except Exception as exc:  # noqa: BLE001
+            errors.append(f"ClinicalTrials.gov lookup unavailable ({exc.__class__.__name__})")
+
+        # 3. Wikipedia fallback when biomedical APIs returned few/no hits
+        if len(results) < 2:
+            try:
+                wiki_url = (
+                    "https://en.wikipedia.org/w/api.php?"
+                    + urllib.parse.urlencode(
+                        {"action": "opensearch", "search": web_query, "limit": "2", "namespace": "0", "format": "json"}
+                    )
+                )
+                w_data = self._http_get_json(wiki_url, timeout=5.0)
+                if isinstance(w_data, list) and len(w_data) >= 4:
+                    titles, descs, urls = w_data[1], w_data[2], w_data[3]
+                    for t, d, u in zip(titles, descs, urls):
+                        if t and u:
+                            results.append(
+                                {
+                                    "title": str(t),
+                                    "url": str(u),
+                                    "snippet": str(d or "Wikipedia overview"),
+                                    "origin": "Live Web · Wikipedia",
+                                }
+                            )
+            except Exception as exc:  # noqa: BLE001
+                errors.append(f"Wikipedia lookup unavailable ({exc.__class__.__name__})")
+
+        note = ""
+        if not results and errors:
+            note = f"Live internet lookup could not reach external sources ({'; '.join(errors[:2])}); showing local & central knowledge only."
+        return web_query, results[:6], note
+
+    @staticmethod
+    def _synthesize_local_context(question: str, local_context: dict[str, Any]) -> list[str]:
+        """Match the user's question against their latest Local Investigation results (strictly local)."""
+        highlights: list[str] = []
+        q_tokens = {
+            t.lower()
+            for t in re.findall(r"[A-Za-z0-9][A-Za-z0-9\-]{2,32}", question)
+            if t.lower() not in {"what", "which", "where", "when", "why", "how", "the", "and", "for", "with", "from", "wat", "hoe", "waarom", "voor", "met", "van", "een", "het", "mijn", "ook", "als"}
+        }
+
+        alsfrs = local_context.get("alsfrs_summary") or {}
+        if isinstance(alsfrs, dict) and alsfrs.get("count"):
+            inc_count = alsfrs.get("increase_count", 0)
+            inc_note = f" (including {inc_count} upward step(s))" if inc_count else ""
+            highlights.append(
+                f"Your ALSFRS-R trajectory: {alsfrs.get('count')} score(s) from {alsfrs.get('first_date')} ({alsfrs.get('first_score')}/48) "
+                f"to {alsfrs.get('last_date')} ({alsfrs.get('last_score')}/48){inc_note}."
             )
 
-        return self._answer_from_central_reports(
-            question, sanitized, causes_report, reversals_report, correlations_report
-        )
+        # Direct matches in personal timeline events / periods
+        matched_events: list[str] = []
+        for ev in (local_context.get("notable_events") or [])[:40]:
+            hay = f"{ev.get('label', '')} {ev.get('value', '')} {ev.get('source_file', '')}".lower()
+            if q_tokens and any(tok in hay for tok in q_tokens):
+                disp = ev.get("display_date") or ev.get("date") or ""
+                lbl = ev.get("label") or ""
+                val = ev.get("value") or ""
+                entry = f"{disp}: {lbl}" + (f" ({val})" if val and val not in ("Logged", "Mentioned / Logged", lbl) else "")
+                if entry not in matched_events:
+                    matched_events.append(entry)
+            if len(matched_events) >= 4:
+                break
+        if matched_events:
+            highlights.append("Matching items in your personal timeline: " + "; ".join(matched_events) + ".")
+
+        # Direct matches in processed documents & summaries
+        matched_docs: list[str] = []
+        for d in (local_context.get("documents") or [])[:30]:
+            summary_txt = " ".join(d.get("content_summary") or [])
+            hay = f"{d.get('name', '')} {summary_txt}".lower()
+            if q_tokens and any(tok in hay for tok in q_tokens):
+                matched_docs.append(f"{d.get('name')} — {summary_txt[:140]}")
+            if len(matched_docs) >= 3:
+                break
+        if matched_docs:
+            highlights.append("Relevant local files: " + " | ".join(matched_docs))
+
+        # Overall detected themes & top cause overlaps from Local Investigation
+        themes = local_context.get("detected_themes") or {}
+        if isinstance(themes, dict) and themes:
+            theme_summary = ", ".join(
+                f"{k.replace('_', ' ')} ({', '.join(v[:3])})"
+                for k, v in list(themes.items())[:4]
+                if isinstance(v, list) and v
+            )
+            if theme_summary:
+                highlights.append(f"Themes detected in your folder ({local_context.get('files_count', 0)} file(s)): {theme_summary}.")
+
+        top_causes = local_context.get("probable_causes") or []
+        direct_causes = [c for c in top_causes if "direct" in str(c.get("match_level", "")).lower()][:2]
+        if direct_causes:
+            cause_str = "; ".join(
+                f"{c.get('cause_name')} (matched: {', '.join((c.get('matched_terms') or [])[:3])})"
+                for c in direct_causes
+            )
+            highlights.append(f"Direct Central Cause overlaps in your documents: {cause_str}.")
+
+        return highlights[:6]
 
     def _load_json(self, filename: str) -> dict[str, Any] | None:
         path = self.central_output_dir / filename

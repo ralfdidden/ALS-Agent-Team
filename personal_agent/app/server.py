@@ -198,7 +198,16 @@ def make_handler(
                         self._send_json({"error": "Please enter a non-empty question."}, status=HTTPStatus.BAD_REQUEST)
                         return
                     include_central = bool(data.get("include_central", True))
-                    response = client.answer_question(question=question, include_central=include_central)
+                    include_web = bool(data.get("include_web", True))
+                    local_context = data.get("local_context")
+                    if local_context is not None and not isinstance(local_context, dict):
+                        local_context = None
+                    response = client.answer_question(
+                        question=question,
+                        include_central=include_central,
+                        include_web=include_web,
+                        local_context=local_context,
+                    )
                     self._send_json(response.to_dict())
                     return
 

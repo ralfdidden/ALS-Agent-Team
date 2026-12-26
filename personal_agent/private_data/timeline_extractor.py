@@ -103,6 +103,7 @@ class TimelineEvent:
     source_file: str = ""
     excerpt: str = ""
     display_date: str = ""
+    end_date: str = ""  # Optional ISO end date (YYYY-MM-DD) or "ongoing" for period events
 
     def to_dict(self) -> dict[str, Any]:
         d = asdict(self)
@@ -403,13 +404,20 @@ def _extract_tabular_event_rows(
 
             sort_iso, start_disp = start_parsed
             display_date = start_disp
+            end_iso = ""
             if end_col is not None and end_col < len(drow) and drow[end_col]:
                 end_raw = drow[end_col].strip()
                 end_parsed = _parse_flexible_date(end_raw)
                 if end_parsed:
                     display_date = f"{start_disp} – {end_parsed[1]}"
+                    # If end_raw is a standalone year (e.g. "2019"), span through end of that year
+                    if YEAR_ONLY_RE.match(end_raw):
+                        end_iso = f"{end_parsed[0][:4]}-12-31"
+                    else:
+                        end_iso = end_parsed[0]
                 elif ONGOING_END_RE.match(end_raw):
                     display_date = f"{start_disp} – {end_raw.lower()}"
+                    end_iso = "ongoing"
 
             label_val = drow[label_col].strip() if (label_col is not None and label_col < len(drow)) else ""
             # Avoid treating a pure numeric score as an event label
@@ -439,6 +447,7 @@ def _extract_tabular_event_rows(
                     TimelineEvent(
                         date=sort_iso,
                         display_date=display_date,
+                        end_date=end_iso,
                         track="event",
                         label=ev_label,
                         value=ev_value if ev_value != ev_label else "Logged",

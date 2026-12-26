@@ -432,22 +432,134 @@ def _extract_pdf_text_from_stream(stream_text: str) -> list[str]:
     return found
 
 
+_RAPID_OCR_ENGINE: Any = None
+_RAPID_OCR_LOAD_ATTEMPTED: bool = False
+MAX_OCR_PAGES_PER_PDF = 8
+
+
+def _get_local_ocr_engine() -> Any:
+    """Lazily initialize optional 100% local RapidOCR engine (no cloud calls)."""
+    global _RAPID_OCR_ENGINE, _RAPID_OCR_LOAD_ATTEMPTED
+    if not _RAPID_OCR_LOAD_ATTEMPTED:
+        _RAPID_OCR_LOAD_ATTEMPTED = True
+        try:
+            from rapidocr_onnxruntime import RapidOCR  # type: ignore[import-not-found]
+
+            _RAPID_OCR_ENGINE = RapidOCR()
+        except Exception:  # noqa: BLE001
+            _RAPID_OCR_ENGINE = None
+    return _RAPID_OCR_ENGINE
+
+
+def _ocr_pdf_image_pages(raw: bytes, page_texts: list[str], max_ocr_pages: int = MAX_OCR_PAGES_PER_PDF) -> tuple[list[str], int]:
+    """Run 100% local OCR on PDF pages that contain embedded images/scans with little unique selectable text."""
+    try:
+        import pymupdf as fitz  # type: ignore[import-not-found]
+    except Exception:  # noqa: BLE001
+        return page_texts, 0
+
+    ocr_engine = _get_local_ocr_engine()
+    if ocr_engine is None:
+        return page_texts, 0
+
+    # Identify repeating header/footer lines across multi-page PDFs so footer-only pages are detected accurately
+    line_page_counts: dict[str, int] = {}
+    num_pages = len(page_texts)
+    if num_pages >= 3:
+        for ptxt in page_texts:
+            seen_on_page = {_normalize_text(ln).lower() for ln in ptxt.splitlines() if ln.strip()}
+            for norm_ln in seen_on_page:
+                line_page_counts[norm_ln] = line_page_counts.get(norm_ln, 0) + 1
+    boilerplate_lines = {ln for ln, cnt in line_page_counts.items() if cnt >= max(3, int(num_pages * 0.5))}
+
+    updated_pages = list(page_texts)
+    ocr_pages_done = 0
+
+    try:
+        doc = fitz.open(stream=raw, filetype="pdf")
+    except Exception:  # noqa: BLE001
+        return page_texts, 0
+
+    try:
+        if len(updated_pages) < len(doc):
+            updated_pages.extend([""] * (len(doc) - len(updated_pages)))
+
+        zoom = fitz.Matrix(150.0 / 72.0, 150.0 / 72.0)
+        for p_idx in range(len(doc)):
+            if ocr_pages_done >= max_ocr_pages:
+                break
+            page = doc[p_idx]
+            images = page.get_images(full=False)
+            if not images:
+                continue
+
+            unique_lines = [
+                _normalize_text(ln)
+                for ln in (updated_pages[p_idx] or "").splitlines()
+                if ln.strip() and _normalize_text(ln).lower() not in boilerplate_lines
+            ]
+            unique_chars = sum(len(ln) for ln in unique_lines)
+
+            # OCR pages that have almost no unique text, or hybrid pages with large embedded screenshots/tables
+            needs_ocr = unique_chars < 220
+            if not needs_ocr and unique_chars < 900:
+                page_area = max(1.0, float(page.rect.width * page.rect.height))
+                img_area = 0.0
+                for info in page.get_image_info():
+                    bbox = info.get("bbox")
+                    if bbox and len(bbox) == 4:
+                        img_area += max(0.0, (bbox[2] - bbox[0]) * (bbox[3] - bbox[1]))
+                if (img_area / page_area) >= 0.20:
+                    needs_ocr = True
+
+            if not needs_ocr:
+                continue
+
+            try:
+                pix = page.get_pixmap(matrix=zoom, alpha=False)
+                ocr_res, _ = ocr_engine(pix.tobytes("png"))
+            except Exception:  # noqa: BLE001
+                continue
+
+            if not ocr_res:
+                continue
+
+            ocr_lines: list[str] = []
+            for item in ocr_res:
+                if isinstance(item, (list, tuple)) and len(item) >= 2:
+                    txt = _normalize_text(str(item[1]))
+                    if txt:
+                        ocr_lines.append(txt)
+            if ocr_lines:
+                ocr_pages_done += 1
+                existing = "\n".join(unique_lines)
+                ocr_block = "\n".join(ocr_lines)
+                updated_pages[p_idx] = f"{existing}\n{ocr_block}".strip() if existing else ocr_block
+    finally:
+        doc.close()
+
+    return updated_pages, ocr_pages_done
+
+
 def _extract_pdf(raw: bytes) -> tuple[str, str, str]:
     # Optional fast path if pypdf is available in the user's environment
     try:
         import pypdf  # type: ignore[import-not-found]
 
         reader = pypdf.PdfReader(io.BytesIO(raw))
+        raw_pages = [page.extract_text() or "" for page in reader.pages]
+        enriched_pages, ocr_count = _ocr_pdf_image_pages(raw, raw_pages)
+
         page_lines: list[str] = []
-        for page in reader.pages:
-            raw_page = page.extract_text() or ""
-            for ln in raw_page.splitlines():
+        for ptxt in enriched_pages:
+            for ln in ptxt.splitlines():
                 cleaned = _normalize_text(ln)
                 if cleaned:
                     page_lines.append(cleaned)
         text = "\n".join(page_lines).strip()
         if text:
-            return text, "parsed", f"Extracted text from {len(reader.pages)} PDF page(s) via pypdf."
+            ocr_note = f" + local OCR on {ocr_count} image page(s)" if ocr_count else ""
+            return text, "parsed", f"Extracted text from {len(reader.pages)} PDF page(s) via pypdf{ocr_note}."
     except Exception:  # noqa: BLE001
         pass
 
