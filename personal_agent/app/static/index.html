@@ -895,6 +895,113 @@
       let queuedFiles = [];
       let driveConfig = null;
       let sessionDriveToken = '';
+      let sessionDriveTokenExpiresAt = 0;
+
+      const STORAGE_KEYS = {
+        folderPath: 'als_personal_agent_folder_path',
+        driveFolder: 'als_personal_agent_drive_folder',
+        driveFolderName: 'als_personal_agent_drive_folder_name',
+        includeSubfolders: 'als_personal_agent_include_subfolders',
+      };
+
+      function saveFolderPrefs() {
+        try {
+          localStorage.setItem(STORAGE_KEYS.folderPath, folderPathInput.value.trim());
+          localStorage.setItem(STORAGE_KEYS.driveFolder, driveFolderInput.value.trim());
+          localStorage.setItem(STORAGE_KEYS.includeSubfolders, includeSubfoldersToggle.checked ? '1' : '0');
+        } catch (_err) {
+          // Ignore storage errors (e.g., private browsing restrictions)
+        }
+      }
+
+      function setSavedDriveFolderName(name) {
+        try {
+          if (name) {
+            localStorage.setItem(STORAGE_KEYS.driveFolderName, name);
+          } else {
+            localStorage.removeItem(STORAGE_KEYS.driveFolderName);
+          }
+        } catch (_err) {}
+      }
+
+      function getSavedDriveFolderName() {
+        try {
+          return localStorage.getItem(STORAGE_KEYS.driveFolderName) || '';
+        } catch (_err) {
+          return '';
+        }
+      }
+
+      function restoreSavedFolderPrefs() {
+        try {
+          const savedPath = localStorage.getItem(STORAGE_KEYS.folderPath) || '';
+          const savedDrive = localStorage.getItem(STORAGE_KEYS.driveFolder) || '';
+          const savedDriveName = getSavedDriveFolderName();
+          const savedSub = localStorage.getItem(STORAGE_KEYS.includeSubfolders);
+          if (savedPath && !folderPathInput.value) {
+            folderPathInput.value = savedPath;
+          }
+          if (savedDrive && !driveFolderInput.value) {
+            driveFolderInput.value = savedDrive;
+            drivePreviewEl.hidden = false;
+            const labelHtml = savedDriveName
+              ? `<strong>${esc(savedDriveName)}</strong> (<code>${esc(savedDrive)}</code>)`
+              : `<code>${esc(savedDrive)}</code>`;
+            drivePreviewEl.innerHTML =
+              `Saved default Drive folder: ${labelHtml}. Click <em>Start Local Investigation</em> to run immediately ` +
+              `<button type="button" class="btn-secondary" id="clear-saved-drive-btn" style="margin-left:0.45rem;padding:0.15rem 0.5rem;font-size:0.78rem;">Clear</button>`;
+            const clearBtn = document.getElementById('clear-saved-drive-btn');
+            if (clearBtn) {
+              clearBtn.addEventListener('click', () => {
+                driveFolderInput.value = '';
+                setSavedDriveFolderName('');
+                saveFolderPrefs();
+                drivePreviewEl.hidden = true;
+                drivePreviewEl.textContent = '';
+              });
+            }
+          }
+          if (savedSub !== null) {
+            includeSubfoldersToggle.checked = savedSub !== '0';
+          }
+        } catch (_err) {
+          // Ignore storage errors
+        }
+      }
+
+      folderPathInput.addEventListener('change', saveFolderPrefs);
+      driveFolderInput.addEventListener('change', () => {
+        setSavedDriveFolderName('');
+        saveFolderPrefs();
+      });
+      includeSubfoldersToggle.addEventListener('change', saveFolderPrefs);
+
+      async function ensureDriveReadonlyToken() {
+        if (sessionDriveToken && Date.now() < sessionDriveTokenExpiresAt) {
+          return sessionDriveToken;
+        }
+        if (!driveConfig || !driveConfig.picker_configured) {
+          return '';
+        }
+        await loadScriptOnce('https://accounts.google.com/gsi/client');
+        return new Promise((resolve, reject) => {
+          const tokenClient = window.google.accounts.oauth2.initTokenClient({
+            client_id: driveConfig.client_id,
+            scope: 'https://www.googleapis.com/auth/drive.readonly',
+            callback: (tokenResp) => {
+              if (!tokenResp || tokenResp.error || !tokenResp.access_token) {
+                reject(new Error((tokenResp && tokenResp.error) || 'Google Drive read-only authorization cancelled.'));
+                return;
+              }
+              sessionDriveToken = tokenResp.access_token;
+              const expiresInSec = Number(tokenResp.expires_in) || 3500;
+              sessionDriveTokenExpiresAt = Date.now() + Math.max(60, expiresInSec - 120) * 1000;
+              resolve(sessionDriveToken);
+            },
+          });
+          tokenClient.requestAccessToken({ prompt: '' });
+        });
+      }
 
       async function loadDriveConfig() {
         try {
@@ -944,37 +1051,29 @@
         }
         try {
           await loadScriptOnce('https://apis.google.com/js/api.js');
-          await loadScriptOnce('https://accounts.google.com/gsi/client');
           await new Promise((resolve) => window.gapi.load('picker', resolve));
-
-          const tokenClient = window.google.accounts.oauth2.initTokenClient({
-            client_id: driveConfig.client_id,
-            scope: 'https://www.googleapis.com/auth/drive.readonly',
-            callback: (tokenResp) => {
-              if (!tokenResp || !tokenResp.access_token) return;
-              sessionDriveToken = tokenResp.access_token;
-              const docsView = new window.google.picker.DocsView(window.google.picker.ViewId.FOLDERS)
-                .setIncludeFolders(true)
-                .setSelectFolderEnabled(true);
-              const builder = new window.google.picker.PickerBuilder()
-                .addView(docsView)
-                .setOAuthToken(sessionDriveToken)
-                .setDeveloperKey(driveConfig.api_key)
-                .setTitle('Select a Google Drive Folder (Read-Only)')
-                .setCallback((pickData) => {
-                  if (pickData.action === window.google.picker.Action.PICKED && pickData.docs && pickData.docs.length) {
-                    const folder = pickData.docs[0];
-                    driveFolderInput.value = folder.id;
-                    drivePreviewEl.hidden = false;
-                    drivePreviewEl.innerHTML =
-                      `Selected read-only Drive folder: <strong>${esc(folder.name)}</strong> (<code>${esc(folder.id)}</code>). Click <em>Preview Files</em> or <em>Start Local Analysis</em>.`;
-                  }
-                });
-              if (driveConfig.app_id) builder.setAppId(driveConfig.app_id);
-              builder.build().setVisible(true);
-            },
-          });
-          tokenClient.requestAccessToken({ prompt: '' });
+          const token = await ensureDriveReadonlyToken();
+          const docsView = new window.google.picker.DocsView(window.google.picker.ViewId.FOLDERS)
+            .setIncludeFolders(true)
+            .setSelectFolderEnabled(true);
+          const builder = new window.google.picker.PickerBuilder()
+            .addView(docsView)
+            .setOAuthToken(token)
+            .setDeveloperKey(driveConfig.api_key)
+            .setTitle('Select a Google Drive Folder (Read-Only)')
+            .setCallback((pickData) => {
+              if (pickData.action === window.google.picker.Action.PICKED && pickData.docs && pickData.docs.length) {
+                const folder = pickData.docs[0];
+                driveFolderInput.value = folder.id;
+                setSavedDriveFolderName(folder.name);
+                saveFolderPrefs();
+                drivePreviewEl.hidden = false;
+                drivePreviewEl.innerHTML =
+                  `Selected &amp; saved default Drive folder: <strong>${esc(folder.name)}</strong> (<code>${esc(folder.id)}</code>). Click <em>Preview Files</em> or <em>Start Local Investigation</em>.`;
+              }
+            });
+          if (driveConfig.app_id) builder.setAppId(driveConfig.app_id);
+          builder.build().setVisible(true);
         } catch (err) {
           alert('Could not open Google Picker: ' + err);
         }
@@ -986,11 +1085,16 @@
           alert('Please enter a Google Drive folder URL or Folder ID first.');
           return;
         }
+        saveFolderPrefs();
         drivePreviewBtn.disabled = true;
         drivePreviewBtn.textContent = 'Reading folder...';
         drivePreviewEl.hidden = false;
         drivePreviewEl.textContent = 'Listing files via read-only Google Drive API...';
         try {
+          if (!sessionDriveToken && driveConfig && driveConfig.picker_configured && !driveConfig.backend_token_configured) {
+            drivePreviewEl.textContent = 'Refreshing read-only Google Drive session...';
+            await ensureDriveReadonlyToken();
+          }
           const includeSubfolders = includeSubfoldersToggle.checked;
           const res = await fetch('/api/drive/list', {
             method: 'POST',
@@ -1003,6 +1107,10 @@
           });
           const data = await parseApiJson(res, '/api/drive/list');
           if (data._nonJsonError || !res.ok) {
+            if (res.status === 401 || res.status === 403) {
+              sessionDriveToken = '';
+              sessionDriveTokenExpiresAt = 0;
+            }
             drivePreviewEl.innerHTML = `<span style="color:var(--rose);"><strong>Read-only Drive check:</strong> ${esc(data._nonJsonError || data.error || 'Could not list folder.')}</span>`;
           } else {
             const listItems = (data.files || [])
@@ -1187,12 +1295,20 @@
           .map((d) => {
             const cls =
               d.status === 'parsed' ? 'badge-teal' : d.status === 'partial' ? 'badge-blue' : 'badge-amber';
+            const summaryLines = Array.isArray(d.content_summary) ? d.content_summary : [];
+            const summaryHtml = summaryLines.length
+              ? summaryLines
+                  .slice(0, 3)
+                  .map((ln) => `<div style="margin-bottom:0.2rem;line-height:1.35;">• ${esc(ln)}</div>`)
+                  .join('')
+              : '<span style="color:var(--muted);">—</span>';
             return `
               <tr>
                 <td><strong>${esc(d.name)}</strong></td>
                 <td>${esc(originLabel(d.origin))}</td>
                 <td><code>${esc(d.file_format)}</code></td>
                 <td><span class="badge ${cls}">${esc(d.status)}</span></td>
+                <td style="min-width:240px;max-width:420px;font-size:0.84rem;">${summaryHtml}</td>
                 <td>${esc(d.char_count)}</td>
                 <td>${esc(d.note)}</td>
               </tr>
@@ -1226,10 +1342,307 @@
           ? `<div class="privacy-trace"><strong>Local report saved (gitignored):</strong> <code>${esc(r.saved_report_path)}</code></div>`
           : '';
 
+        // 0. Personal ALSFRS-R Trajectory & Chronological Timeline
+        const timeline = r.timeline || {};
+        const alsfrsPts = (timeline.alsfrs_points || []).filter(
+          (pt) => typeof pt.numeric_value === 'number' && !Number.isNaN(pt.numeric_value)
+        );
+        const timelineEvents = timeline.events || [];
+        const timelineCounts = timeline.counts || { alsfrs: alsfrsPts.length, treatments: 0, measurements: 0 };
+
+        let alsfrsChartHtml = '';
+        if (alsfrsPts.length >= 2) {
+          const W = 760, H = 220, padL = 46, padR = 28, padT = 26, padB = 38;
+          const plotW = W - padL - padR, plotH = H - padT - padB;
+          const parsedTimes = alsfrsPts.map((pt) => Date.parse(pt.date));
+          const allValidTimes = parsedTimes.every((t) => !Number.isNaN(t));
+          const minT = allValidTimes ? Math.min(...parsedTimes) : 0;
+          const maxT = allValidTimes ? Math.max(...parsedTimes) : 0;
+          const spanT = maxT - minT;
+
+          const pts = alsfrsPts.map((pt, i) => {
+            const frac =
+              allValidTimes && spanT > 0
+                ? (parsedTimes[i] - minT) / spanT
+                : i / (alsfrsPts.length - 1);
+            const x = padL + frac * plotW;
+            const y = padT + (1 - Math.max(0, Math.min(48, pt.numeric_value)) / 48) * plotH;
+            return { ...pt, x, y };
+          });
+
+          const poly = pts.map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' ');
+          const deltaNum = pts[pts.length - 1].numeric_value - pts[0].numeric_value;
+          const deltaStr = `${deltaNum >= 0 ? '+' : ''}${deltaNum.toFixed(1).replace(/\.0$/, '')}`;
+          const labelStep = pts.length > 8 ? Math.ceil(pts.length / 7) : 1;
+          const sourceFiles = [...new Set(pts.map((p) => p.source_file).filter(Boolean))];
+
+          const gridLines = [48, 36, 24, 12, 0]
+            .map((v) => {
+              const gy = padT + (1 - v / 48) * plotH;
+              return (
+                `<line x1="${padL}" y1="${gy.toFixed(1)}" x2="${W - padR}" y2="${gy.toFixed(1)}" stroke="#e2e8f0" stroke-dasharray="${v === 0 ? '' : '3,3'}"/>` +
+                `<text x="${padL - 8}" y="${(gy + 3.5).toFixed(1)}" text-anchor="end" font-size="10" fill="#64748b">${v}</text>`
+              );
+            })
+            .join('');
+
+          const dots = pts
+            .map((p, i) => {
+              const stepDelta = i > 0 ? p.numeric_value - pts[i - 1].numeric_value : 0;
+              const isIncrease = stepDelta > 0;
+              const deltaTag = isIncrease ? ` (+${stepDelta.toFixed(1).replace(/\.0$/, '')} pts)` : '';
+              const showDate = i === 0 || i === pts.length - 1 || isIncrease || i % labelStep === 0;
+              const showVal = pts.length <= 16 || showDate;
+              const dotFill = isIncrease ? '#0d9488' : '#6d28d9';
+              const valFill = isIncrease ? '#0f766e' : '#4c1d95';
+              return (
+                `<g>` +
+                `<title>${esc(p.date)}: ${esc(p.value)}${esc(deltaTag)} (${esc(p.source_file || 'local')})</title>` +
+                `<circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="${isIncrease ? '5.5' : '4.5'}" fill="${dotFill}" stroke="#ffffff" stroke-width="1.5"/>` +
+                (showVal
+                  ? `<text x="${p.x.toFixed(1)}" y="${(p.y - 9).toFixed(1)}" text-anchor="middle" font-size="10.5" font-weight="700" fill="${valFill}">${esc(p.numeric_value)}</text>`
+                  : '') +
+                (showDate
+                  ? `<text x="${p.x.toFixed(1)}" y="${H - 12}" text-anchor="middle" font-size="9.5" fill="#64748b">${esc(p.date)}</text>`
+                  : '') +
+                `</g>`
+              );
+            })
+            .join('');
+
+          alsfrsChartHtml = `
+            <div style="background:#faf5ff;border:1px solid #ddd6fe;border-radius:10px;padding:0.9rem 1rem;margin-bottom:0.9rem;">
+              <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.4rem;margin-bottom:0.45rem;">
+                <strong>ALSFRS-R Score Trajectory (0–48 scale · ${esc(pts.length)} points)</strong>
+                <span class="badge badge-violet">Change: ${esc(deltaStr)} pts (${esc(pts[0].date)} → ${esc(pts[pts.length - 1].date)})</span>
+              </div>
+              <svg viewBox="0 0 ${W} ${H}" width="100%" style="max-width:${W}px;height:auto;display:block;">
+                ${gridLines}
+                <line x1="${padL}" y1="${padT}" x2="${padL}" y2="${H - padB}" stroke="#cbd5e1"/>
+                <polyline points="${poly}" fill="none" stroke="#6d28d9" stroke-width="2.5" stroke-linejoin="round"/>
+                ${dots}
+              </svg>
+              ${sourceFiles.length ? `<div style="margin-top:0.35rem;font-size:0.8rem;color:var(--muted);">Extracted from: ${sourceFiles.map((f) => `<code>${esc(f)}</code>`).join(', ')}</div>` : ''}
+            </div>
+          `;
+        } else if (alsfrsPts.length === 1) {
+          alsfrsChartHtml = `
+            <div class="privacy-trace" style="margin-bottom:0.85rem;">
+              Found <strong>1</strong> dated ALSFRS-R score (<code>${esc(alsfrsPts[0].date)}</code>: <strong>${esc(alsfrsPts[0].value)}</strong> in <code>${esc(alsfrsPts[0].source_file || 'local')}</code>). At least 2 dated scores are needed to draw a trajectory chart.
+            </div>
+          `;
+        }
+
+        // Group timeline events by (sort date + display label) into consolidated rows
+        const groupedMap = new Map();
+        for (const ev of timelineEvents) {
+          const disp = ev.display_date || ev.date;
+          const rowKey = `${ev.date}||${disp}`;
+          if (!groupedMap.has(rowKey)) {
+            groupedMap.set(rowKey, {
+              sortDate: ev.date,
+              displayDate: disp,
+              alsfrsValues: [],
+              alsfrsNumeric: null,
+              notableItems: [],
+              sources: new Set(),
+            });
+          }
+          const grp = groupedMap.get(rowKey);
+          if (ev.source_file) grp.sources.add(ev.source_file);
+          if (ev.track === 'alsfrs') {
+            grp.alsfrsValues.push(ev.value);
+            if (typeof ev.numeric_value === 'number') grp.alsfrsNumeric = ev.numeric_value;
+          } else {
+            const tag =
+              ev.track === 'treatment'
+                ? '<span class="badge badge-teal">Treatment</span>'
+                : ev.track === 'measurement'
+                  ? '<span class="badge badge-blue">Measurement</span>'
+                  : '<span class="badge badge-amber">Event</span>';
+            const detail =
+              ev.value && ev.value !== 'Logged' && ev.value !== 'Mentioned / Logged' && ev.value !== ev.label
+                ? `${esc(ev.label)} — ${esc(ev.value)}`
+                : esc(ev.label);
+            grp.notableItems.push(`<div style="margin-bottom:0.2rem;">${tag} ${detail}</div>`);
+          }
+        }
+
+        const groupedRows = Array.from(groupedMap.values()).sort((a, b) => a.sortDate.localeCompare(b.sortDate));
+        const nonAlsfrsDatedEvents = timelineEvents.filter((ev) => ev.track !== 'alsfrs' && ev.date);
+
+        function findProximateFactorsForDate(isoDate) {
+          const targetMs = Date.parse(isoDate);
+          if (Number.isNaN(targetMs)) return [];
+          const DAY_MS = 24 * 60 * 60 * 1000;
+          const matches = [];
+          const seen = new Set();
+          for (const ev of nonAlsfrsDatedEvents) {
+            const evMs = Date.parse(ev.date);
+            if (Number.isNaN(evMs)) continue;
+            const diffDays = (targetMs - evMs) / DAY_MS;
+            // Proximate window: within 90 days before up to 7 days after the ALSFRS-R increase
+            if (diffDays >= -7 && diffDays <= 90) {
+              const disp = ev.display_date || ev.date;
+              const detail =
+                ev.value && ev.value !== 'Logged' && ev.value !== 'Mentioned / Logged' && ev.value !== ev.label
+                  ? `${ev.label} (${ev.value})`
+                  : ev.label;
+              const key = `${disp}:${detail.toLowerCase()}`;
+              if (!seen.has(key)) {
+                seen.add(key);
+                matches.push(`${disp}: ${detail}`);
+              }
+            }
+          }
+          return matches.slice(0, 3);
+        }
+
+        // Mark key ALSFRS-R milestones: first, last, ANY increase (> 0), or notable drop (<= -2 pts)
+        const alsfrsRowIndices = groupedRows
+          .map((row, idx) => (row.alsfrsNumeric !== null ? idx : -1))
+          .filter((idx) => idx >= 0);
+        const keyAlsfrsIndices = new Set();
+        const alsfrsStepDeltaByIdx = new Map();
+        if (alsfrsRowIndices.length > 0) {
+          keyAlsfrsIndices.add(alsfrsRowIndices[0]);
+          keyAlsfrsIndices.add(alsfrsRowIndices[alsfrsRowIndices.length - 1]);
+          for (let i = 1; i < alsfrsRowIndices.length; i++) {
+            const prev = groupedRows[alsfrsRowIndices[i - 1]].alsfrsNumeric;
+            const curr = groupedRows[alsfrsRowIndices[i]].alsfrsNumeric;
+            const delta = Math.round((curr - prev) * 10) / 10;
+            alsfrsStepDeltaByIdx.set(alsfrsRowIndices[i], delta);
+            if (delta > 0 || delta <= -2) {
+              keyAlsfrsIndices.add(alsfrsRowIndices[i]);
+            }
+          }
+        }
+
+        let routineCount = 0;
+        const timelineRowsHtml = groupedRows
+          .map((row, idx) => {
+            const hasNotable = row.notableItems.length > 0;
+            const isKeyAlsfrs = keyAlsfrsIndices.has(idx);
+            const stepDelta = alsfrsStepDeltaByIdx.has(idx) ? alsfrsStepDeltaByIdx.get(idx) : null;
+            const isIncrease = stepDelta !== null && stepDelta > 0;
+            const isNotableDrop = stepDelta !== null && stepDelta <= -2;
+            const isRoutine = !hasNotable && !isKeyAlsfrs;
+            if (isRoutine) routineCount++;
+
+            const deltaBadge = isIncrease
+              ? ` <span class="badge badge-teal">↑ +${esc(String(stepDelta).replace(/\.0$/, ''))}</span>`
+              : isNotableDrop
+                ? ` <span class="badge badge-amber">↓ ${esc(String(stepDelta).replace(/\.0$/, ''))}</span>`
+                : '';
+
+            const alsfrsCell = row.alsfrsValues.length
+              ? `<strong>${esc(row.alsfrsValues.join(', '))}</strong>${deltaBadge}`
+              : '<span style="color:var(--muted);">—</span>';
+
+            const eventParts = [];
+            if (isIncrease) {
+              const proximate = findProximateFactorsForDate(row.sortDate);
+              const causeHtml = proximate.length
+                ? `Possible associated factor in data (observational): <strong>${esc(proximate.join('; '))}</strong>`
+                : `Possible cause in data: <em>Unknown (no concurrent event/treatment found in loaded files)</em>`;
+              eventParts.push(
+                `<div style="margin-bottom:0.25rem;"><span class="badge badge-teal">ALSFRS-R Increase (+${esc(String(stepDelta).replace(/\.0$/, ''))} pts)</span> ${causeHtml}</div>`
+              );
+            } else if (isNotableDrop) {
+              eventParts.push(
+                `<div style="margin-bottom:0.25rem;"><span class="badge badge-amber">Notable ALSFRS-R Drop (${esc(String(stepDelta).replace(/\.0$/, ''))} pts)</span></div>`
+              );
+            }
+
+            if (row.notableItems.length > 0) {
+              eventParts.push(row.notableItems.join(''));
+            }
+
+            let eventsCell = eventParts.join('');
+            if (!eventsCell) {
+              if (idx === alsfrsRowIndices[0]) {
+                eventsCell = '<span style="color:var(--muted);font-size:0.84rem;">First recorded ALSFRS-R score</span>';
+              } else if (idx === alsfrsRowIndices[alsfrsRowIndices.length - 1]) {
+                eventsCell = '<span style="color:var(--muted);font-size:0.84rem;">Most recent ALSFRS-R score</span>';
+              } else {
+                eventsCell = '<span style="color:var(--muted);font-size:0.84rem;">—</span>';
+              }
+            }
+            const srcCell = Array.from(row.sources)
+              .map((s) => `<code>${esc(s)}</code>`)
+              .join('<br />') || '—';
+
+            return `
+              <tr data-routine-row="${isRoutine ? '1' : '0'}" ${isRoutine ? 'hidden' : ''}>
+                <td style="white-space:nowrap;"><strong>${esc(row.displayDate)}</strong></td>
+                <td style="white-space:nowrap;">${alsfrsCell}</td>
+                <td>${eventsCell}</td>
+                <td>${srcCell}</td>
+              </tr>
+            `;
+          })
+          .join('');
+
+        const routineToggleHtml =
+          routineCount > 0
+            ? `<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.4rem;margin-bottom:0.5rem;">
+                 <span style="font-size:0.84rem;color:var(--muted);">Showing notable events &amp; key ALSFRS-R milestones (${groupedRows.length - routineCount} of ${groupedRows.length} rows).</span>
+                 <button type="button" class="btn-secondary" id="toggle-routine-timeline-btn" data-expanded="0" style="padding:0.3rem 0.65rem;font-size:0.82rem;">Show all ${groupedRows.length} rows (+${routineCount} routine)</button>
+               </div>`
+            : '';
+
+        const timelineSectionHtml =
+          timeline.has_timeline_data
+            ? `
+              <article class="result-section result-suggestions">
+                <div class="card-head">
+                  <h3>Personal ALSFRS-R Trajectory &amp; Timeline</h3>
+                  <div style="display:flex;flex-wrap:wrap;gap:0.4rem;">
+                    <span class="badge badge-violet">${esc(timelineCounts.alsfrs || 0)} ALSFRS-R</span>
+                    <span class="badge badge-amber">${esc(timelineCounts.events || 0)} Events</span>
+                    <span class="badge badge-teal">${esc(timelineCounts.treatments || 0)} Treatments</span>
+                    <span class="badge badge-blue">${esc(timelineCounts.measurements || 0)} Measurements</span>
+                  </div>
+                </div>
+                <div class="card-body">
+                  ${alsfrsChartHtml}
+                  ${
+                    timelineRowsHtml
+                      ? `${routineToggleHtml}
+                         <div style="overflow-x:auto;">
+                           <table class="doc-table">
+                             <thead>
+                               <tr><th>Date / Period</th><th>ALSFRS-R</th><th>Notable Events / Remarks</th><th>Source</th></tr>
+                             </thead>
+                             <tbody>${timelineRowsHtml}</tbody>
+                           </table>
+                         </div>`
+                      : ''
+                  }
+                </div>
+              </article>
+            `
+            : `
+              <article class="result-section">
+                <div class="card-head">
+                  <h3>Personal ALSFRS-R Trajectory &amp; Timeline</h3>
+                  <span class="badge badge-amber">No dated scores detected</span>
+                </div>
+                <div class="card-body">
+                  <p style="margin:0;font-size:0.88rem;color:var(--muted);">
+                    No dated ALSFRS-R scores, treatments, or clinical measurements were recognized in the included files.
+                    To plot an ALSFRS-R chart automatically, include a spreadsheet or document with dates and scores (0–48), e.g. columns <code>Datum</code> and <code>ALSFRS</code> / <code>Totaal</code>.
+                  </p>
+                </div>
+              </article>
+            `;
+
         // 4. Nuance & Caveats
         const caveatsList = (r.caveats_and_nuance || []).map((c) => `<li>${esc(c)}</li>`).join('');
 
         resultsEl.innerHTML = `
+          ${timelineSectionHtml}
+
           <article class="result-section result-causes">
             <div class="card-head">
               <h3>1. Most Probable Cause / Pattern Comparison (Hypothesis Only)</h3>
@@ -1274,9 +1687,9 @@
                 <div style="overflow-x:auto;">
                   <table class="doc-table">
                     <thead>
-                      <tr><th>Source</th><th>Origin</th><th>Format</th><th>Status</th><th>Chars</th><th>Extraction Note</th></tr>
+                      <tr><th>Source</th><th>Origin</th><th>Format</th><th>Status</th><th>Content Summary</th><th>Chars</th><th>Extraction Note</th></tr>
                     </thead>
-                    <tbody>${docRows || '<tr><td colspan="6">No supported files were included in this run.</td></tr>'}</tbody>
+                    <tbody>${docRows || '<tr><td colspan="7">No supported files were included in this run.</td></tr>'}</tbody>
                   </table>
                 </div>
               </div>
@@ -1314,6 +1727,21 @@
             </div>
           </article>
         `;
+
+        const toggleRoutineBtn = document.getElementById('toggle-routine-timeline-btn');
+        if (toggleRoutineBtn) {
+          toggleRoutineBtn.addEventListener('click', () => {
+            const expanded = toggleRoutineBtn.getAttribute('data-expanded') === '1';
+            const nextExpanded = !expanded;
+            toggleRoutineBtn.setAttribute('data-expanded', nextExpanded ? '1' : '0');
+            resultsEl.querySelectorAll('tr[data-routine-row="1"]').forEach((tr) => {
+              tr.hidden = !nextExpanded;
+            });
+            toggleRoutineBtn.textContent = nextExpanded
+              ? 'Show notable rows only'
+              : `Show all ${groupedRows.length} rows (+${routineCount} routine)`;
+          });
+        }
       }
 
       const ALLOWED_CLIENT_EXTS = new Set([
@@ -1355,9 +1783,15 @@
           return;
         }
 
+        saveFolderPrefs();
         analyzeBtn.disabled = true;
         analyzeBtn.textContent = 'Analyzing locally...';
         try {
+          if (driveFolder && (!sessionDriveToken || Date.now() >= sessionDriveTokenExpiresAt) && driveConfig && driveConfig.picker_configured && !driveConfig.backend_token_configured) {
+            analyzeBtn.textContent = 'Authorizing Drive (read-only)...';
+            await ensureDriveReadonlyToken();
+            analyzeBtn.textContent = 'Analyzing locally...';
+          }
           const encodedFiles = [];
           for (const entry of activeQueued) {
             const fname = entry.file.webkitRelativePath || entry.file.name;
@@ -1420,6 +1854,7 @@
         }
       });
 
+      restoreSavedFolderPrefs();
       loadHealth();
       loadDriveConfig();
     })();

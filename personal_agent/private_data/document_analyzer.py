@@ -17,7 +17,7 @@ import zipfile
 import zlib
 from collections import deque
 from dataclasses import asdict, dataclass, field
-from datetime import datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 from html.parser import HTMLParser
 from pathlib import Path, PurePosixPath
 from typing import Any
@@ -42,6 +42,7 @@ from private_data.file_rules import (
     classify_file,
     is_hidden_or_system_dir,
 )
+from private_data.timeline_extractor import extract_timeline_and_suggestions
 
 SUPPORTED_EXTENSIONS: tuple[str, ...] = ALLOWED_EXTENSIONS
 
@@ -82,6 +83,7 @@ class ParsedDocument:
     char_count: int = 0
     note: str = ""
     text: str = ""
+    content_summary: list[str] = field(default_factory=list)
 
     def to_summary_dict(self) -> dict[str, Any]:
         return {
@@ -91,6 +93,7 @@ class ParsedDocument:
             "status": self.status,
             "char_count": self.char_count,
             "note": self.note,
+            "content_summary": list(self.content_summary),
         }
 
 
@@ -133,6 +136,8 @@ class AnalysisReport:
     include_subfolders: bool = True
     skipped_files: list[dict[str, Any]] = field(default_factory=list)
     file_summary: dict[str, int] = field(default_factory=dict)
+    timeline: dict[str, Any] = field(default_factory=dict)
+    contextual_suggestions: list[dict[str, Any]] = field(default_factory=list)
 
     def to_dict(self) -> dict[str, Any]:
         return asdict(self)
@@ -154,6 +159,43 @@ def _extract_xml_text(xml_bytes: bytes) -> str:
     return _normalize_text(" ".join(parts))
 
 
+def _extract_docx_xml_structured(xml_bytes: bytes) -> str:
+    """Extract Word XML preserving table rows (tab-separated cells) and paragraphs (newline-separated)."""
+    try:
+        root = ET.fromstring(xml_bytes)
+    except ET.ParseError:
+        return ""
+
+    lines: list[str] = []
+
+    def _local(tag: str) -> str:
+        return tag.rsplit("}", 1)[-1]
+
+    def _walk(node: ET.Element, inside_table: bool = False) -> None:
+        lname = _local(node.tag)
+        if lname == "tbl":
+            for child in node:
+                if _local(child.tag) == "tr":
+                    cells: list[str] = []
+                    for tc in child:
+                        if _local(tc.tag) == "tc":
+                            cell_text = _normalize_text(" ".join(t.strip() for t in tc.itertext() if t and t.strip()))
+                            cells.append(cell_text)
+                    if any(cells):
+                        lines.append("\t".join(cells))
+            return
+        if lname == "p" and not inside_table:
+            p_text = _normalize_text(" ".join(t.strip() for t in node.itertext() if t and t.strip()))
+            if p_text:
+                lines.append(p_text)
+            return
+        for child in node:
+            _walk(child, inside_table=inside_table)
+
+    _walk(root)
+    return "\n".join(lines).strip("\n")
+
+
 def _extract_docx(raw: bytes) -> tuple[str, str, str]:
     try:
         with zipfile.ZipFile(io.BytesIO(raw)) as zf:
@@ -164,15 +206,100 @@ def _extract_docx(raw: bytes) -> tuple[str, str, str]:
             ]
             if not xml_names:
                 return "", "unreadable", "No Word XML body found inside .docx archive."
-            chunks = [_extract_xml_text(zf.read(n)) for n in sorted(xml_names)]
-            text = _normalize_text(" ".join(c for c in chunks if c))
-            return (text, "parsed", "Extracted text locally from Word (.docx) XML.") if text else (
+            chunks = [_extract_docx_xml_structured(zf.read(n)) for n in sorted(xml_names)]
+            text = "\n".join(c for c in chunks if c).strip("\n")
+            return (text, "parsed", "Extracted structured text and tables locally from Word (.docx) XML.") if text else (
                 "",
                 "unreadable",
                 "Word (.docx) contained no readable text nodes.",
             )
     except zipfile.BadZipFile:
         return "", "unreadable", "File is not a valid .docx ZIP archive."
+
+
+_EXCEL_BUILTIN_DATE_FMT_IDS: frozenset[int] = frozenset(
+    {14, 15, 16, 17, 22, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 50, 51, 52, 53, 54, 55, 56, 57, 58}
+)
+
+
+def _is_excel_date_format_code(fmt_code: str) -> bool:
+    """Return True if a custom Excel numFmt formatCode represents a calendar date."""
+    # Remove quoted literals, escaped chars, and bracketed locale/color tags like [$-413] or [Red]
+    cleaned = re.sub(r'"[^"]*"', "", fmt_code)
+    cleaned = re.sub(r"\\.", "", cleaned)
+    cleaned = re.sub(r"\[[^\]]*\]", "", cleaned).lower()
+    if not cleaned:
+        return False
+    # Calendar dates contain year ('y') or day ('d') tokens
+    return ("y" in cleaned) or ("d" in cleaned)
+
+
+def _parse_xlsx_date_style_indices(zf: zipfile.ZipFile) -> set[int]:
+    """Identify cellXfs style indices (`s` attribute) that format numeric values as Excel dates."""
+    date_styles: set[int] = set()
+    if "xl/styles.xml" not in zf.namelist():
+        return date_styles
+    try:
+        styles_root = ET.fromstring(zf.read("xl/styles.xml"))
+    except ET.ParseError:
+        return date_styles
+
+    custom_date_fmt_ids: set[int] = set()
+    for elem in styles_root.iter():
+        if elem.tag.endswith("}numFmt") or elem.tag == "numFmt":
+            raw_id = elem.attrib.get("numFmtId", "")
+            fmt_code = elem.attrib.get("formatCode", "")
+            if raw_id.isdigit() and _is_excel_date_format_code(fmt_code):
+                custom_date_fmt_ids.add(int(raw_id))
+
+    all_date_fmt_ids = _EXCEL_BUILTIN_DATE_FMT_IDS | custom_date_fmt_ids
+
+    for elem in styles_root.iter():
+        if elem.tag.endswith("}cellXfs") or elem.tag == "cellXfs":
+            xf_idx = 0
+            for child in elem:
+                if child.tag.endswith("}xf") or child.tag == "xf":
+                    raw_fmt = child.attrib.get("numFmtId", "")
+                    if raw_fmt.isdigit() and int(raw_fmt) in all_date_fmt_ids:
+                        date_styles.add(xf_idx)
+                    xf_idx += 1
+            break
+    return date_styles
+
+
+def _is_xlsx_1904_date_system(zf: zipfile.ZipFile) -> bool:
+    if "xl/workbook.xml" not in zf.namelist():
+        return False
+    try:
+        wb_root = ET.fromstring(zf.read("xl/workbook.xml"))
+    except ET.ParseError:
+        return False
+    for elem in wb_root.iter():
+        if elem.tag.endswith("}workbookPr") or elem.tag == "workbookPr":
+            return elem.attrib.get("date1904", "").lower() in ("1", "true")
+    return False
+
+
+def _excel_serial_to_iso_date(val_text: str, use_1904: bool = False) -> str | None:
+    try:
+        serial = float(val_text)
+    except ValueError:
+        return None
+    # Restrict to plausible calendar years (roughly 1970–2064)
+    if not (25569.0 <= serial <= 60000.0):
+        return None
+    base = date(1904, 1, 1) if use_1904 else date(1899, 12, 30)
+    return (base + timedelta(days=int(serial))).isoformat()
+
+
+def _excel_col_index(cell_ref: str) -> int | None:
+    m = re.match(r"^([A-Za-z]+)", cell_ref)
+    if not m:
+        return None
+    idx = 0
+    for ch in m.group(1).upper():
+        idx = idx * 26 + (ord(ch) - ord("A") + 1)
+    return idx - 1
 
 
 def _extract_xlsx(raw: bytes) -> tuple[str, str, str]:
@@ -188,37 +315,68 @@ def _extract_xlsx(raw: bytes) -> tuple[str, str, str]:
                 except ET.ParseError:
                     pass
 
+            date_style_indices = _parse_xlsx_date_style_indices(zf)
+            use_1904 = _is_xlsx_1904_date_system(zf)
+
             sheet_names = sorted(
                 n for n in zf.namelist() if n.startswith("xl/worksheets/sheet") and n.endswith(".xml")
             )
-            values: list[str] = []
+            row_lines: list[str] = []
             for sname in sheet_names:
                 try:
                     s_root = ET.fromstring(zf.read(sname))
                 except ET.ParseError:
                     continue
-                for cell in s_root.iter():
-                    if not (cell.tag.endswith("}c") or cell.tag == "c"):
+                for row_elem in s_root.iter():
+                    if not (row_elem.tag.endswith("}row") or row_elem.tag == "row"):
                         continue
-                    ctype = cell.attrib.get("t", "")
-                    val_text = ""
-                    for child in cell:
-                        if child.tag.endswith("}v") or child.tag == "v":
-                            val_text = (child.text or "").strip()
-                        elif child.tag.endswith("}is") or child.tag == "is":
-                            val_text = _normalize_text(" ".join(child.itertext()))
-                    if not val_text:
-                        continue
-                    if ctype == "s" and val_text.isdigit():
-                        idx = int(val_text)
-                        if 0 <= idx < len(shared_strings):
-                            values.append(shared_strings[idx])
-                    else:
-                        values.append(val_text)
+                    row_cells: dict[int, str] = {}
+                    fallback_col = 0
+                    for cell in row_elem:
+                        if not (cell.tag.endswith("}c") or cell.tag == "c"):
+                            continue
+                        col_idx = _excel_col_index(cell.attrib.get("r", ""))
+                        if col_idx is None:
+                            col_idx = fallback_col
+                        fallback_col = col_idx + 1
+                        if col_idx >= 64:
+                            continue
 
-            text = _normalize_text(" ".join(values))
+                        ctype = cell.attrib.get("t", "")
+                        style_raw = cell.attrib.get("s", "")
+                        val_text = ""
+                        for child in cell:
+                            if child.tag.endswith("}v") or child.tag == "v":
+                                val_text = (child.text or "").strip()
+                            elif child.tag.endswith("}is") or child.tag == "is":
+                                val_text = _normalize_text(" ".join(child.itertext()))
+                        if not val_text:
+                            continue
+
+                        resolved = ""
+                        if ctype == "s" and val_text.isdigit():
+                            idx = int(val_text)
+                            if 0 <= idx < len(shared_strings):
+                                resolved = shared_strings[idx]
+                        elif ctype == "d":
+                            resolved = val_text[:10]
+                        elif ctype in ("", "n") and style_raw.isdigit() and int(style_raw) in date_style_indices:
+                            iso_d = _excel_serial_to_iso_date(val_text, use_1904=use_1904)
+                            resolved = iso_d or val_text
+                        else:
+                            resolved = _normalize_text(val_text)
+
+                        if resolved:
+                            row_cells[col_idx] = resolved
+
+                    if row_cells:
+                        max_col = max(row_cells)
+                        ordered = [row_cells.get(c, "") for c in range(max_col + 1)]
+                        row_lines.append("\t".join(ordered).rstrip("\t"))
+
+            text = "\n".join(row_lines).strip("\n")
             if text:
-                return text, "parsed", f"Extracted cell text locally from {len(sheet_names)} Excel worksheet(s)."
+                return text, "parsed", f"Extracted structured rows locally from {len(sheet_names)} Excel worksheet(s)."
             return "", "unreadable", "Excel (.xlsx) contained no readable cell text."
     except zipfile.BadZipFile:
         return "", "unreadable", "File is not a valid .xlsx ZIP archive."
@@ -916,6 +1074,16 @@ class PersonalDocumentAnalyzer:
             "total_seen": len(docs) + len(skipped),
         }
 
+        timeline_bundle = extract_timeline_and_suggestions(
+            [(d.name, d.text) for d in docs if d.text],
+            correlations_report=correlations_report,
+        )
+        timeline_payload = {k: v for k, v in timeline_bundle.items() if k != "contextual_suggestions"}
+        contextual_suggestions = timeline_bundle.get("contextual_suggestions", [])
+        all_tl_events = timeline_payload.get("events", [])
+        for d in docs:
+            d.content_summary = self._summarize_document(d, all_tl_events)
+
         report = AnalysisReport(
             generated_at=datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S UTC"),
             central_mode=central_mode,
@@ -930,6 +1098,8 @@ class PersonalDocumentAnalyzer:
             include_subfolders=include_subfolders,
             skipped_files=[sf.to_dict() for sf in skipped],
             file_summary=file_summary,
+            timeline=timeline_payload,
+            contextual_suggestions=contextual_suggestions,
         )
 
         # Optionally save a local JSON report ONLY inside gitignored personal_agent/data/analyses/
@@ -1284,3 +1454,91 @@ class PersonalDocumentAnalyzer:
             )
 
         return citations
+
+    @staticmethod
+    def _summarize_document(doc: ParsedDocument, timeline_events: list[dict[str, Any]]) -> list[str]:
+        """Generate 2–3 short, factual summary lines describing what information was found in a document."""
+        if doc.status in ("unreadable", "metadata_only") or not doc.text.strip():
+            return [doc.note or "No readable text extracted from this file."]
+
+        lines_out: list[str] = []
+        doc_events = [ev for ev in timeline_events if ev.get("source_file") == doc.name]
+        alsfrs_evs = [ev for ev in doc_events if ev.get("track") == "alsfrs"]
+        other_evs = [ev for ev in doc_events if ev.get("track") != "alsfrs"]
+
+        # 1. Timeline / structured findings from this document
+        if alsfrs_evs:
+            first_ev, last_ev = alsfrs_evs[0], alsfrs_evs[-1]
+            span = f"{first_ev.get('date')} → {last_ev.get('date')}" if len(alsfrs_evs) >= 2 else str(first_ev.get("date"))
+            score_span = (
+                f"{first_ev.get('numeric_value'):g} → {last_ev.get('numeric_value'):g}/48"
+                if len(alsfrs_evs) >= 2
+                and isinstance(first_ev.get("numeric_value"), (int, float))
+                and isinstance(last_ev.get("numeric_value"), (int, float))
+                else str(first_ev.get("value", ""))
+            )
+            lines_out.append(f"ALSFRS-R trajectory: {len(alsfrs_evs)} score(s) ({span}, {score_span}).")
+        if other_evs:
+            sample_labels = []
+            for ev in other_evs:
+                lbl = str(ev.get("label") or "").strip()
+                if lbl and lbl not in sample_labels:
+                    sample_labels.append(lbl)
+                if len(sample_labels) >= 3:
+                    break
+            dates = [str(ev.get("display_date") or ev.get("date") or "") for ev in other_evs if ev.get("date")]
+            date_note = f"{dates[0]} … {dates[-1]}" if len(dates) >= 2 and dates[0] != dates[-1] else (dates[0] if dates else "")
+            lbl_str = ", ".join(sample_labels)
+            lines_out.append(
+                f"Dated events/items ({len(other_evs)}{', ' + date_note if date_note else ''}): {lbl_str}."
+            )
+
+        # 2. Domain signals / themes detected in this specific document
+        theme_labels = {
+            "genetic": "Genetics",
+            "environmental": "Environmental",
+            "oxidative": "Oxidative stress",
+            "glutamate": "Glutamate/Excitotoxicity",
+            "protein": "Protein/TDP-43",
+            "immune_mimicker": "Immune/Infections",
+            "supplements_lifestyle": "Medications/Supplements",
+        }
+        doc_theme_parts: list[str] = []
+        for theme, patterns in SIGNAL_CATALOG.items():
+            matched = [label for label, pat in patterns if pat.search(doc.text)]
+            if matched:
+                nice_theme = theme_labels.get(theme, theme.replace("_", " ").title())
+                doc_theme_parts.append(f"{nice_theme} ({', '.join(matched[:2])})")
+            if len(doc_theme_parts) >= 3:
+                break
+        if doc_theme_parts and len(lines_out) < 3:
+            lines_out.append("Detected topics: " + "; ".join(doc_theme_parts) + ".")
+
+        # 3. Structural or text preview line (table headers or first meaningful text line)
+        if len(lines_out) < 3:
+            raw_lines = [ln for ln in doc.text.splitlines() if ln.strip()]
+            tab_lines = [ln for ln in raw_lines if "\t" in ln]
+            if len(tab_lines) >= 2:
+                header_cells = [c.strip() for c in tab_lines[0].split("\t") if c.strip()][:5]
+                if header_cells:
+                    lines_out.append(f"Table (~{len(tab_lines)} rows) with columns: {', '.join(header_cells)}.")
+                else:
+                    lines_out.append(f"Structured table with ~{len(tab_lines)} rows.")
+            else:
+                # Pick first meaningful non-boilerplate line as a short content preview
+                preview = ""
+                for ln in raw_lines[:15]:
+                    cleaned = _normalize_text(ln)
+                    if len(cleaned) < 12:
+                        continue
+                    if re.match(r"^(?:https?://|www\.|page\s+\d+|\d+$)", cleaned, re.IGNORECASE):
+                        continue
+                    preview = cleaned[:115] + ("…" if len(cleaned) > 115 else "")
+                    break
+                if preview:
+                    lines_out.append(f"Preview: “{preview}”")
+
+        if not lines_out:
+            lines_out.append(f"Parsed {doc.char_count} characters of text (no specific ALS themes or dated entries matched).")
+
+        return lines_out[:3]
