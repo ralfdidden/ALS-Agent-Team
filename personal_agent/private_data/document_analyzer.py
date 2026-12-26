@@ -22,6 +22,7 @@ from html.parser import HTMLParser
 from pathlib import Path, PurePosixPath
 from typing import Any
 
+from dialogue.gemini_client import GeminiClient, GeminiError, truncate_text
 from dialogue.knowledge_client import (
     DEFAULT_CENTRAL_OUTPUT_DIR,
     MEDICAL_DISCLAIMER,
@@ -142,6 +143,7 @@ class AnalysisReport:
     timeline: dict[str, Any] = field(default_factory=dict)
     contextual_suggestions: list[dict[str, Any]] = field(default_factory=list)
     executive_summary: list[dict[str, str]] = field(default_factory=list)
+    ai_synthesis: dict[str, Any] | None = None
 
     def to_dict(self) -> dict[str, Any]:
         return asdict(self)
@@ -761,9 +763,11 @@ class PersonalDocumentAnalyzer:
         self,
         central_output_dir: Path = DEFAULT_CENTRAL_OUTPUT_DIR,
         drive_client: GoogleDriveReadOnlyClient | None = None,
+        gemini_client: GeminiClient | None = None,
     ) -> None:
         self.central_output_dir = central_output_dir
         self.drive_client = drive_client
+        self.gemini_client = gemini_client or GeminiClient()
 
     def analyze(
         self,
@@ -775,6 +779,9 @@ class PersonalDocumentAnalyzer:
         pasted_notes: str | None = None,
         save_local_report: bool = False,
         include_subfolders: bool = True,
+        use_ai: bool = True,
+        gemini_api_key: str | None = None,
+        gemini_model: str | None = None,
     ) -> AnalysisReport:
         """Ingest personal files/folder/Drive folder locally and compare against central research knowledge."""
         docs: list[ParsedDocument] = []
@@ -1219,6 +1226,24 @@ class PersonalDocumentAnalyzer:
             loaded_reports=loaded_reports,
         )
 
+        ai_synthesis: dict[str, Any] | None = None
+        if use_ai:
+            cfg = self.gemini_client.get_config(
+                api_key_override=gemini_api_key,
+                model_override=gemini_model,
+            )
+            if cfg.configured:
+                ai_synthesis = self._build_ai_synthesis(
+                    docs=docs,
+                    detected_themes=detected_themes,
+                    probable_causes=probable_causes,
+                    slowing_suggestions=slowing_suggestions,
+                    timeline_payload=timeline_payload,
+                    executive_summary=executive_summary,
+                    api_key_override=gemini_api_key,
+                    model_override=gemini_model,
+                )
+
         report = AnalysisReport(
             generated_at=datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S UTC"),
             central_mode=central_mode,
@@ -1236,6 +1261,7 @@ class PersonalDocumentAnalyzer:
             timeline=timeline_payload,
             contextual_suggestions=contextual_suggestions,
             executive_summary=executive_summary,
+            ai_synthesis=ai_synthesis,
         )
 
         # Optionally save a local JSON report ONLY inside gitignored personal_agent/data/analyses/
@@ -1976,3 +2002,108 @@ class PersonalDocumentAnalyzer:
         )
 
         return sections
+
+    def _build_ai_synthesis(
+        self,
+        *,
+        docs: list[ParsedDocument],
+        detected_themes: dict[str, list[str]],
+        probable_causes: list[CauseHypothesisMatch],
+        slowing_suggestions: list[SlowingSuggestion],
+        timeline_payload: dict[str, Any],
+        executive_summary: list[dict[str, str]],
+        api_key_override: str | None,
+        model_override: str | None,
+    ) -> dict[str, Any]:
+        """Generate a compact, cost-bounded Gemini synthesis over parsed documents and central knowledge."""
+        system_instruction = (
+            "You are a careful, empathetic, scientifically rigorous personal ALS document synthesis assistant.\n"
+            "Rules:\n"
+            "1. Write in the dominant language of the user's documents/notes (Dutch if mostly Dutch, otherwise English).\n"
+            "2. Carefully check for NEGATIONS and context in medical reports (e.g. 'negative for C9orf72' or 'no abnormalities') "
+            "that simple keyword matching may have flagged.\n"
+            "3. Structure your response cleanly with 3 short headings:\n"
+            "   - Key Patterns & Clinical Nuances\n"
+            "   - Timeline, Measurements & Trajectory Observations\n"
+            "   - Concrete Questions & Topics for Your Neurologist / ALS Care Team\n"
+            "4. Cite document filenames when referencing findings. Never fabricate data.\n"
+            "5. Always maintain scientific humility: correlation is not causation, and this is not a diagnosis or prescription."
+        )
+
+        # Build a compact, strictly bounded prompt so even 200+ reports cost < 1 cent
+        parts: list[str] = []
+
+        if executive_summary:
+            exec_lines = [f"- {s.get('heading', '')}: {s.get('body', '')}" for s in executive_summary]
+            parts.append("LOCAL RULE-BASED SUMMARY:\n" + "\n".join(exec_lines))
+
+        if detected_themes:
+            theme_lines = [f"- {k}: {', '.join(v[:8])}" for k, v in detected_themes.items() if v]
+            parts.append("KEYWORD-MATCHED THEMES:\n" + "\n".join(theme_lines))
+
+        alsfrs_pts = timeline_payload.get("alsfrs_points") or []
+        tl_events = timeline_payload.get("events") or []
+        if alsfrs_pts or tl_events:
+            tl_lines: list[str] = []
+            if alsfrs_pts:
+                sample_pts = ", ".join(
+                    f"{p.get('date')}: {p.get('numeric_value')}" for p in alsfrs_pts[:20] if isinstance(p, dict)
+                )
+                tl_lines.append(f"ALSFRS-R points ({len(alsfrs_pts)}): {sample_pts}")
+            other_ev = [e for e in tl_events if isinstance(e, dict) and e.get("track") != "alsfrs"]
+            for e in other_ev[:25]:
+                tl_lines.append(f"- [{e.get('track', 'event')}] {e.get('display_date') or e.get('date')}: {e.get('label')}")
+            parts.append("EXTRACTED TIMELINE:\n" + "\n".join(tl_lines))
+
+        if probable_causes:
+            cause_lines = [
+                f"- #{c.rank} {c.cause_name} ({c.match_level}; terms: {', '.join(c.matched_terms[:5])})"
+                for c in probable_causes[:5]
+            ]
+            parts.append("CENTRAL CAUSE HYPOTHESES:\n" + "\n".join(cause_lines))
+
+        if slowing_suggestions:
+            sugg_lines = [f"- {s.title} ({s.evidence_tier}): {s.rationale[:180]}" for s in slowing_suggestions[:5]]
+            parts.append("CENTRAL DISCUSSION OPTIONS:\n" + "\n".join(sugg_lines))
+
+        # Distribute a fixed ~22,000-char excerpt budget fairly across readable documents
+        readable_docs = [d for d in docs if d.text and d.text.strip()]
+        if readable_docs:
+            budget = 22_000
+            per_doc_cap = max(450, min(2_500, budget // max(1, len(readable_docs))))
+            doc_blocks: list[str] = []
+            used_chars = 0
+            for d in readable_docs:
+                if used_chars >= budget:
+                    break
+                excerpt = truncate_text(d.text.strip(), per_doc_cap)
+                block = f"### {d.name} ({d.file_format})\n{excerpt}"
+                doc_blocks.append(block)
+                used_chars += len(block)
+            parts.append("BOUNDED PERSONAL DOCUMENT EXCERPTS:\n" + "\n\n".join(doc_blocks))
+
+        user_prompt = "\n\n".join(parts)
+        try:
+            result = self.gemini_client.generate(
+                system_instruction=system_instruction,
+                user_prompt=user_prompt,
+                api_key_override=api_key_override,
+                model_override=model_override,
+                temperature=0.2,
+                max_output_tokens=1600,
+            )
+            return {
+                "used": True,
+                "model": result.usage.model,
+                "summary": result.text,
+                "usage": result.usage.to_dict(),
+                "error": "",
+            }
+        except GeminiError as exc:
+            return {
+                "used": False,
+                "model": "",
+                "summary": "",
+                "usage": None,
+                "error": str(exc),
+            }

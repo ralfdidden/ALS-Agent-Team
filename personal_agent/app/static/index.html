@@ -514,6 +514,7 @@
       <div class="hero-top">
         <span class="pill">Personal pALS Environment · Local Assistant</span>
         <span class="pill" id="connection-pill"><span class="status-dot"></span> Checking central hook...</span>
+        <span class="pill" id="ai-pill"><span class="status-dot"></span> Checking AI engine...</span>
       </div>
       <h1>ALS Question &amp; Personal Document Assistant</h1>
       <p>
@@ -522,6 +523,46 @@
         documents strictly local and outside version control.
       </p>
     </header>
+
+    <details id="ai-settings-panel" class="panel" style="padding:0.75rem 1rem;margin-bottom:1rem;">
+      <summary style="cursor:pointer;font-weight:600;display:flex;align-items:center;justify-content:space-between;gap:0.5rem;flex-wrap:wrap;">
+        <span>✨ Gemini AI Settings (Optional — works for both Document Analysis &amp; Dialogue)</span>
+        <span id="ai-settings-summary" style="font-size:0.82rem;font-weight:500;color:var(--muted);">Checking...</span>
+      </summary>
+      <div style="margin-top:0.8rem;display:grid;gap:0.75rem;">
+        <div style="display:flex;flex-wrap:wrap;gap:1rem;align-items:center;">
+          <label class="toggle-label">
+            <input type="checkbox" id="ai-enable-toggle" checked />
+            <strong>Enable Gemini AI</strong> (falls back cleanly to rule-based engine if no key is set)
+          </label>
+          <label style="display:flex;align-items:center;gap:0.45rem;font-size:0.86rem;">
+            <span>Model:</span>
+            <select id="ai-model-select" style="padding:0.35rem 0.55rem;border:1px solid var(--border);border-radius:8px;background:var(--surface);color:var(--ink);">
+              <option value="gemini-2.5-flash">gemini-2.5-flash (Recommended · fast &amp; low-cost)</option>
+              <option value="gemini-2.5-flash-lite">gemini-2.5-flash-lite (Ultra low-cost)</option>
+              <option value="gemini-2.5-pro">gemini-2.5-pro (Deepest reasoning)</option>
+            </select>
+          </label>
+        </div>
+        <div style="display:flex;flex-wrap:wrap;gap:0.5rem;align-items:center;">
+          <input
+            type="password"
+            id="ai-key-input"
+            placeholder="Optional: paste your Gemini API key (AIza...) — or configure GEMINI_API_KEY in personal_agent/.env"
+            autocomplete="off"
+            style="flex:1;min-width:260px;padding:0.45rem 0.65rem;border:1px solid var(--border);border-radius:8px;font-size:0.86rem;"
+          />
+          <button type="button" id="ai-key-save-btn" class="btn-secondary" style="padding:0.45rem 0.8rem;font-size:0.84rem;">Save in browser</button>
+          <button type="button" id="ai-key-clear-btn" class="btn-secondary" style="padding:0.45rem 0.8rem;font-size:0.84rem;">Clear</button>
+        </div>
+        <div style="font-size:0.8rem;color:var(--muted);line-height:1.45;">
+          Need a key? Get one in 2 minutes at
+          <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer">aistudio.google.com/apikey ↗</a>.
+          A key saved here stays strictly in your own browser (<code>localStorage</code>) and is never committed to Git.
+          Document prompts are automatically bounded (~40,000 chars max) so even large folders stay at a fraction of a cent per analysis.
+        </div>
+      </div>
+    </details>
 
     <div class="tabs" role="tablist" aria-label="Personal Agent Modes">
       <button type="button" class="tab-btn active" data-tab="analyze" role="tab" aria-selected="true">
@@ -727,13 +768,143 @@
       });
 
       const connPill = document.getElementById('connection-pill');
+      const aiPill = document.getElementById('ai-pill');
+      const aiSettingsSummary = document.getElementById('ai-settings-summary');
+      const aiEnableToggle = document.getElementById('ai-enable-toggle');
+      const aiModelSelect = document.getElementById('ai-model-select');
+      const aiKeyInput = document.getElementById('ai-key-input');
+      const aiKeySaveBtn = document.getElementById('ai-key-save-btn');
+      const aiKeyClearBtn = document.getElementById('ai-key-clear-btn');
       const staleServerBanner = document.getElementById('stale-server-banner');
+
+      const AI_STORAGE_KEY = 'pals_gemini_api_key';
+      const AI_STORAGE_MODEL = 'pals_gemini_model';
+      const AI_STORAGE_ENABLED = 'pals_gemini_enabled';
+      let serverAiConfigured = false;
+      let serverAiModel = 'gemini-2.5-flash';
+      let serverAiSource = 'none';
+      const conversationHistory = [];
+
       function esc(str) {
         return String(str || '')
           .replace(/&/g, '&amp;')
           .replace(/</g, '&lt;')
           .replace(/>/g, '&gt;')
           .replace(/"/g, '&quot;');
+      }
+
+      function formatRichText(text) {
+        const lines = String(text || '').replace(/\r\n/g, '\n').split('\n');
+        let html = '';
+        let inList = false;
+        const inlineFmt = (s) =>
+          esc(s)
+            .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
+            .replace(/`([^`]+)`/g, '<code>$1</code>');
+
+        for (const rawLine of lines) {
+          const line = rawLine.trim();
+          if (!line) {
+            if (inList) {
+              html += '</ul>';
+              inList = false;
+            }
+            continue;
+          }
+          const headingMatch = line.match(/^#{1,4}\s+(.+)$/);
+          if (headingMatch) {
+            if (inList) {
+              html += '</ul>';
+              inList = false;
+            }
+            html += `<h4 style="margin:0.85rem 0 0.3rem;font-size:0.95rem;color:var(--ink);">${inlineFmt(headingMatch[1])}</h4>`;
+            continue;
+          }
+          const bulletMatch = line.match(/^(?:[-*•]|\d+\.)\s+(.+)$/);
+          if (bulletMatch) {
+            if (!inList) {
+              html += '<ul class="bullet-list" style="margin:0.3rem 0 0.6rem;">';
+              inList = true;
+            }
+            html += `<li>${inlineFmt(bulletMatch[1])}</li>`;
+            continue;
+          }
+          if (inList) {
+            html += '</ul>';
+            inList = false;
+          }
+          html += `<p style="margin:0.35rem 0;line-height:1.58;">${inlineFmt(line)}</p>`;
+        }
+        if (inList) html += '</ul>';
+        return html;
+      }
+
+      function getAiRequestOptions() {
+        const enabled = aiEnableToggle ? aiEnableToggle.checked : true;
+        const browserKey = (aiKeyInput ? aiKeyInput.value : '').trim();
+        const selectedModel = (aiModelSelect ? aiModelSelect.value : '') || serverAiModel || 'gemini-2.5-flash';
+        return {
+          use_ai: enabled,
+          gemini_api_key: browserKey || undefined,
+          gemini_model: selectedModel,
+        };
+      }
+
+      function updateAiStatusUi() {
+        const enabled = aiEnableToggle ? aiEnableToggle.checked : true;
+        const browserKey = (aiKeyInput ? aiKeyInput.value : '').trim();
+        const activeModel = (aiModelSelect ? aiModelSelect.value : '') || serverAiModel;
+        const hasKey = Boolean(browserKey) || serverAiConfigured;
+        let label = 'AI: Rule-based (no key)';
+        let summary = 'No API key set — rule-based fallback active';
+        if (!enabled) {
+          label = 'AI: Paused (rule-based)';
+          summary = 'Paused by user toggle';
+        } else if (hasKey) {
+          const src = browserKey ? 'browser key' : serverAiSource;
+          label = `AI: Gemini (${activeModel})`;
+          summary = `Active · ${activeModel} (${src})`;
+        }
+        if (aiPill) aiPill.innerHTML = '<span class="status-dot"></span> ' + esc(label);
+        if (aiSettingsSummary) aiSettingsSummary.textContent = summary;
+      }
+
+      function initAiControls() {
+        try {
+          const savedKey = localStorage.getItem(AI_STORAGE_KEY) || '';
+          const savedModel = localStorage.getItem(AI_STORAGE_MODEL) || '';
+          const savedEnabled = localStorage.getItem(AI_STORAGE_ENABLED);
+          if (aiKeyInput && savedKey) aiKeyInput.value = savedKey;
+          if (aiModelSelect && savedModel) aiModelSelect.value = savedModel;
+          if (aiEnableToggle && savedEnabled !== null) aiEnableToggle.checked = savedEnabled === 'true';
+        } catch (_e) {}
+
+        if (aiEnableToggle) {
+          aiEnableToggle.addEventListener('change', () => {
+            try { localStorage.setItem(AI_STORAGE_ENABLED, String(aiEnableToggle.checked)); } catch (_e) {}
+            updateAiStatusUi();
+          });
+        }
+        if (aiModelSelect) {
+          aiModelSelect.addEventListener('change', () => {
+            try { localStorage.setItem(AI_STORAGE_MODEL, aiModelSelect.value); } catch (_e) {}
+            updateAiStatusUi();
+          });
+        }
+        if (aiKeySaveBtn && aiKeyInput) {
+          aiKeySaveBtn.addEventListener('click', () => {
+            try { localStorage.setItem(AI_STORAGE_KEY, aiKeyInput.value.trim()); } catch (_e) {}
+            updateAiStatusUi();
+          });
+        }
+        if (aiKeyClearBtn && aiKeyInput) {
+          aiKeyClearBtn.addEventListener('click', () => {
+            aiKeyInput.value = '';
+            try { localStorage.removeItem(AI_STORAGE_KEY); } catch (_e) {}
+            updateAiStatusUi();
+          });
+        }
+        updateAiStatusUi();
       }
 
       async function parseApiJson(res, endpoint) {
@@ -768,6 +939,13 @@
                 ? 'Central Hook: Remote HTTP configured'
                 : 'Central Hook: Local stub mode';
           connPill.innerHTML = '<span class="status-dot"></span> ' + esc(label);
+          serverAiConfigured = Boolean(data.ai_configured);
+          serverAiModel = data.ai_model || 'gemini-2.5-flash';
+          serverAiSource = data.ai_config_source || 'none';
+          if (aiModelSelect && !localStorage.getItem(AI_STORAGE_MODEL) && serverAiModel) {
+            aiModelSelect.value = serverAiModel;
+          }
+          updateAiStatusUi();
           const endpoints = Array.isArray(data.api_endpoints) ? data.api_endpoints : [];
           if (staleServerBanner) {
             staleServerBanner.hidden = endpoints.includes('/api/analyze');
@@ -894,13 +1072,25 @@
              </div>`
           : '';
 
+        const aiUsageTag =
+          data.ai_used && data.ai_usage && data.ai_usage.total_tokens
+            ? `<span class="badge badge-violet">✨ ${esc(data.ai_model || 'Gemini')} · ${esc(data.ai_usage.total_tokens.toLocaleString())} tok (~$${esc(Number(data.ai_usage.estimated_cost_usd || 0).toFixed(4))})</span>`
+            : data.ai_used
+              ? `<span class="badge badge-violet">✨ ${esc(data.ai_model || 'Gemini')}</span>`
+              : '';
+
         const badgesHtml = [
+          aiUsageTag,
           `<span class="badge ${isStub ? 'badge-amber' : 'badge-blue'}">${esc(modeLabel)}</span>`,
           data.web_search_used ? '<span class="badge badge-teal">Live Web</span>' : '',
           data.local_context_used ? '<span class="badge badge-violet">Local Context</span>' : '',
         ]
           .filter(Boolean)
           .join(' ');
+
+        const answerHtml = data.ai_used
+          ? `<div class="ai-answer">${formatRichText(data.answer)}</div>`
+          : `<p style="margin:0;">${esc(data.answer)}</p>`;
 
         const card = document.createElement('article');
         card.className = 'qa-card';
@@ -911,7 +1101,7 @@
           </div>
           <div class="card-body">
             ${localCtxHtml}
-            <p style="margin:0;">${esc(data.answer)}</p>
+            ${answerHtml}
             ${highlightsHtml}
             ${webResultsHtml}
             ${sourcesHtml}
@@ -937,6 +1127,8 @@
             question,
             include_central: centralToggle.checked,
             include_web: webToggle ? webToggle.checked : true,
+            conversation_history: conversationHistory.slice(-8),
+            ...getAiRequestOptions(),
           };
           if (localContextToggle && localContextToggle.checked && lastAnalysisReport) {
             payload.local_context = buildLocalContextPayload(lastAnalysisReport);
@@ -950,6 +1142,8 @@
           if (data._nonJsonError) alert(data._nonJsonError);
           else if (!res.ok) alert(data.error || 'Request failed.');
           else {
+            conversationHistory.push({ role: 'user', text: question });
+            conversationHistory.push({ role: 'model', text: String(data.answer || '') });
             renderQaCard(data);
             input.value = '';
           }
@@ -1958,6 +2152,35 @@
               </article>
             `;
 
+        // 0. Optional Gemini AI Document Synthesis
+        const aiSyn = r.ai_synthesis || null;
+        const aiUsageMeta =
+          aiSyn && aiSyn.used && aiSyn.usage && aiSyn.usage.total_tokens
+            ? `${esc(aiSyn.model || 'Gemini')} · ${esc(aiSyn.usage.total_tokens.toLocaleString())} tok (~$${esc(Number(aiSyn.usage.estimated_cost_usd || 0).toFixed(4))})`
+            : aiSyn && aiSyn.used
+              ? esc(aiSyn.model || 'Gemini')
+              : '';
+        const aiSynthesisHtml =
+          aiSyn && aiSyn.used && aiSyn.summary
+            ? `
+              <article class="result-section" style="border-left:4px solid #6d28d9;background:#faf5ff;">
+                <div class="card-head">
+                  <h3>✨ Gemini AI Document Synthesis</h3>
+                  <span class="badge badge-violet">${aiUsageMeta}</span>
+                </div>
+                <div class="card-body" style="line-height:1.6;">
+                  ${formatRichText(aiSyn.summary)}
+                </div>
+              </article>
+            `
+            : aiSyn && aiSyn.error
+              ? `
+                <div class="caveat-box" style="margin-bottom:0.9rem;">
+                  <strong>Gemini AI fallback:</strong> ${esc(aiSyn.error)} — showing the full local rule-based analysis below.
+                </div>
+              `
+              : '';
+
         // 0a. Executive Textual Summary (placed directly before the chart)
         const execSections = Array.isArray(r.executive_summary) ? r.executive_summary : [];
         const executiveSummaryHtml = execSections.length
@@ -1987,6 +2210,8 @@
         const caveatsList = (r.caveats_and_nuance || []).map((c) => `<li>${esc(c)}</li>`).join('');
 
         resultsEl.innerHTML = `
+          ${aiSynthesisHtml}
+
           ${executiveSummaryHtml}
 
           ${timelineSectionHtml}
@@ -2184,6 +2409,7 @@
               google_links: googleLinks,
               pasted_notes: pastedNotes,
               save_local_report: saveReportToggle.checked,
+              ...getAiRequestOptions(),
             }),
           });
           const data = await parseApiJson(res, '/api/analyze');
@@ -2205,6 +2431,7 @@
       });
 
       restoreSavedFolderPrefs();
+      initAiControls();
       loadHealth();
       loadDriveConfig();
     })();

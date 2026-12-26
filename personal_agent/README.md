@@ -12,12 +12,13 @@ personal_agent/
 ├── README.md                  # Setup, usage, and local testing guide
 ├── ARCHITECTURE.md            # Component & privacy-boundary Mermaid diagram
 ├── .gitignore                 # Keeps data/*, .env, and OAuth tokens out of Git
-├── .env.example               # Template for Read-Only Google Drive config (no secrets)
+├── .env.example               # Template for Read-Only Google Drive & optional Gemini AI config (no secrets)
 ├── run_personal_agent.bat     # Windows quick launcher for the local web GUI
 ├── dialogue/                  # Component 1: Interactive dialogue with pALS
 │   ├── SPEC.md
 │   ├── __init__.py
-│   └── knowledge_client.py    # Privacy sanitizer + Central Knowledge bridge / stub
+│   ├── gemini_client.py       # Zero-dependency Gemini REST client (env/UI key, bounded context, cost est.)
+│   └── knowledge_client.py    # Privacy sanitizer + Central Knowledge bridge / stub + optional Gemini AI
 ├── private_data/              # Component 2: Private multi-format data investigation
 │   ├── SPEC.md
 │   ├── __init__.py
@@ -99,6 +100,28 @@ Open **http://127.0.0.1:8080** in your browser.
 - `--port 8080` — Port number (default: `8080`).
 - `--central-output PATH` — Override path to `central/output/` JSON reports (falls back cleanly to local stub mode if missing).
 - `--central-url URL` — Optional future HTTP base URL for the Central Agent Network knowledge query interface.
+
+## Optional Gemini AI Assistant (Dialogue & Document Synthesis)
+
+`personal_agent/` works out of the box with zero API keys using its deterministic rule-based engine. You can optionally enable **Google Gemini** (`gemini-2.5-flash` by default) for natural multilingual Q&A (with follow-up conversation history) and a **✨ Gemini AI Document Synthesis** card that interprets clinical nuances (such as negations in lab reports) and drafts neurologist discussion questions.
+
+### Getting & Configuring a Gemini API Key
+1. Open **[aistudio.google.com/apikey](https://aistudio.google.com/apikey)** and sign in with your Google account.
+2. Click **Create API key** and attach it to your Google Cloud project (e.g. `ALS-Personal-Agent`, the same project used for Google Drive read-only setup).
+3. *(Recommended for real medical documents)* Enable **Pay-as-you-go** billing in Google AI Studio so Google does not use your API prompts/documents for model training.
+4. Configure the key in one of two ways (never commit keys to Git):
+   - **Local `.env` file (recommended for regular use):** add to the gitignored `personal_agent/.env`:
+     ```env
+     GEMINI_API_KEY=<your_key>
+     GEMINI_MODEL=gemini-2.5-flash
+     GEMINI_MAX_CONTEXT_CHARS=40000
+     ```
+   - **Browser UI (easiest for family members / other users):** open **http://127.0.0.1:8080**, expand **✨ Gemini AI Settings**, paste a key, and click **Save in browser** (stored locally in `localStorage` only).
+
+### Cost Controls & Usage Tracking
+- Prompts are automatically capped (`GEMINI_MAX_CONTEXT_CHARS=40000`, ~10k tokens) with a bounded excerpt budget across documents, keeping typical analyses around a fraction of a cent with `gemini-2.5-flash`.
+- Every AI response and document synthesis displays a live badge with exact token count and estimated USD cost.
+- Official aggregated billing is visible in **Google AI Studio → Usage & Billing** (`https://aistudio.google.com/usage`) and **Google Cloud Console → Billing → Reports** (filtered on project `ALS-Personal-Agent`; Cloud Billing reports may lag a few hours).
 
 ## Privacy & Medical Disclaimer
 - All personal files and saved reports inside `personal_agent/data/` are excluded from Git via `personal_agent/.gitignore`.

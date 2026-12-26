@@ -199,6 +199,15 @@ def make_handler(
                         return
                     include_central = bool(data.get("include_central", True))
                     include_web = bool(data.get("include_web", True))
+                    use_ai = bool(data.get("use_ai", True))
+                    gemini_api_key = str(data.get("gemini_api_key") or "").strip() or None
+                    gemini_model = str(data.get("gemini_model") or "").strip() or None
+                    raw_history = data.get("conversation_history")
+                    conversation_history = (
+                        [h for h in raw_history if isinstance(h, dict)]
+                        if isinstance(raw_history, list)
+                        else None
+                    )
                     local_context = data.get("local_context")
                     if local_context is not None and not isinstance(local_context, dict):
                         local_context = None
@@ -207,6 +216,10 @@ def make_handler(
                         include_central=include_central,
                         include_web=include_web,
                         local_context=local_context,
+                        use_ai=use_ai,
+                        gemini_api_key=gemini_api_key,
+                        gemini_model=gemini_model,
+                        conversation_history=conversation_history,
                     )
                     self._send_json(response.to_dict())
                     return
@@ -264,6 +277,9 @@ def make_handler(
                     pasted_notes = str(data.get("pasted_notes") or "").strip() or None
                     save_local_report = bool(data.get("save_local_report", False))
                     include_subfolders = bool(data.get("include_subfolders", True))
+                    use_ai = bool(data.get("use_ai", True))
+                    gemini_api_key = str(data.get("gemini_api_key") or "").strip() or None
+                    gemini_model = str(data.get("gemini_model") or "").strip() or None
 
                     try:
                         report = doc_analyzer.analyze(
@@ -275,6 +291,9 @@ def make_handler(
                             pasted_notes=pasted_notes,
                             save_local_report=save_local_report,
                             include_subfolders=include_subfolders,
+                            use_ai=use_ai,
+                            gemini_api_key=gemini_api_key,
+                            gemini_model=gemini_model,
                         )
                     except DriveReadOnlyViolationError as exc:
                         self._send_json({"error": str(exc)}, status=HTTPStatus.FORBIDDEN)
@@ -335,6 +354,12 @@ def main(argv: list[str] | None = None) -> int:
     print(" Personal pALS Environment — Local ALS Q&A & Document Analysis UI")
     print(f" URL:         http://{args.host}:{args.port}")
     print(f" Mode:        {status['mode']}")
+    ai_desc = (
+        f"Gemini ({status['ai_model']}) via {status['ai_config_source']}"
+        if status.get("ai_configured")
+        else "Rule-based fallback (set GEMINI_API_KEY in .env or UI)"
+    )
+    print(f" AI Engine:   {ai_desc}")
     print(f" Drive Scope: {READONLY_SCOPE} (strict read-only enforced)")
     print(" Press Ctrl+C to stop.")
     print("=" * 72)

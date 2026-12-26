@@ -11,6 +11,8 @@ from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Any
 
+from dialogue.gemini_client import GeminiClient, GeminiError, truncate_text
+
 DIALOGUE_DIR = Path(__file__).resolve().parent
 PERSONAL_ROOT = DIALOGUE_DIR.parent
 REPO_ROOT = PERSONAL_ROOT.parent
@@ -45,6 +47,10 @@ class QAResponse:
     web_results: list[dict[str, str]] = field(default_factory=list)
     local_context_used: bool = False
     local_context_highlights: list[str] = field(default_factory=list)
+    ai_used: bool = False
+    ai_model: str = ""
+    ai_usage: dict[str, Any] | None = None
+    ai_error: str = ""
 
     def to_dict(self) -> dict[str, Any]:
         payload = asdict(self)
@@ -78,9 +84,11 @@ class CentralKnowledgeClient:
         self,
         central_output_dir: Path = DEFAULT_CENTRAL_OUTPUT_DIR,
         central_api_url: str | None = None,
+        gemini_client: GeminiClient | None = None,
     ) -> None:
         self.central_output_dir = central_output_dir
         self.central_api_url = central_api_url.rstrip("/") if central_api_url else None
+        self.gemini_client = gemini_client or GeminiClient()
 
     def get_status(self) -> dict[str, Any]:
         """Report which central knowledge artifacts or endpoints are currently reachable."""
@@ -103,6 +111,7 @@ class CentralKnowledgeClient:
             "central_api_url": self.central_api_url,
             "central_output_dir": str(self.central_output_dir),
             "local_reports_available": available,
+            **self.gemini_client.get_config().public_status(),
         }
 
     def answer_question(
@@ -111,6 +120,10 @@ class CentralKnowledgeClient:
         include_central: bool = True,
         include_web: bool = True,
         local_context: dict[str, Any] | None = None,
+        use_ai: bool = True,
+        gemini_api_key: str | None = None,
+        gemini_model: str | None = None,
+        conversation_history: list[dict[str, str]] | None = None,
     ) -> QAResponse:
         """Answer a pALS question combining Central Knowledge, live sanitized web lookup, and optional Local Investigation context."""
         sanitized = sanitize_for_central(question)
@@ -171,7 +184,120 @@ class CentralKnowledgeClient:
             if web_note:
                 resp.caveats.insert(0, web_note)
 
+        # 3. Optional Gemini AI synthesis grounded in Central Knowledge, Live Web, and Local Investigation context
+        if use_ai:
+            cfg = self.gemini_client.get_config(
+                api_key_override=gemini_api_key,
+                model_override=gemini_model,
+            )
+            if cfg.configured:
+                try:
+                    ai_result = self._synthesize_with_gemini(
+                        question=question,
+                        resp=resp,
+                        local_context=local_context,
+                        conversation_history=conversation_history,
+                        api_key_override=gemini_api_key,
+                        model_override=gemini_model,
+                    )
+                    resp.answer = ai_result.text
+                    resp.ai_used = True
+                    resp.ai_model = ai_result.usage.model
+                    resp.ai_usage = ai_result.usage.to_dict()
+                except GeminiError as exc:
+                    resp.ai_error = str(exc)
+                    resp.caveats.insert(0, f"Gemini AI fallback active ({exc}); showing rule-based summary.")
+
         return resp
+
+    def _synthesize_with_gemini(
+        self,
+        *,
+        question: str,
+        resp: QAResponse,
+        local_context: dict[str, Any] | None,
+        conversation_history: list[dict[str, str]] | None,
+        api_key_override: str | None,
+        model_override: str | None,
+    ) -> Any:
+        system_instruction = (
+            "You are a careful, empathetic, scientifically rigorous personal ALS research assistant for a person "
+            "living with ALS (pALS) or their family.\n"
+            "Rules:\n"
+            "1. Always reply in the SAME language as the user's question (Dutch if asked in Dutch, English if asked in English).\n"
+            "2. Ground your answer in the provided Central Knowledge, Live Web results, and Local Investigation context.\n"
+            "3. Never fabricate studies, numbers, or claims. If something is unknown or not in the provided context, say so clearly.\n"
+            "4. Strictly distinguish proven clinical evidence from observational cohorts (e.g. ST.A.R./R.O.A.R.) and N=1 reversals. "
+            "Correlation does not imply causation.\n"
+            "5. Never diagnose or prescribe. Frame actionable ideas as clear discussion points or questions for the treating neurologist / ALS care team.\n"
+            "6. Keep the answer well-structured, concise, and easy to read (short paragraphs or bullet points)."
+        )
+
+        context_blocks: list[str] = [f"USER QUESTION:\n{question}"]
+
+        if resp.answer or resp.highlights:
+            central_lines = [f"Baseline summary: {resp.answer}"] if resp.answer else []
+            for h in resp.highlights[:10]:
+                central_lines.append(f"- {h}")
+            context_blocks.append("CENTRAL ALS KNOWLEDGE:\n" + "\n".join(central_lines))
+
+        if local_context and isinstance(local_context, dict):
+            local_lines: list[str] = []
+            if resp.local_context_highlights:
+                local_lines.extend(f"- {h}" for h in resp.local_context_highlights[:8])
+            alsfrs = local_context.get("alsfrs_summary")
+            if isinstance(alsfrs, dict) and alsfrs.get("count"):
+                local_lines.append(
+                    f"- ALSFRS-R summary: {alsfrs.get('count')} scores, from {alsfrs.get('first_date')} "
+                    f"({alsfrs.get('first_score')}) to {alsfrs.get('last_date')} ({alsfrs.get('last_score')}), "
+                    f"increases: {alsfrs.get('increase_count', 0)}"
+                )
+            themes = local_context.get("detected_themes")
+            if isinstance(themes, dict) and themes:
+                theme_str = "; ".join(f"{k}: {', '.join(v[:5])}" for k, v in themes.items() if v)
+                if theme_str:
+                    local_lines.append(f"- Detected document themes: {theme_str}")
+            events = local_context.get("notable_events")
+            if isinstance(events, list) and events:
+                ev_str = "; ".join(
+                    f"{e.get('display_date') or e.get('date') or ''}: {e.get('label') or ''}"
+                    for e in events[:15]
+                    if isinstance(e, dict)
+                )
+                if ev_str:
+                    local_lines.append(f"- Notable timeline events: {ev_str}")
+            docs = local_context.get("documents")
+            if isinstance(docs, list) and docs:
+                doc_lines = []
+                for d in docs[:15]:
+                    if isinstance(d, dict):
+                        name = d.get("name") or "file"
+                        summ = "; ".join(str(x) for x in (d.get("content_summary") or [])[:3])
+                        doc_lines.append(f"  * {name}: {summ}" if summ else f"  * {name}")
+                if doc_lines:
+                    local_lines.append("- Analyzed personal documents:\n" + "\n".join(doc_lines))
+            if local_lines:
+                context_blocks.append(
+                    "PERSONAL LOCAL INVESTIGATION CONTEXT (PRIVATE):\n" + truncate_text("\n".join(local_lines), 14_000)
+                )
+
+        if resp.web_results:
+            web_lines = [
+                f"- [{w.get('origin', 'Web')}] {w.get('title', '')} ({w.get('url', '')}) — {w.get('snippet', '')}"
+                for w in resp.web_results[:8]
+            ]
+            context_blocks.append("LIVE WEB & LITERATURE RESULTS:\n" + "\n".join(web_lines))
+
+        prompt = "\n\n".join(context_blocks)
+        return self.gemini_client.generate(
+            system_instruction=system_instruction,
+            user_prompt=prompt,
+            history=conversation_history,
+            api_key_override=api_key_override,
+            model_override=model_override,
+            temperature=0.25,
+            max_output_tokens=1500,
+        )
 
     @staticmethod
     def _build_web_query(sanitized_question: str) -> str:

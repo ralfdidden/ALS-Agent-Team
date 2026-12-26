@@ -13,11 +13,11 @@ Serves the lightweight, zero-dependency localhost web interface and JSON HTTP AP
   - `GET /` or `/index.html` — Load the localhost dialogue & investigation web GUI.
   - `GET /personal.html` — Load the standalone client-side Personal Timeline & Practical Suggestions web app (also published empty to `docs/personal.html` for GitHub Pages).
   - `GET /api/central-data/<filename>` — Serve public read-only Central JSON snapshots (`correlation_analysis.json`, `practical_suggestions.json`, `promising_treatments.json`, `als_causes.json`) to `personal.html`.
-  - `GET /api/health` — Retrieve server status, active endpoints, supported extensions, Drive scope, and Central hook status.
+  - `GET /api/health` — Retrieve server status, active endpoints, supported extensions, Drive scope, Central hook status, and non-secret Gemini AI status (`ai_configured`, `ai_model`, `ai_config_source` — never exposes the API key).
   - `GET /api/drive/config` — Retrieve non-secret Google Picker configuration (`api_key`, `client_id`, `app_id`, `scope`, `default_folder`).
-  - `POST /api/ask` — JSON `{question, include_central}` for interactive ALS dialogue.
+  - `POST /api/ask` — JSON `{question, include_central, include_web?, local_context?, use_ai?, gemini_api_key?, gemini_model?, conversation_history?}` for interactive ALS dialogue.
   - `POST /api/drive/list` — JSON `{drive_folder, drive_access_token?, include_subfolders}` for read-only Drive folder preview.
-  - `POST /api/analyze` — JSON `{files, folder_path, drive_folder, drive_access_token?, include_subfolders, google_links, pasted_notes, save_local_report}` (25 MB max request cap).
+  - `POST /api/analyze` — JSON `{files, folder_path, drive_folder, drive_access_token?, include_subfolders, google_links, pasted_notes, save_local_report, use_ai?, gemini_api_key?, gemini_model?}` (25 MB max request cap).
 
 ## Outputs
 - **HTML UI (`app/static/index.html`):** Self-contained, responsive two-tab web application:

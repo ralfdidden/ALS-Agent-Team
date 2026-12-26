@@ -6,7 +6,7 @@ Provides a standalone, strictly local, privacy-first personal assistant for a pe
 ## Inputs
 - **User dialogue prompts:** Natural-language ALS questions entered in the local web GUI (`POST /api/ask`).
 - **Private user files & notes:** Uploaded files/folders, local folder paths, strictly read-only Google Drive folder IDs/URLs, individual Google links (metadata only), and pasted personal excerpts (`POST /api/analyze`).
-- **Local configuration (gitignored):** `personal_agent/.env` (optional read-only Google Drive token or Picker client IDs; template at `personal_agent/.env.example`).
+- **Local configuration (gitignored):** `personal_agent/.env` (optional read-only Google Drive token/Picker client IDs and optional `GEMINI_API_KEY` / `GEMINI_MODEL` / `GEMINI_MAX_CONTEXT_CHARS`; secret-free template at `personal_agent/.env.example`). Users may alternatively supply a Gemini API key in-browser via the **✨ Gemini AI Settings** panel (`localStorage`, never committed to Git).
 - **Central knowledge snapshots (read-only):** `central/output/als_causes.json`, `als_reversals.json`, and `correlation_analysis.json` (or an optional `--central-url` HTTP endpoint).
 
 ## Outputs
