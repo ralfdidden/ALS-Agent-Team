@@ -438,8 +438,14 @@ def _extract_pdf(raw: bytes) -> tuple[str, str, str]:
         import pypdf  # type: ignore[import-not-found]
 
         reader = pypdf.PdfReader(io.BytesIO(raw))
-        pages = [page.extract_text() or "" for page in reader.pages]
-        text = _normalize_text(" ".join(pages))
+        page_lines: list[str] = []
+        for page in reader.pages:
+            raw_page = page.extract_text() or ""
+            for ln in raw_page.splitlines():
+                cleaned = _normalize_text(ln)
+                if cleaned:
+                    page_lines.append(cleaned)
+        text = "\n".join(page_lines).strip()
         if text:
             return text, "parsed", f"Extracted text from {len(reader.pages)} PDF page(s) via pypdf."
     except Exception:  # noqa: BLE001
