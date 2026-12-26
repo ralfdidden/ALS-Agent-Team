@@ -1335,6 +1335,23 @@
             const termsHtml = hasOverlap
               ? `<p><strong>Matched terms in your documents:</strong> ${c.matched_terms.map((t) => `<span class="badge badge-teal">${esc(t)}</span>`).join(' ')}</p>`
               : '';
+            const docEvList = Array.isArray(c.document_evidence) ? c.document_evidence : [];
+            const docEvidenceHtml = docEvList.length
+              ? `<div style="margin:0.45rem 0 0.55rem;padding:0.55rem 0.75rem;background:var(--surface-soft);border:1px solid var(--border);border-radius:8px;font-size:0.86rem;">
+                   <strong>Document evidence:</strong>
+                   <ul class="bullet-list" style="margin:0.3rem 0 0 1.1rem;">
+                     ${docEvList
+                       .map((ev) => {
+                         const url = String(ev.url || '').trim();
+                         const docLabel = url
+                           ? `<a href="${esc(url)}" target="_blank" rel="noopener noreferrer"><strong>${esc(ev.name)}</strong> ↗</a>`
+                           : `<strong>${esc(ev.name)}</strong>`;
+                         return `<li>${docLabel}: ${esc(ev.indication || '')}</li>`;
+                       })
+                       .join('')}
+                   </ul>
+                 </div>`
+              : '';
             const scoreBadge = c.central_score != null ? `<span class="badge">Central score ${esc(c.central_score)}</span>` : '';
             return `
               <div class="item-box ${hasOverlap ? 'highlight' : ''}">
@@ -1345,6 +1362,7 @@
                   ${scoreBadge}
                 </h4>
                 ${termsHtml}
+                ${docEvidenceHtml}
                 <p>${esc(c.hypothesis_summary)}</p>
                 <p class="item-caveat">Caveat: ${esc(c.caveat)}</p>
               </div>
@@ -1614,11 +1632,19 @@
             )
             .join('');
 
-          // Collision-free score labels above dots (prioritize first, last, and upward steps)
+          // Collision-free score labels above dots (prioritize first, last, upward steps, and notable drops)
           const labelPriority = pts.map((p, i) => {
-            const stepDelta = i > 0 ? p.numeric_value - pts[i - 1].numeric_value : 0;
+            const stepDelta = i > 0 ? Math.round((p.numeric_value - pts[i - 1].numeric_value) * 10) / 10 : 0;
             const isIncrease = stepDelta > 0;
-            return { i, x: p.x, stepDelta, isIncrease, prio: i === 0 || i === pts.length - 1 ? 3 : isIncrease ? 2 : 1 };
+            const isNotableDrop = stepDelta <= -2;
+            return {
+              i,
+              x: p.x,
+              stepDelta,
+              isIncrease,
+              isNotableDrop,
+              prio: i === 0 || i === pts.length - 1 ? 3 : isIncrease || isNotableDrop ? 2 : 1,
+            };
           });
           const placedLabelXs = [];
           const showValSet = new Set();
@@ -1631,16 +1657,22 @@
 
           const dots = pts
             .map((p, i) => {
-              const stepDelta = i > 0 ? p.numeric_value - pts[i - 1].numeric_value : 0;
+              const stepDelta = i > 0 ? Math.round((p.numeric_value - pts[i - 1].numeric_value) * 10) / 10 : 0;
               const isIncrease = stepDelta > 0;
-              const deltaTag = isIncrease ? ` (+${stepDelta.toFixed(1).replace(/\.0$/, '')} pts)` : '';
+              const isNotableDrop = stepDelta <= -2;
+              const deltaTag = isIncrease
+                ? ` (+${String(stepDelta).replace(/\.0$/, '')} pts · Increase)`
+                : isNotableDrop
+                  ? ` (${String(stepDelta).replace(/\.0$/, '')} pts · Notable drop)`
+                  : '';
               const showVal = showValSet.has(i);
-              const dotFill = isIncrease ? '#0d9488' : '#6d28d9';
-              const valFill = isIncrease ? '#0f766e' : '#4c1d95';
+              const dotFill = isIncrease ? '#0d9488' : isNotableDrop ? '#dc2626' : '#6d28d9';
+              const valFill = isIncrease ? '#0f766e' : isNotableDrop ? '#b91c1c' : '#4c1d95';
+              const radius = isIncrease || isNotableDrop ? '5.5' : '4.5';
               return (
                 `<g>` +
                 `<title>${esc(p.date)}: ${esc(p.value)}${esc(deltaTag)} (${esc(p.source_file || 'local')})</title>` +
-                `<circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="${isIncrease ? '5.5' : '4.5'}" fill="${dotFill}" stroke="#ffffff" stroke-width="1.5"/>` +
+                `<circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="${radius}" fill="${dotFill}" stroke="#ffffff" stroke-width="1.5"/>` +
                 (showVal
                   ? `<text x="${p.x.toFixed(1)}" y="${(p.y - 9).toFixed(1)}" text-anchor="middle" font-size="10.5" font-weight="700" fill="${valFill}">${esc(p.numeric_value)}</text>`
                   : '') +
@@ -1926,10 +1958,37 @@
               </article>
             `;
 
+        // 0a. Executive Textual Summary (placed directly before the chart)
+        const execSections = Array.isArray(r.executive_summary) ? r.executive_summary : [];
+        const executiveSummaryHtml = execSections.length
+          ? `
+            <article class="result-section result-sources">
+              <div class="card-head">
+                <h3>Executive Investigation Summary</h3>
+                <span class="badge badge-blue">100% Local Synthesis · Hypothesis &amp; Overview</span>
+              </div>
+              <div class="card-body" style="line-height:1.6;">
+                ${execSections
+                  .map(
+                    (sec) => `
+                      <div style="margin-bottom:0.7rem;">
+                        <div style="font-weight:700;font-size:0.9rem;color:var(--ink);margin-bottom:0.15rem;">${esc(sec.heading || '')}</div>
+                        <p style="margin:0;font-size:0.89rem;color:#334155;">${esc(sec.body || '')}</p>
+                      </div>
+                    `
+                  )
+                  .join('')}
+              </div>
+            </article>
+          `
+          : '';
+
         // 4. Nuance & Caveats
         const caveatsList = (r.caveats_and_nuance || []).map((c) => `<li>${esc(c)}</li>`).join('');
 
         resultsEl.innerHTML = `
+          ${executiveSummaryHtml}
+
           ${timelineSectionHtml}
 
           <article class="result-section result-causes">

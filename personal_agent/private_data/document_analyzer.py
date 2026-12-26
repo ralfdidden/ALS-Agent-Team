@@ -84,6 +84,7 @@ class ParsedDocument:
     note: str = ""
     text: str = ""
     content_summary: list[str] = field(default_factory=list)
+    source_url: str = ""
 
     def to_summary_dict(self) -> dict[str, Any]:
         return {
@@ -94,6 +95,7 @@ class ParsedDocument:
             "char_count": self.char_count,
             "note": self.note,
             "content_summary": list(self.content_summary),
+            "source_url": self.source_url,
         }
 
 
@@ -108,6 +110,7 @@ class CauseHypothesisMatch:
     matched_terms: list[str] = field(default_factory=list)
     hypothesis_summary: str = ""
     caveat: str = ""
+    document_evidence: list[dict[str, str]] = field(default_factory=list)
 
 
 @dataclass
@@ -138,6 +141,7 @@ class AnalysisReport:
     file_summary: dict[str, int] = field(default_factory=dict)
     timeline: dict[str, Any] = field(default_factory=dict)
     contextual_suggestions: list[dict[str, Any]] = field(default_factory=list)
+    executive_summary: list[dict[str, str]] = field(default_factory=list)
 
     def to_dict(self) -> dict[str, Any]:
         return asdict(self)
@@ -778,7 +782,7 @@ class PersonalDocumentAnalyzer:
         drive_warnings: list[str] = []
         drive_used = False
 
-        def _ingest_bytes(fname: str, raw: bytes, origin: str, note_prefix: str = "") -> bool:
+        def _ingest_bytes(fname: str, raw: bytes, origin: str, note_prefix: str = "", source_url: str = "") -> bool:
             """Validate, parse, and route one file into `docs` (included) or `skipped` without crashing."""
             ext_label = Path(fname).suffix.lower() or "(no extension)"
             allowed, skip_cat, skip_reason = classify_file(fname, size_bytes=len(raw))
@@ -795,6 +799,8 @@ class PersonalDocumentAnalyzer:
                 return False
             try:
                 parsed_doc = extract_document_bytes(fname, raw, origin=origin)
+                if source_url:
+                    parsed_doc.source_url = source_url
             except Exception as exc:  # noqa: BLE001
                 skipped.append(
                     SkippedFile(
@@ -1029,7 +1035,7 @@ class PersonalDocumentAnalyzer:
                             )
                             continue
 
-                        if _ingest_bytes(rel_name, raw_bytes, origin="local_folder"):
+                        if _ingest_bytes(rel_name, raw_bytes, origin="local_folder", source_url=child.resolve().as_uri()):
                             count += 1
                 if depth_capped and not folder_warning:
                     folder_warning = f"Local subfolder recursion capped at depth {MAX_FOLDER_DEPTH}."
@@ -1058,6 +1064,7 @@ class PersonalDocumentAnalyzer:
                         raw_bytes,
                         origin="google_drive_readonly",
                         note_prefix=prefix,
+                        source_url=fetch_res.file_urls.get(fname, ""),
                     )
             except DriveReadOnlyViolationError:
                 raise
@@ -1146,7 +1153,7 @@ class PersonalDocumentAnalyzer:
             loaded_reports.append("central/output/correlation_analysis.json")
         central_mode = "central_local_hook" if loaded_reports else "local_stub"
 
-        probable_causes = self._build_probable_causes(detected_themes, causes_report)
+        probable_causes = self._build_probable_causes(detected_themes, causes_report, docs)
         slowing_suggestions = self._build_slowing_suggestions(detected_themes, reversals_report, correlations_report)
         sources = self._collect_sources(causes_report, reversals_report, correlations_report)
 
@@ -1202,6 +1209,16 @@ class PersonalDocumentAnalyzer:
         for d in docs:
             d.content_summary = self._summarize_document(d, all_tl_events)
 
+        executive_summary = self._build_executive_summary(
+            docs=docs,
+            skipped=skipped,
+            detected_themes=detected_themes,
+            probable_causes=probable_causes,
+            slowing_suggestions=slowing_suggestions,
+            timeline_payload=timeline_payload,
+            loaded_reports=loaded_reports,
+        )
+
         report = AnalysisReport(
             generated_at=datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S UTC"),
             central_mode=central_mode,
@@ -1218,6 +1235,7 @@ class PersonalDocumentAnalyzer:
             file_summary=file_summary,
             timeline=timeline_payload,
             contextual_suggestions=contextual_suggestions,
+            executive_summary=executive_summary,
         )
 
         # Optionally save a local JSON report ONLY inside gitignored personal_agent/data/analyses/
@@ -1255,10 +1273,60 @@ class PersonalDocumentAnalyzer:
             return "protein"
         return "other"
 
+    @staticmethod
+    def _extract_document_evidence_for_theme(theme: str, docs: list[ParsedDocument]) -> list[dict[str, str]]:
+        """Collect per-document clickable links and short factual indications of what matched a given cause theme."""
+        patterns = SIGNAL_CATALOG.get(theme)
+        if not patterns:
+            return []
+        evidence: list[dict[str, str]] = []
+        for doc in docs:
+            if not doc.text:
+                continue
+            matched_labels: list[str] = []
+            first_match_span: tuple[int, int] | None = None
+            for label, pat in patterns:
+                m = pat.search(doc.text)
+                if m:
+                    matched_labels.append(label)
+                    if first_match_span is None:
+                        first_match_span = m.span()
+            if not matched_labels:
+                continue
+
+            snippet = ""
+            if first_match_span is not None:
+                start, end = first_match_span
+                # Extract the containing line or a compact window around the first match
+                line_start = doc.text.rfind("\n", 0, start)
+                line_end = doc.text.find("\n", end)
+                seg_start = (line_start + 1) if line_start >= 0 else max(0, start - 50)
+                seg_end = line_end if (line_end >= 0 and line_end - seg_start <= 140) else min(len(doc.text), end + 70)
+                if seg_end - seg_start > 140:
+                    seg_start = max(seg_start, start - 40)
+                    seg_end = min(len(doc.text), seg_start + 130)
+                raw_seg = _normalize_text(doc.text[seg_start:seg_end])
+                if raw_seg:
+                    prefix = "…" if seg_start > 0 and doc.text[seg_start - 1] != "\n" else ""
+                    suffix = "…" if seg_end < len(doc.text) and doc.text[seg_end] != "\n" else ""
+                    snippet = f"{prefix}{raw_seg}{suffix}"
+
+            terms_str = ", ".join(matched_labels[:4])
+            indication = f"{terms_str} — “{snippet}”" if snippet else terms_str
+            evidence.append(
+                {
+                    "name": doc.name,
+                    "url": doc.source_url,
+                    "indication": indication,
+                }
+            )
+        return evidence[:8]
+
     def _build_probable_causes(
         self,
         detected_themes: dict[str, list[str]],
         causes_report: dict[str, Any] | None,
+        docs: list[ParsedDocument] | None = None,
     ) -> list[CauseHypothesisMatch]:
         central_causes = causes_report.get("top_causes", []) if causes_report else [
             {
@@ -1304,9 +1372,11 @@ class PersonalDocumentAnalyzer:
         ]
 
         scored: list[tuple[int, float, CauseHypothesisMatch]] = []
+        doc_list = docs or []
         for c in central_causes:
             theme = self._theme_for_cause_name(c.get("name", ""))
             matched_terms = detected_themes.get(theme, [])
+            doc_evidence = self._extract_document_evidence_for_theme(theme, doc_list) if matched_terms else []
             score = c.get("evidence_score")
             if matched_terms:
                 match_level = "Direct document overlap"
@@ -1340,6 +1410,7 @@ class PersonalDocumentAnalyzer:
                         matched_terms=matched_terms,
                         hypothesis_summary=summary,
                         caveat=caveat,
+                        document_evidence=doc_evidence,
                     ),
                 )
             )
@@ -1347,6 +1418,7 @@ class PersonalDocumentAnalyzer:
         # Also surface immune/mimicker differential hypothesis explicitly if detected in user files
         if "immune_mimicker" in detected_themes:
             im_terms = detected_themes["immune_mimicker"]
+            im_evidence = self._extract_document_evidence_for_theme("immune_mimicker", doc_list)
             scored.append(
                 (
                     len(im_terms) + 1,
@@ -1365,6 +1437,7 @@ class PersonalDocumentAnalyzer:
                             "mimickers are key differential checks evaluated in ALS reversal investigations."
                         ),
                         caveat="Only a neurologist using EMG and targeted antibody panels can evaluate mimickers.",
+                        document_evidence=im_evidence,
                     ),
                 )
             )
@@ -1660,3 +1733,246 @@ class PersonalDocumentAnalyzer:
             lines_out.append(f"Parsed {doc.char_count} characters of text (no specific ALS themes or dated entries matched).")
 
         return lines_out[:3]
+
+    @staticmethod
+    def _build_executive_summary(
+        docs: list[ParsedDocument],
+        skipped: list[SkippedFile],
+        detected_themes: dict[str, list[str]],
+        probable_causes: list[CauseHypothesisMatch],
+        slowing_suggestions: list[SlowingSuggestion],
+        timeline_payload: dict[str, Any],
+        loaded_reports: list[str],
+    ) -> list[dict[str, str]]:
+        """Build a structured ~20-30 line executive narrative summarizing all local investigation findings."""
+        sections: list[dict[str, str]] = []
+
+        # 1. Scope & Data Reviewed
+        parsed_docs = [d for d in docs if d.status in ("parsed", "partial")]
+        total_chars = sum(d.char_count for d in parsed_docs)
+        origins = sorted({d.origin for d in docs})
+        origin_names = {
+            "google_drive_readonly": "read-only Google Drive",
+            "local_folder": "local folder",
+            "upload": "uploaded files",
+            "google_link": "Google links",
+            "pasted_note": "pasted notes",
+        }
+        origin_str = ", ".join(origin_names.get(o, o) for o in origins) or "local input"
+        central_str = (
+            f"{len(loaded_reports)} Central Knowledge report(s) ({', '.join(Path(p).name for p in loaded_reports)})"
+            if loaded_reports
+            else "the local Central Knowledge stub baseline"
+        )
+        skip_note = (
+            f" {len(skipped)} additional item(s) (unsupported, temporary, or system files) were skipped cleanly without interrupting the run."
+            if skipped
+            else " No files had to be skipped."
+        )
+        sections.append(
+            {
+                "heading": "1. Scope & Sources Reviewed",
+                "body": (
+                    f"This local investigation analyzed {len(docs)} included input(s) ({len(parsed_docs)} with readable text, "
+                    f"totaling {total_chars:,} extracted characters) sourced from {origin_str}, and cross-referenced them against "
+                    f"{central_str}.{skip_note} All personal document contents remained strictly on your local machine."
+                ),
+            }
+        )
+
+        # 2. ALSFRS-R Trajectory & Timeline Overview
+        alsfrs_pts = [
+            p for p in (timeline_payload.get("alsfrs_points") or [])
+            if isinstance(p.get("numeric_value"), (int, float))
+        ]
+        all_events = timeline_payload.get("events") or []
+        non_alsfrs = [e for e in all_events if e.get("track") != "alsfrs"]
+        period_evs = [e for e in non_alsfrs if e.get("end_date")]
+
+        if len(alsfrs_pts) >= 2:
+            first_p, last_p = alsfrs_pts[0], alsfrs_pts[-1]
+            delta = round(float(last_p["numeric_value"]) - float(first_p["numeric_value"]), 1)
+            increases = []
+            notable_drops = []
+            for idx in range(1, len(alsfrs_pts)):
+                step = round(float(alsfrs_pts[idx]["numeric_value"]) - float(alsfrs_pts[idx - 1]["numeric_value"]), 1)
+                if step > 0:
+                    increases.append((alsfrs_pts[idx]["date"], step))
+                elif step <= -2.0:
+                    notable_drops.append((alsfrs_pts[idx]["date"], step))
+
+            # Estimate monthly slope when dates are valid ISO
+            slope_note = ""
+            try:
+                d0 = date.fromisoformat(str(first_p["date"])[:10])
+                d1 = date.fromisoformat(str(last_p["date"])[:10])
+                months = (d1 - d0).days / 30.4375
+                if months >= 1.0:
+                    slope = delta / months
+                    slope_note = f" (average rate of {slope:+.2f} points/month over {months:.1f} months)"
+            except ValueError:
+                pass
+
+            inc_str = (
+                f" Notably, {len(increases)} upward step(s) occurred ({', '.join(f'{d}: +{v:g}' for d, v in increases[:4])}), "
+                "which is unusual given typical ALS progression and worth reviewing alongside concurrent logs."
+                if increases
+                else " No upward steps were observed between consecutive ALSFRS-R measurements."
+            )
+            drop_str = (
+                f" There were {len(notable_drops)} notable drop(s) of 2 or more points ({', '.join(f'{d}: {v:g}' for d, v in notable_drops[:4])})."
+                if notable_drops
+                else ""
+            )
+            period_str = ""
+            if period_evs:
+                p_list = "; ".join(f"{e.get('label')} ({e.get('display_date') or e.get('date')})" for e in period_evs[:4])
+                period_str = f" Additionally, {len(period_evs)} multi-date period(s) were extracted from your records ({p_list}), shown as horizontal bars under the chart."
+            elif non_alsfrs:
+                period_str = f" In addition, {len(non_alsfrs)} dated event(s), treatment(s), or measurement(s) were placed on the timeline."
+
+            sections.append(
+                {
+                    "heading": "2. Personal ALSFRS-R Trajectory & Timeline",
+                    "body": (
+                        f"Across {len(alsfrs_pts)} dated ALSFRS-R measurements from {first_p['date']} ({first_p['numeric_value']:g}/48) "
+                        f"to {last_p['date']} ({last_p['numeric_value']:g}/48), the net change is {delta:+g} points{slope_note}."
+                        f"{inc_str}{drop_str}{period_str}"
+                    ),
+                }
+            )
+        elif non_alsfrs:
+            sample_ev = "; ".join(
+                f"{e.get('display_date') or e.get('date')}: {e.get('label')}" for e in non_alsfrs[:5]
+            )
+            sections.append(
+                {
+                    "heading": "2. Personal Timeline Overview",
+                    "body": (
+                        f"No multi-point ALSFRS-R trajectory was detected ({len(alsfrs_pts)} score found), "
+                        f"but {len(non_alsfrs)} dated event(s), period(s), treatment(s), or measurement(s) were extracted: {sample_ev}."
+                    ),
+                }
+            )
+        else:
+            sections.append(
+                {
+                    "heading": "2. Personal Timeline Overview",
+                    "body": (
+                        "No dated ALSFRS-R score series or dated clinical events were recognized in the supplied files. "
+                        "Adding a spreadsheet or note with dates and ALSFRS-R scores (0–48) enables automatic trajectory charting."
+                    ),
+                }
+            )
+
+        # 3. Key Patterns & Themes Detected
+        theme_labels = {
+            "genetic": "Genetics",
+            "environmental": "Environmental exposures & toxins",
+            "oxidative": "Oxidative stress & mitochondrial function",
+            "glutamate": "Glutamate / excitotoxicity",
+            "protein": "Protein aggregation (TDP-43)",
+            "immune_mimicker": "Immune / infectious / differential signals",
+            "supplements_lifestyle": "Medications, supplements & lifestyle",
+        }
+        if detected_themes:
+            theme_parts = [
+                f"{theme_labels.get(k, k)} ({', '.join(v[:4])})"
+                for k, v in detected_themes.items()
+                if v
+            ]
+            sections.append(
+                {
+                    "heading": "3. Biological, Environmental & Clinical Signals Detected",
+                    "body": (
+                        f"Text extraction (including structured tables and local PDF OCR where needed) surfaced {len(theme_parts)} "
+                        f"relevant ALS research theme(s) in your files: {'; '.join(theme_parts)}. "
+                        "These signals form the basis for the document-linked pattern comparisons below."
+                    ),
+                }
+            )
+        else:
+            sections.append(
+                {
+                    "heading": "3. Biological, Environmental & Clinical Signals Detected",
+                    "body": (
+                        "No specific ALS domain keywords (genetics, oxidative stress, environmental toxins, medications, or immune markers) "
+                        "matched in the readable text of the supplied documents; the report therefore presents the general Central Knowledge baseline."
+                    ),
+                }
+            )
+
+        # 4. Alignment with Central Cause Hypotheses
+        direct_causes = [c for c in probable_causes if c.matched_terms]
+        baseline_causes = [c for c in probable_causes if not c.matched_terms]
+        if direct_causes:
+            cause_bits = []
+            for c in direct_causes[:3]:
+                doc_names = ", ".join(ev["name"] for ev in c.document_evidence[:2])
+                src_part = f" via {doc_names}" if doc_names else ""
+                cause_bits.append(f"#{c.rank} {c.cause_name} ({', '.join(c.matched_terms[:3])}{src_part})")
+            missing_note = (
+                f" Other major ALS pillars without direct matches in your current folder include: "
+                f"{', '.join(c.cause_name for c in baseline_causes[:2])}."
+                if baseline_causes
+                else ""
+            )
+            sections.append(
+                {
+                    "heading": "4. Pattern Alignment with Central ALS Cause Hypotheses",
+                    "body": (
+                        f"The strongest document-level overlaps with Central ALS research are: {'; '.join(cause_bits)}.{missing_note} "
+                        "Because ~90% of ALS cases are sporadic and multifactorial, overlapping terms represent investigative hypotheses "
+                        "to discuss with a neurologist rather than confirmed individual causes."
+                    ),
+                }
+            )
+        else:
+            sections.append(
+                {
+                    "heading": "4. Pattern Alignment with Central ALS Cause Hypotheses",
+                    "body": (
+                        "None of the top Central ALS cause pillars had direct keyword overlap with the supplied documents. "
+                        "Section 1 below lists the highest-ranked general scientific hypotheses for reference."
+                    ),
+                }
+            )
+
+        # 5. Care-Team Discussion Options & Evidence Safety Checks
+        if slowing_suggestions:
+            top_sugg = [f"{s.title} ({s.evidence_tier})" for s in slowing_suggestions[:3]]
+            refuted = [s.title for s in slowing_suggestions if "refuted" in s.evidence_tier.lower()]
+            refuted_note = (
+                f" Evidence safety check: {refuted[0]} is flagged so unproven or clinically negative protocols are clearly separated from active research."
+                if refuted
+                else ""
+            )
+            sections.append(
+                {
+                    "heading": "5. Care-Team Discussion Options & Safety Checks",
+                    "body": (
+                        f"Key evidence-grounded topics to review with your neurologist or multidisciplinary ALS clinic include: "
+                        f"{'; '.join(top_sugg)}.{refuted_note}"
+                    ),
+                }
+            )
+
+        # 6. Data Gaps, Nuance & Medical Framing
+        unreadable_count = sum(1 for d in docs if d.status in ("unreadable", "metadata_only"))
+        gap_note = (
+            f" Note that {unreadable_count} file(s) yielded metadata only or limited text, so some details may not be captured."
+            if unreadable_count
+            else " All included files yielded readable text for local inspection."
+        )
+        sections.append(
+            {
+                "heading": "6. Nuance, Limitations & Next Steps",
+                "body": (
+                    f"{gap_note.strip()} Pattern overlaps, observational timelines, and N=1 or cohort associations do not prove causation "
+                    "and do not constitute a medical diagnosis or prescription. Use the chart, linked document evidence, and Tab 2 (Interactive ALS Dialogue) "
+                    "to prepare concrete questions for your treating neurologist or ALS care team."
+                ),
+            }
+        )
+
+        return sections

@@ -129,6 +129,7 @@ class DriveFetchResult:
     warnings: list[str]
     folders_scanned: int
     pages_fetched: int
+    file_urls: dict[str, str] = field(default_factory=dict)
 
 
 def validate_scope(raw_scope: str | None) -> str:
@@ -510,6 +511,7 @@ class GoogleDriveReadOnlyClient:
         token = (access_token_override or self.config.access_token).strip()
 
         fetched: list[tuple[str, bytes]] = []
+        file_urls: dict[str, str] = {}
         skipped: list[SkippedFile] = []
         warnings: list[str] = list(listing.warnings)
 
@@ -584,6 +586,7 @@ class GoogleDriveReadOnlyClient:
                     warnings.append(f"Could not cache '{display_name}' locally: {exc}")
 
             fetched.append((out_name, content))
+            file_urls[out_name] = f"https://drive.google.com/file/d/{entry.file_id}/view"
 
         return DriveFetchResult(
             folder_id=folder_id,
@@ -592,6 +595,7 @@ class GoogleDriveReadOnlyClient:
             warnings=warnings,
             folders_scanned=listing.folders_scanned,
             pages_fetched=listing.pages_fetched,
+            file_urls=file_urls,
         )
 
     def fetch_folder_files(
