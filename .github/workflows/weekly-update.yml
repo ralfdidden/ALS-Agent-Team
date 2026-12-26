@@ -2,12 +2,12 @@ name: Weekly ALS Research & Pages Update
 
 on:
   schedule:
-    # Draait standaard elke maandag om 06:00 UTC (07:00 CET / 08:00 CEST).
+    # Draait standaard elke maandag om 04:43 UTC (05:43 CET / 06:43 CEST) — buiten de piek op :00/:30.
     # Cron-formaat (altijd in UTC!): "minuut uur dag-van-maand maand dag-van-week"
     # Voorbeeld om te testen (let op: GitHub cron kan 5-30 min vertraging hebben):
     #   - cron: '25 11 * * *'   # dagelijks om 11:25 UTC (= 12:25 wintertijd / 13:25 zomertijd)
     # Voor direct testen zonder wachten: gebruik de knop "Run workflow" op het tabblad Actions.
-    - cron: '0 6 * * 1'
+    - cron: '43 4 * * 1'
 
   # Hiermee kun je de workflow op elk moment handmatig starten vanuit GitHub -> Actions
   workflow_dispatch:

@@ -87,8 +87,8 @@ Pass `--no-pause` when running non-interactively from a terminal (`run_all.bat -
 - **Daily News (Independent):** `.venv/bin/python central/agents/latest_als_news/main.py` → `central/output/latest_als_news.json`, `.md`, & `news.html` (pass `--html-output docs/news.html` for GitHub Pages)
 
 ### Automated GitHub Pages Updates
-- **Weekly research pipeline ([`.github/workflows/weekly-update.yml`](.github/workflows/weekly-update.yml)):** Runs all 6 stages every Monday at `06:00 UTC` (or manually via *Run workflow*) and updates the 7 research pages in `docs/`.
-- **Daily ALS news monitor ([`.github/workflows/daily-news.yml`](.github/workflows/daily-news.yml)):** Runs daily at `06:30 UTC` (or manually via *Run workflow*) for up to 1 minute and updates only `docs/news.html`.
+- **Weekly research pipeline ([`.github/workflows/weekly-update.yml`](.github/workflows/weekly-update.yml)):** Runs all 6 stages every Monday at `04:43 UTC` (or manually via *Run workflow*) and updates the 7 research pages in `docs/`.
+- **Daily ALS news monitor ([`.github/workflows/daily-news.yml`](.github/workflows/daily-news.yml)):** Runs daily at `05:17 UTC` (or manually via *Run workflow*) for up to 1 minute and updates only `docs/news.html`.
 
 ## 2. Running the Personal pALS Environment (`personal_agent/`)
 

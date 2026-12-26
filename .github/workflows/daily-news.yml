@@ -2,8 +2,8 @@ name: Daily Latest ALS News Update
 
 on:
   schedule:
-    # Draait dagelijks om 06:30 UTC (07:30 CET / 08:30 CEST).
-    - cron: '30 6 * * *'
+    # Draait dagelijks om 05:17 UTC (06:17 CET / 07:17 CEST) — buiten de piek op :00/:30.
+    - cron: '17 5 * * *'
 
   # Hiermee kun je de dagelijkse nieuws-agent op elk moment handmatig testen
   workflow_dispatch:
