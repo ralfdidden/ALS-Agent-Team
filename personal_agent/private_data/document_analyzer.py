@@ -17,6 +17,7 @@ import xml.etree.ElementTree as ET
 import zipfile
 import zlib
 from collections import deque
+from collections.abc import Callable
 from dataclasses import asdict, dataclass, field
 from datetime import date, datetime, timedelta, timezone
 from html.parser import HTMLParser
@@ -812,8 +813,34 @@ class PersonalDocumentAnalyzer:
         use_ai: bool = True,
         gemini_api_key: str | None = None,
         gemini_model: str | None = None,
+        progress_callback: Callable[[dict[str, Any]], None] | None = None,
     ) -> AnalysisReport:
         """Ingest personal files/folder/Drive folder locally and compare against central research knowledge."""
+        def _emit(
+            *,
+            phase: str,
+            message: str,
+            current_document: str = "",
+            completed: int = 0,
+            total: int = 0,
+            percent: int = 0,
+        ) -> None:
+            if progress_callback is not None:
+                try:
+                    progress_callback(
+                        {
+                            "phase": phase,
+                            "message": message,
+                            "current_document": current_document,
+                            "completed": completed,
+                            "total": total,
+                            "percent": max(0, min(100, int(percent))),
+                        }
+                    )
+                except Exception:  # noqa: BLE001
+                    pass
+
+        _emit(phase="starting", message="Starting local document analysis...", percent=2)
         docs: list[ParsedDocument] = []
         skipped: list[SkippedFile] = []
         drive_warnings: list[str] = []
@@ -979,10 +1006,21 @@ class PersonalDocumentAnalyzer:
             return True
 
         # 1. Uploaded files from browser (base64 encoded)
-        for item in uploaded_files or []:
+        upload_candidates = [
+            item for item in (uploaded_files or [])
+            if not is_sidecar_file(str(item.get("name") or "").strip())
+        ]
+        total_uploads = len(upload_candidates)
+        for u_idx, item in enumerate(upload_candidates, start=1):
             fname = str(item.get("name") or "uploaded_file").strip()
-            if is_sidecar_file(fname):
-                continue  # Sidecar `.pals.json` files are applied to sibling documents, never skipped/analyzed standalone
+            _emit(
+                phase="parsing",
+                message=f"Analyzing uploaded document ({u_idx}/{total_uploads})...",
+                current_document=fname,
+                completed=u_idx - 1,
+                total=total_uploads,
+                percent=8 + int(70 * (u_idx - 1) / max(1, total_uploads)),
+            )
             ext_label = Path(fname).suffix.lower() or "(no extension)"
             from_folder = bool(item.get("from_folder", False))
             if not include_subfolders and from_folder:
@@ -1212,6 +1250,14 @@ class PersonalDocumentAnalyzer:
 
                         _, sc_ts, sc_sha, sc_bytes = find_local_sidecar(child)
                         local_ts = str(round(child.stat().st_mtime, 3))
+                        _emit(
+                            phase="parsing",
+                            message=f"Analyzing local document ({count + 1})...",
+                            current_document=rel_name,
+                            completed=count,
+                            total=0,
+                            percent=min(78, 12 + count * 2),
+                        )
                         if _ingest_bytes(
                             rel_name,
                             raw_bytes,
@@ -1241,6 +1287,7 @@ class PersonalDocumentAnalyzer:
                     drive_folder.strip(),
                     access_token_override=drive_access_token,
                     include_subfolders=include_subfolders,
+                    progress_callback=progress_callback,
                 )
                 drive_warnings.extend(fetch_res.warnings)
                 skipped.extend(fetch_res.skipped)
@@ -1252,9 +1299,17 @@ class PersonalDocumentAnalyzer:
                             raw_bytes,
                             hashlib.sha256(raw_bytes).hexdigest()[:16],
                         )
-                for fname, raw_bytes in fetch_res.files:
-                    if is_sidecar_file(fname):
-                        continue
+                drive_docs = [(fname, raw_bytes) for fname, raw_bytes in fetch_res.files if not is_sidecar_file(fname)]
+                total_drive_docs = len(drive_docs)
+                for d_idx, (fname, raw_bytes) in enumerate(drive_docs, start=1):
+                    _emit(
+                        phase="parsing",
+                        message=f"Analyzing document ({d_idx}/{total_drive_docs})...",
+                        current_document=fname,
+                        completed=d_idx - 1,
+                        total=total_drive_docs,
+                        percent=40 + int(40 * (d_idx - 1) / max(1, total_drive_docs)),
+                    )
                     sc_ts, sc_sha, sc_bytes = find_mapped_sidecar(fname, drive_sidecars)
                     drive_sig = hashlib.sha256(raw_bytes).hexdigest()[:20]
                     _ingest_bytes(
@@ -1330,6 +1385,14 @@ class PersonalDocumentAnalyzer:
             )
 
         # Extract signals strictly from parsed local text
+        _emit(
+            phase="signals",
+            message=f"Comparing {len(docs)} document(s) against central ALS knowledge...",
+            current_document="",
+            completed=len(docs),
+            total=len(docs),
+            percent=82,
+        )
         combined_text = "\n".join(d.text for d in docs if d.text)
         detected_themes: dict[str, list[str]] = {}
         for theme, patterns in SIGNAL_CATALOG.items():
@@ -1339,17 +1402,18 @@ class PersonalDocumentAnalyzer:
             # Filter out terms that ONLY appeared in generic lab-brochure background text (e.g. "E.g., cigarette smoke")
             theme_ev = self._extract_document_evidence_for_theme(theme, docs)
             personal_ev = [e for e in theme_ev if e.get("evidence_type") in ("measurement", "qualitative_finding")]
-            if personal_ev:
-                personal_blob = " ".join(
-                    f"{e.get('parameter', '')} {e.get('snippet', '')}" for e in personal_ev
-                )
-                filtered = [
-                    lbl for lbl in matched
-                    if any(pat.search(personal_blob) for l2, pat in patterns if l2 == lbl)
-                ]
-                detected_themes[theme] = filtered or matched
-            else:
-                detected_themes[theme] = matched
+            if not personal_ev:
+                continue
+            personal_blob = " ".join(
+                f"{e.get('parameter', '')} {e.get('snippet', '')}" for e in personal_ev
+            )
+            filtered = [
+                lbl for lbl in matched
+                if any((e.get("matched_label") or "") == lbl for e in personal_ev)
+                or any(pat.search(personal_blob) for l2, pat in patterns if l2 == lbl)
+            ]
+            if filtered:
+                detected_themes[theme] = filtered
 
         # Build privacy-minimized topic query for transparency logging (zero raw document text!)
         theme_names = ", ".join(sorted(detected_themes.keys())) or "general ALS overview"
@@ -1436,12 +1500,33 @@ class PersonalDocumentAnalyzer:
         # Stage 1: DocumentExtractionAgent -> Stage 2: VirtualTimelineAgent -> Stage 3: TimelineEvaluationAgent
         timeline_evaluation: dict[str, Any] = {}
         try:
+            _emit(
+                phase="pipeline_step1",
+                message="Step 1/4: Writing structured per-document extractions...",
+                completed=len(docs),
+                total=len(docs),
+                percent=85,
+            )
             self.extraction_agent.run(
                 docs=docs,
                 signal_catalog=SIGNAL_CATALOG,
                 evidence_extractor=self._extract_document_evidence_for_theme,
             )
+            _emit(
+                phase="pipeline_step2",
+                message="Step 2/4: Building unified virtual timeline...",
+                completed=len(docs),
+                total=len(docs),
+                percent=88,
+            )
             self.timeline_agent.run()
+            _emit(
+                phase="pipeline_step3",
+                message="Step 3/4: Evaluating timeline & temporal correlations...",
+                completed=len(docs),
+                total=len(docs),
+                percent=91,
+            )
             timeline_evaluation, _ = self.evaluation_agent.run()
         except Exception:  # noqa: BLE001
             timeline_evaluation = {}
@@ -1455,6 +1540,13 @@ class PersonalDocumentAnalyzer:
         )
 
         # Stage 4: AISynthesisAgent (optional bounded Gemini synthesis)
+        _emit(
+            phase="ai_synthesis",
+            message="Step 4/4: Generating Gemini AI synthesis..." if use_ai else "Finalizing local analysis report...",
+            completed=len(docs),
+            total=len(docs),
+            percent=94,
+        )
         ai_synthesis = self.ai_synthesis_agent.run(
             docs=docs,
             detected_themes=detected_themes,
@@ -1530,18 +1622,29 @@ class PersonalDocumentAnalyzer:
         r"is\s+een\s+(?:zwaar|giftig|eiwit|gen|stof|enzym|neurotransmitter|belangrijk|veelvoorkomend)|"
         r"kan\s+leiden\s+tot|wordt\s+geassocieerd\s+met|speelt\s+een\s+rol\s+bij|"
         r"in\s+de\s+literatuur|onderzoek\s+toont|wetenschappelijk\s+onderzoek|bijvoorbeeld|"
-        r"referentie\s+uitleg|overzicht\s+van|algemeen\s+geldt|"
+        r"referentie\s+uitleg|overzicht\s+van|algemeen\s+geldt|zijn\s+ware\b|"
         r"general\s+information|background\s+information|overview\b|what\s+is\b|"
         r"is\s+a\s+(?:heavy|toxic|protein|gene|substance|enzyme|neurotransmitter|common)|"
         r"can\s+(?:cause|lead\s+to|reduce)|is\s+associated\s+with|plays\s+a\s+role\s+in|"
         r"in\s+general|for\s+example|studies\s+(?:show|suggest)|literature\s+(?:shows|suggests)|"
-        r"sources?\s+of\s+exposure|another\s+potential|byproduct\s+of|outgassing|"
-        r"in\s+smokers|motor\s+vehicle\s+exhaust|smoking\s+cessation|"
+        r"sources?\s+of\s+exposure|major\s+sources?|common\s+sources?|another\s+potential|potential\s+exposure|"
+        r"byproduct\s+of|outgassing|found\s+in\s+(?:foods?|many|various)|"
+        r"detoxif(?:y|ies|ication)|polymorphisms?\s+can\s+result|"
+        r"polycyclic\s+aromatic|charbroiled\s+(?:foods?|meats?)|inhibitors\s+substrates|substrates\s+inducers|"
+        r"also\s+(?:high|present)\s+in\b|burning\s+of\b|other\s+treatments?\s+to\s+reduce|"
+        r"in\s+smokers|female\s+smokers|smokers\s+and\s+in|smokersand|"
+        r"motor\s+vehicle\s+exhaust|car\s+exhaust|diesel\s+exhaust|exhaust\s+fumes|smoking\s+cessation|stop\s+smoking|"
+        r"minimizing\s+risk|minimize\s+exposure|reduce\s+exposure|avoid\s+exposure|is\s+harmful|second[- ]?hand\s+smoke|even\s+occasional|"
         r"food\s+and\s+cigarette\s+smoke|tobacco\s+and\s+cigarettes|cigarette\s+smoke,\s+gasoline"
         r")\b)",
         re.I,
     )
     _GENERIC_SMOKE_ONLY_RE = re.compile(r"^\s*(?:e\.g\.?,?\s*)?(?:cigarette\s+)?smok(?:e|ing)\s*\.?\s*$", re.I)
+    _EXPLICIT_NEGATION_RE = re.compile(
+        r"(?:\b(?:roken|smoking|tobacco|sigaretten|cigarettes?)\s*[:=-]?\s*(?:niet|geen|nee|nooit|no|none|never|negative)\b|"
+        r"\b(?:non[- ]?smoker|never\s+smoked|does\s+not\s+smoke|no\s+smoking|niet[- ]?roker|rookt\s+niet)\b)",
+        re.I,
+    )
 
     _UNIT_PATTERN = (
         r"(?:µg/L|ug/L|mcg/L|µg/g|ug/g|µg/dL|ug/dL|µg/m3|ug/m3|µg/m³|ug/m³|"
@@ -1675,13 +1778,19 @@ class PersonalDocumentAnalyzer:
                             param_name = f"{m.group(0).strip()} {qual_paren.group(1)}"
 
                     # 4. Classify: actual measurement vs qualitative finding vs general background text
+                    surrounding_ctx = _normalize_text(
+                        doc.text[max(0, start - 90) : min(len(doc.text), end + 110)]
+                    )
+                    is_negated = bool(cls._EXPLICIT_NEGATION_RE.search(full_line))
                     is_general_prose = (
-                        bool(cls._GENERAL_BACKGROUND_RE.search(full_line))
+                        is_negated
+                        or bool(cls._GENERAL_BACKGROUND_RE.search(full_line))
+                        or (not measured_val and bool(cls._GENERAL_BACKGROUND_RE.search(surrounding_ctx)))
                         or bool(cls._GENERIC_SMOKE_ONLY_RE.match(full_line))
                         or (len(full_line) > 180 and not measured_val and not m_qual)
                     )
 
-                    if measured_val and not cls._GENERAL_BACKGROUND_RE.search(full_line):
+                    if measured_val and not is_negated and not cls._GENERAL_BACKGROUND_RE.search(full_line):
                         ev_type = "measurement"
                     elif not is_general_prose:
                         ev_type = "qualitative_finding"
@@ -1718,6 +1827,7 @@ class PersonalDocumentAnalyzer:
                         "name": doc.name,
                         "url": doc.source_url,
                         "parameter": param_name,
+                        "matched_label": label,
                         "measured_value": measured_val,
                         "status_or_ref": status_or_ref,
                         "evidence_type": ev_type,
@@ -2151,9 +2261,23 @@ class PersonalDocumentAnalyzer:
         doc_theme_parts: list[str] = []
         for theme, patterns in SIGNAL_CATALOG.items():
             matched = [label for label, pat in patterns if pat.search(doc.text)]
-            if matched:
+            if not matched:
+                continue
+            theme_ev = PersonalDocumentAnalyzer._extract_document_evidence_for_theme(theme, [doc])
+            personal_ev = [e for e in theme_ev if e.get("evidence_type") in ("measurement", "qualitative_finding")]
+            if not personal_ev:
+                continue
+            personal_blob = " ".join(
+                f"{e.get('parameter', '')} {e.get('snippet', '')}" for e in personal_ev
+            )
+            filtered = [
+                lbl for lbl in matched
+                if any((e.get("matched_label") or "") == lbl for e in personal_ev)
+                or any(pat.search(personal_blob) for l2, pat in patterns if l2 == lbl)
+            ]
+            if filtered:
                 nice_theme = theme_labels.get(theme, theme.replace("_", " ").title())
-                doc_theme_parts.append(f"{nice_theme} ({', '.join(matched[:2])})")
+                doc_theme_parts.append(f"{nice_theme} ({', '.join(filtered[:2])})")
             if len(doc_theme_parts) >= 3:
                 break
         if doc_theme_parts and len(lines_out) < 3:

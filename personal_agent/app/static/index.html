@@ -500,6 +500,71 @@
       background: var(--surface-soft);
     }
 
+    .analyze-progress-box {
+      display: none;
+      margin-top: 0.9rem;
+      padding: 0.85rem 1rem;
+      border-radius: 12px;
+      background: var(--violet-soft);
+      border: 1px solid var(--violet-border);
+    }
+    .analyze-progress-box.visible {
+      display: block;
+    }
+    .analyze-progress-box.is-error {
+      background: var(--rose-soft);
+      border-color: var(--rose-border);
+    }
+    .progress-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+      font-size: 0.86rem;
+      font-weight: 600;
+      color: var(--ink);
+      margin-bottom: 0.45rem;
+    }
+    .progress-meta {
+      font-size: 0.8rem;
+      font-weight: 600;
+      color: var(--violet);
+      white-space: nowrap;
+    }
+    .analyze-progress-box.is-error .progress-meta {
+      color: var(--rose);
+    }
+    .progress-track {
+      width: 100%;
+      height: 10px;
+      border-radius: 999px;
+      background: rgba(109, 40, 217, 0.14);
+      overflow: hidden;
+    }
+    .progress-fill {
+      height: 100%;
+      width: 0%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, var(--violet) 0%, var(--teal) 100%);
+      transition: width 0.28s ease;
+    }
+    .analyze-progress-box.is-error .progress-fill {
+      background: var(--rose);
+    }
+    .progress-doc {
+      margin-top: 0.45rem;
+      font-size: 0.8rem;
+      color: var(--ink-secondary);
+      word-break: break-word;
+    }
+    .progress-doc code {
+      font-size: 0.78rem;
+      background: rgba(255, 255, 255, 0.75);
+      padding: 0.1rem 0.35rem;
+      border-radius: 5px;
+      border: 1px solid rgba(109, 40, 217, 0.16);
+    }
+
     footer {
       margin-top: 2rem;
       font-size: 0.8rem;
@@ -738,6 +803,17 @@
               Save local JSON analysis copy in <code>personal_agent/data/analyses/</code> (gitignored)
             </label>
             <button type="submit" class="btn-primary btn-violet" id="analyze-btn">Start Local Investigation</button>
+          </div>
+
+          <div class="analyze-progress-box" id="analyze-progress-box" role="status" aria-live="polite">
+            <div class="progress-header">
+              <span id="analyze-progress-label">Preparing analysis...</span>
+              <span class="progress-meta" id="analyze-progress-meta">0%</span>
+            </div>
+            <div class="progress-track">
+              <div class="progress-fill" id="analyze-progress-fill"></div>
+            </div>
+            <div class="progress-doc" id="analyze-progress-doc" style="display:none;"></div>
           </div>
         </form>
       </section>
@@ -1204,6 +1280,39 @@
       const analyzeForm = document.getElementById('analyze-form');
       const analyzeBtn = document.getElementById('analyze-btn');
       const resultsEl = document.getElementById('analysis-results');
+      const progressBox = document.getElementById('analyze-progress-box');
+      const progressLabel = document.getElementById('analyze-progress-label');
+      const progressMeta = document.getElementById('analyze-progress-meta');
+      const progressFill = document.getElementById('analyze-progress-fill');
+      const progressDoc = document.getElementById('analyze-progress-doc');
+
+      function updateAnalyzeProgress({ percent = 0, message = '', currentDocument = '', elapsedSeconds = null, isError = false } = {}) {
+        if (!progressBox) return;
+        const clamped = Math.max(0, Math.min(100, Math.round(Number(percent) || 0)));
+        progressBox.classList.add('visible');
+        progressBox.classList.toggle('is-error', Boolean(isError));
+        progressLabel.textContent = message || (isError ? 'Analysis failed.' : 'Analyzing...');
+        const elapsedText = typeof elapsedSeconds === 'number' && !Number.isNaN(elapsedSeconds)
+          ? ` · ${elapsedSeconds.toFixed(1)}s`
+          : '';
+        progressMeta.textContent = `${clamped}%${elapsedText}`;
+        progressFill.style.width = `${clamped}%`;
+        if (currentDocument) {
+          progressDoc.style.display = 'block';
+          progressDoc.innerHTML = `Document: <code>${esc(currentDocument)}</code>`;
+        } else {
+          progressDoc.style.display = 'none';
+          progressDoc.innerHTML = '';
+        }
+      }
+
+      function hideAnalyzeProgress() {
+        if (!progressBox) return;
+        progressBox.classList.remove('visible', 'is-error');
+        progressFill.style.width = '0%';
+        progressDoc.style.display = 'none';
+        progressDoc.innerHTML = '';
+      }
 
       // Each entry: { file: File, fromFolder: boolean }
       let queuedFiles = [];
@@ -2322,8 +2431,6 @@
         const caveatsList = (r.caveats_and_nuance || []).map((c) => `<li>${esc(c)}</li>`).join('');
 
         resultsEl.innerHTML = `
-          ${aiSynthesisHtml}
-
           ${executiveSummaryHtml}
 
           ${timelineSectionHtml}
@@ -2413,6 +2520,8 @@
               </div>
             </div>
           </article>
+
+          ${aiSynthesisHtml}
         `;
 
         const toggleRoutineBtn = document.getElementById('toggle-routine-timeline-btn');
@@ -2475,15 +2584,25 @@
         analyzeBtn.disabled = true;
         const analyzingLabel = isAiActive() ? 'Analyzing locally + Gemini AI...' : 'Analyzing locally...';
         analyzeBtn.textContent = analyzingLabel;
+        updateAnalyzeProgress({ percent: 2, message: 'Preparing analysis...' });
+        let lastKnownDoc = '';
         try {
           if (driveFolder && (!sessionDriveToken || Date.now() >= sessionDriveTokenExpiresAt) && driveConfig && driveConfig.picker_configured && !driveConfig.backend_token_configured) {
             analyzeBtn.textContent = 'Authorizing Drive (read-only)...';
+            updateAnalyzeProgress({ percent: 3, message: 'Authorizing Google Drive (read-only)...' });
             await ensureDriveReadonlyToken();
             analyzeBtn.textContent = analyzingLabel;
           }
           const encodedFiles = [];
-          for (const entry of activeQueued) {
+          for (let i = 0; i < activeQueued.length; i += 1) {
+            const entry = activeQueued[i];
             const fname = entry.file.webkitRelativePath || entry.file.name;
+            lastKnownDoc = fname;
+            updateAnalyzeProgress({
+              percent: 3 + Math.round((5 * i) / Math.max(1, activeQueued.length)),
+              message: `Reading local file (${i + 1}/${activeQueued.length})...`,
+              currentDocument: fname,
+            });
             if (!shouldUploadBytes(entry.file)) {
               // Send metadata only so the backend skips & reports it without transferring unsupported/temp payloads
               encodedFiles.push({
@@ -2514,34 +2633,125 @@
             }
           }
 
-          const res = await fetch('/api/analyze', {
+          const payloadBody = JSON.stringify({
+            files: encodedFiles,
+            folder_path: folderPath,
+            drive_folder: driveFolder,
+            drive_access_token: sessionDriveToken || undefined,
+            include_subfolders: includeSubfolders,
+            force_reanalyze: forceReanalyzeToggle ? forceReanalyzeToggle.checked : false,
+            google_links: googleLinks,
+            pasted_notes: pastedNotes,
+            save_local_report: saveReportToggle.checked,
+            ...getAiRequestOptions(),
+          });
+
+          updateAnalyzeProgress({ percent: 5, message: 'Starting background analysis job...' });
+          const startRes = await fetch('/api/analyze/start', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              files: encodedFiles,
-              folder_path: folderPath,
-              drive_folder: driveFolder,
-              drive_access_token: sessionDriveToken || undefined,
-              include_subfolders: includeSubfolders,
-              force_reanalyze: forceReanalyzeToggle ? forceReanalyzeToggle.checked : false,
-              google_links: googleLinks,
-              pasted_notes: pastedNotes,
-              save_local_report: saveReportToggle.checked,
-              ...getAiRequestOptions(),
-            }),
+            body: payloadBody,
           });
-          const data = await parseApiJson(res, '/api/analyze');
-          if (data._nonJsonError) {
-            alert(data._nonJsonError);
-          } else if (!res.ok) {
-            alert(data.error || 'Analysis failed.');
+          const startData = await parseApiJson(startRes, '/api/analyze/start');
+
+          let finalData = null;
+          if (startRes.status === 404) {
+            // Backwards-compatible fallback if an older server without /api/analyze/start is running
+            updateAnalyzeProgress({ percent: 15, message: 'Running analysis...' });
+            const res = await fetch('/api/analyze', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: payloadBody,
+            });
+            const data = await parseApiJson(res, '/api/analyze');
+            if (data._nonJsonError) {
+              throw new Error(data._nonJsonError);
+            }
+            if (!res.ok) {
+              throw new Error(data.error || 'Analysis failed.');
+            }
+            finalData = data;
+          } else if (startData._nonJsonError) {
+            throw new Error(startData._nonJsonError);
+          } else if (!startRes.ok || !startData.job_id) {
+            throw new Error(startData.error || 'Could not start analysis job.');
           } else {
-            lastAnalysisReport = data;
+            const jobId = startData.job_id;
+            let consecutivePollErrors = 0;
+            while (true) {
+              await new Promise((resolve) => setTimeout(resolve, 450));
+              let statusRes;
+              let statusData;
+              try {
+                statusRes = await fetch(`/api/analyze/status/${encodeURIComponent(jobId)}`, {
+                  cache: 'no-store',
+                });
+                statusData = await parseApiJson(statusRes, `/api/analyze/status/${jobId}`);
+                consecutivePollErrors = 0;
+              } catch (pollErr) {
+                consecutivePollErrors += 1;
+                if (consecutivePollErrors >= 6) {
+                  throw pollErr;
+                }
+                updateAnalyzeProgress({
+                  percent: Number(progressFill.style.width.replace('%', '')) || 10,
+                  message: `Waiting for local server (retry ${consecutivePollErrors}/5)...`,
+                  currentDocument: lastKnownDoc,
+                });
+                continue;
+              }
+
+              if (statusData._nonJsonError) {
+                throw new Error(statusData._nonJsonError);
+              }
+              if (!statusRes.ok) {
+                throw new Error(statusData.error || 'Could not check analysis status.');
+              }
+
+              if (statusData.current_document) {
+                lastKnownDoc = statusData.current_document;
+              }
+              updateAnalyzeProgress({
+                percent: statusData.percent,
+                message: statusData.message || 'Analyzing...',
+                currentDocument: statusData.current_document || '',
+                elapsedSeconds: statusData.elapsed_seconds,
+              });
+
+              if (statusData.status === 'done') {
+                finalData = statusData.result;
+                break;
+              }
+              if (statusData.status === 'error') {
+                throw new Error(statusData.error || 'Analysis failed.');
+              }
+            }
+          }
+
+          if (finalData) {
+            updateAnalyzeProgress({
+              percent: 100,
+              message: 'Analysis complete.',
+              currentDocument: '',
+            });
+            lastAnalysisReport = finalData;
             updateLocalContextStatus();
-            renderAnalysisReport(data);
+            renderAnalysisReport(finalData);
+            setTimeout(() => {
+              if (!analyzeBtn.disabled) {
+                hideAnalyzeProgress();
+              }
+            }, 3500);
           }
         } catch (err) {
-          alert('Could not run local document analysis: ' + err);
+          const docNote = lastKnownDoc ? ` (last document: ${lastKnownDoc})` : '';
+          updateAnalyzeProgress({
+            percent: Number(progressFill.style.width.replace('%', '')) || 0,
+            message: `Error: ${err && err.message ? err.message : String(err)}`,
+            currentDocument: lastKnownDoc,
+            isError: true,
+          });
+          alert('Could not run local document analysis' + docNote + ': ' + err);
         } finally {
           analyzeBtn.disabled = false;
           analyzeBtn.textContent = 'Start Local Investigation';

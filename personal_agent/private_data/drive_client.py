@@ -498,12 +498,28 @@ class GoogleDriveReadOnlyClient:
         folder_input: str,
         access_token_override: str | None = None,
         include_subfolders: bool = True,
+        progress_callback: Callable[[dict[str, Any]], None] | None = None,
     ) -> DriveFetchResult:
         """Read-only download/export of allowed files from a Google Drive folder, collecting structured skips.
 
         Never writes to Google Drive; optional local cache stays inside gitignored `personal_agent/data/drive_cache/`.
         Per-file read/download errors are caught and reported in `skipped` so one bad file never aborts the batch.
         """
+        def _emit(payload: dict[str, Any]) -> None:
+            if progress_callback is not None:
+                try:
+                    progress_callback(payload)
+                except Exception:  # noqa: BLE001
+                    pass
+
+        _emit({
+            "phase": "drive_list",
+            "message": "Scanning Google Drive folder...",
+            "current_document": "",
+            "completed": 0,
+            "total": 0,
+            "percent": 3,
+        })
         listing = self.list_folder_detailed(
             folder_input,
             access_token_override=access_token_override,
@@ -535,6 +551,9 @@ class GoogleDriveReadOnlyClient:
             cache_subdir = DRIVE_CACHE_DIR / folder_id
             cache_subdir.mkdir(parents=True, exist_ok=True)
 
+        total_supported = sum(1 for e in entries if e.supported)
+        downloaded_idx = 0
+
         for entry in entries:
             display_name = entry.relative_path or entry.name
             ext_label = Path(entry.name).suffix.lower() or entry.mime_type or "(no extension)"
@@ -549,6 +568,16 @@ class GoogleDriveReadOnlyClient:
                     )
                 )
                 continue
+
+            downloaded_idx += 1
+            _emit({
+                "phase": "drive_download",
+                "message": f"Downloading from Google Drive ({downloaded_idx}/{total_supported})...",
+                "current_document": display_name,
+                "completed": downloaded_idx - 1,
+                "total": total_supported,
+                "percent": 5 + int(35 * (downloaded_idx - 1) / max(1, total_supported)),
+            })
 
             if entry.mime_type in GOOGLE_WORKSPACE_EXPORTS:
                 ext, export_mime = GOOGLE_WORKSPACE_EXPORTS[entry.mime_type]

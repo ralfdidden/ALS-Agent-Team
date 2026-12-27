@@ -492,8 +492,19 @@ def run_step1_document_extraction(
                 matched = [label for label, pat in patterns if pat.search(doc_text)]
                 if not matched:
                     continue
-                detected_themes[theme] = matched
                 ev_list = evidence_extractor(theme, [doc])
+                personal_ev = [e for e in ev_list if e.get("evidence_type") in ("measurement", "qualitative_finding")]
+                if personal_ev:
+                    personal_blob = " ".join(
+                        f"{e.get('parameter', '')} {e.get('snippet', '')}" for e in personal_ev
+                    )
+                    filtered = [
+                        lbl for lbl in matched
+                        if any((e.get("matched_label") or "") == lbl for e in personal_ev)
+                        or any(pat.search(personal_blob) for l2, pat in patterns if l2 == lbl)
+                    ]
+                    if filtered:
+                        detected_themes[theme] = filtered
                 for ev in ev_list:
                     etype = ev.get("evidence_type")
                     param = ev.get("parameter") or ""

@@ -6,10 +6,14 @@ from __future__ import annotations
 import argparse
 import json
 import sys
+import threading
+import time
 import urllib.parse
+import uuid
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from typing import Any
 
 APP_DIR = Path(__file__).resolve().parent
 STATIC_DIR = APP_DIR / "static"
@@ -28,11 +32,13 @@ from private_data.drive_client import (  # noqa: E402
     load_drive_config,
 )
 
-MAX_REQUEST_BYTES = 25 * 1024 * 1024  # 25 MB request cap for multi-file uploads
+MAX_REQUEST_BYTES = 100 * 1024 * 1024  # 100 MB request cap for multi-file uploads
 API_ENDPOINTS: tuple[str, ...] = (
     "/api/health",
     "/api/ask",
     "/api/analyze",
+    "/api/analyze/start",
+    "/api/analyze/status/<job_id>",
     "/api/export/timeline.csv",
     "/api/drive/config",
     "/api/drive/list",
@@ -53,6 +59,40 @@ def make_handler(
 
     def _get_drive_client() -> GoogleDriveReadOnlyClient:
         return readonly_drive or GoogleDriveReadOnlyClient(config=load_drive_config())
+
+    analyze_jobs: dict[str, dict[str, Any]] = {}
+    analyze_jobs_lock = threading.Lock()
+
+    def _prune_old_jobs_locked() -> None:
+        finished = [
+            (jid, job.get("finished_at") or job.get("started_at") or 0.0)
+            for jid, job in analyze_jobs.items()
+            if job.get("status") != "running"
+        ]
+        if len(finished) > 8:
+            finished.sort(key=lambda x: x[1])
+            for jid, _ in finished[:-8]:
+                analyze_jobs.pop(jid, None)
+
+    def _extract_analyze_kwargs(data: dict[str, object]) -> dict[str, Any]:
+        files_raw = data.get("files")
+        uploaded_files = files_raw if isinstance(files_raw, list) else []
+        links_raw = data.get("google_links")
+        google_links = links_raw if isinstance(links_raw, list) else []
+        return {
+            "uploaded_files": uploaded_files,
+            "folder_path": str(data.get("folder_path") or "").strip() or None,
+            "drive_folder": str(data.get("drive_folder") or "").strip() or None,
+            "drive_access_token": str(data.get("drive_access_token") or "").strip() or None,
+            "google_links": [str(x) for x in google_links],
+            "pasted_notes": str(data.get("pasted_notes") or "").strip() or None,
+            "save_local_report": bool(data.get("save_local_report", False)),
+            "include_subfolders": bool(data.get("include_subfolders", True)),
+            "force_reanalyze": bool(data.get("force_reanalyze", False)),
+            "use_ai": bool(data.get("use_ai", True)),
+            "gemini_api_key": str(data.get("gemini_api_key") or "").strip() or None,
+            "gemini_model": str(data.get("gemini_model") or "").strip() or None,
+        }
 
     class PersonalAgentHandler(BaseHTTPRequestHandler):
         def log_message(self, format: str, *args: object) -> None:  # noqa: A002
@@ -189,6 +229,36 @@ def make_handler(
                     except DriveReadOnlyViolationError as exc:
                         self._send_json({"error": str(exc)}, status=HTTPStatus.FORBIDDEN)
                     return
+                if path.startswith("/api/analyze/status/"):
+                    job_id = path.split("/api/analyze/status/", 1)[1].strip()
+                    with analyze_jobs_lock:
+                        job = analyze_jobs.get(job_id)
+                        if job is None:
+                            snapshot = None
+                        else:
+                            elapsed = round(
+                                (job.get("finished_at") or time.monotonic()) - float(job.get("started_at") or time.monotonic()),
+                                1,
+                            )
+                            snapshot = {
+                                "job_id": job["job_id"],
+                                "status": job["status"],
+                                "phase": job["phase"],
+                                "message": job["message"],
+                                "current_document": job["current_document"],
+                                "completed": job["completed"],
+                                "total": job["total"],
+                                "percent": job["percent"],
+                                "elapsed_seconds": max(0.0, elapsed),
+                                "error": job["error"],
+                                "status_code": job["status_code"],
+                                "result": job["result"] if job["status"] == "done" else None,
+                            }
+                    if snapshot is None:
+                        self._send_json({"error": f"Analysis job not found: {job_id}"}, status=HTTPStatus.NOT_FOUND)
+                        return
+                    self._send_json(snapshot)
+                    return
                 if self._is_api_path(path):
                     self._send_json(
                         {
@@ -282,40 +352,107 @@ def make_handler(
                     )
                     return
 
+                if path == "/api/analyze/start":
+                    data = self._read_json_body()
+                    if data is None:
+                        return
+                    analyze_kwargs = _extract_analyze_kwargs(data)
+                    job_id = uuid.uuid4().hex[:16]
+                    now = time.monotonic()
+                    with analyze_jobs_lock:
+                        _prune_old_jobs_locked()
+                        analyze_jobs[job_id] = {
+                            "job_id": job_id,
+                            "status": "running",
+                            "phase": "starting",
+                            "message": "Starting local document analysis...",
+                            "current_document": "",
+                            "completed": 0,
+                            "total": 0,
+                            "percent": 1,
+                            "started_at": now,
+                            "finished_at": None,
+                            "error": None,
+                            "status_code": int(HTTPStatus.OK),
+                            "result": None,
+                        }
+
+                    def _on_progress(update: dict[str, Any]) -> None:
+                        with analyze_jobs_lock:
+                            job = analyze_jobs.get(job_id)
+                            if job is None or job["status"] != "running":
+                                return
+                            for key in ("phase", "message", "current_document", "completed", "total", "percent"):
+                                if key in update:
+                                    job[key] = update[key]
+
+                    def _run_job() -> None:
+                        try:
+                            report = doc_analyzer.analyze(
+                                **analyze_kwargs,
+                                progress_callback=_on_progress,
+                            )
+                            report_dict = report.to_dict()
+                            with analyze_jobs_lock:
+                                job = analyze_jobs.get(job_id)
+                                if job is not None:
+                                    job["status"] = "done"
+                                    job["phase"] = "done"
+                                    job["message"] = "Analysis complete."
+                                    job["current_document"] = ""
+                                    job["percent"] = 100
+                                    job["finished_at"] = time.monotonic()
+                                    job["result"] = report_dict
+                        except DriveReadOnlyViolationError as exc:
+                            with analyze_jobs_lock:
+                                job = analyze_jobs.get(job_id)
+                                if job is not None:
+                                    job["status"] = "error"
+                                    job["phase"] = "error"
+                                    job["error"] = str(exc)
+                                    job["status_code"] = int(HTTPStatus.FORBIDDEN)
+                                    job["finished_at"] = time.monotonic()
+                        except ValueError as exc:
+                            with analyze_jobs_lock:
+                                job = analyze_jobs.get(job_id)
+                                if job is not None:
+                                    job["status"] = "error"
+                                    job["phase"] = "error"
+                                    job["error"] = str(exc)
+                                    job["status_code"] = int(HTTPStatus.BAD_REQUEST)
+                                    job["finished_at"] = time.monotonic()
+                        except Exception as exc:  # noqa: BLE001
+                            with analyze_jobs_lock:
+                                job = analyze_jobs.get(job_id)
+                                if job is not None:
+                                    job["status"] = "error"
+                                    job["phase"] = "error"
+                                    job["error"] = f"Analysis error: {exc}"
+                                    job["status_code"] = int(HTTPStatus.INTERNAL_SERVER_ERROR)
+                                    job["finished_at"] = time.monotonic()
+
+                    worker = threading.Thread(target=_run_job, name=f"analyze-{job_id}", daemon=True)
+                    worker.start()
+                    self._send_json(
+                        {
+                            "job_id": job_id,
+                            "status": "running",
+                            "phase": "starting",
+                            "message": "Starting local document analysis...",
+                            "current_document": "",
+                            "percent": 1,
+                        },
+                        status=HTTPStatus.ACCEPTED,
+                    )
+                    return
+
                 if path == "/api/analyze":
                     data = self._read_json_body()
                     if data is None:
                         return
-                    files_raw = data.get("files")
-                    uploaded_files = files_raw if isinstance(files_raw, list) else []
-                    folder_path = str(data.get("folder_path") or "").strip() or None
-                    drive_folder = str(data.get("drive_folder") or "").strip() or None
-                    drive_token = str(data.get("drive_access_token") or "").strip() or None
-                    links_raw = data.get("google_links")
-                    google_links = links_raw if isinstance(links_raw, list) else []
-                    pasted_notes = str(data.get("pasted_notes") or "").strip() or None
-                    save_local_report = bool(data.get("save_local_report", False))
-                    include_subfolders = bool(data.get("include_subfolders", True))
-                    force_reanalyze = bool(data.get("force_reanalyze", False))
-                    use_ai = bool(data.get("use_ai", True))
-                    gemini_api_key = str(data.get("gemini_api_key") or "").strip() or None
-                    gemini_model = str(data.get("gemini_model") or "").strip() or None
-
+                    analyze_kwargs = _extract_analyze_kwargs(data)
                     try:
-                        report = doc_analyzer.analyze(
-                            uploaded_files=uploaded_files,
-                            folder_path=folder_path,
-                            drive_folder=drive_folder,
-                            drive_access_token=drive_token,
-                            google_links=[str(x) for x in google_links],
-                            pasted_notes=pasted_notes,
-                            save_local_report=save_local_report,
-                            include_subfolders=include_subfolders,
-                            force_reanalyze=force_reanalyze,
-                            use_ai=use_ai,
-                            gemini_api_key=gemini_api_key,
-                            gemini_model=gemini_model,
-                        )
+                        report = doc_analyzer.analyze(**analyze_kwargs)
                     except DriveReadOnlyViolationError as exc:
                         self._send_json({"error": str(exc)}, status=HTTPStatus.FORBIDDEN)
                         return
