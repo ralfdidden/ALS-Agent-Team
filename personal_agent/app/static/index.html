@@ -642,11 +642,17 @@
         </p>
 
         <form id="analyze-form">
-          <div class="field-group">
+          <div class="field-group" style="display:grid;gap:0.5rem;">
             <label class="toggle-label" style="background:var(--surface-soft);border:1px solid var(--border);border-radius:10px;padding:0.6rem 0.85rem;width:100%;">
               <input type="checkbox" id="include-subfolders-toggle" checked />
               <span>
                 <strong>Include subfolders</strong> (recursive scan enabled by default for local folders and Google Drive folders, with paginated Drive listing)
+              </span>
+            </label>
+            <label class="toggle-label" style="background:var(--surface-soft);border:1px solid var(--border);border-radius:10px;padding:0.6rem 0.85rem;width:100%;">
+              <input type="checkbox" id="force-reanalyze-toggle" />
+              <span>
+                <strong>Force re-analyze all files</strong> (by default, unchanged files with the same timestamp are reused from local cache to save time)
               </span>
             </label>
           </div>
@@ -1193,6 +1199,7 @@
       const googleLinksInput = document.getElementById('google-links-input');
       const notesInput = document.getElementById('notes-input');
       const includeSubfoldersToggle = document.getElementById('include-subfolders-toggle');
+      const forceReanalyzeToggle = document.getElementById('force-reanalyze-toggle');
       const saveReportToggle = document.getElementById('save-report-toggle');
       const analyzeForm = document.getElementById('analyze-form');
       const analyzeBtn = document.getElementById('analyze-btn');
@@ -1588,9 +1595,9 @@
                   <span class="badge ${hasOverlap ? 'badge-teal' : 'badge-amber'}">${esc(c.match_level)}</span>
                   ${scoreBadge}
                 </h4>
+                <p>${esc(c.hypothesis_summary)}</p>
                 ${termsHtml}
                 ${docEvidenceHtml}
-                <p>${esc(c.hypothesis_summary)}</p>
                 <p class="item-caveat">Caveat: ${esc(c.caveat)}</p>
               </div>
             `;
@@ -2432,6 +2439,7 @@
         if (base.startsWith('~$') || lower.startsWith('.~lock.') || base.startsWith('~WRL') || base.endsWith('~')) return false;
         if (base.startsWith('.') || SYSTEM_CLIENT_NAMES.has(lower)) return false;
         if (parts.slice(0, -1).some((p) => p.startsWith('.') || SYSTEM_CLIENT_NAMES.has(p.toLowerCase()))) return false;
+        if (lower.endsWith('.json')) return file.size <= 512 * 1024;
         const dotIdx = lower.lastIndexOf('.');
         const ext = dotIdx >= 0 ? lower.slice(dotIdx) : '';
         if (!ALLOWED_CLIENT_EXTS.has(ext)) return false;
@@ -2485,6 +2493,7 @@
                 name: fname,
                 from_folder: entry.fromFolder,
                 size_bytes: entry.file.size,
+                last_modified: entry.file.lastModified || 0,
                 content_base64: b64,
               });
             } catch (readErr) {
@@ -2507,6 +2516,7 @@
               drive_folder: driveFolder,
               drive_access_token: sessionDriveToken || undefined,
               include_subfolders: includeSubfolders,
+              force_reanalyze: forceReanalyzeToggle ? forceReanalyzeToggle.checked : false,
               google_links: googleLinks,
               pasted_notes: pastedNotes,
               save_local_report: saveReportToggle.checked,

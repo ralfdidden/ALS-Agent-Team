@@ -9,6 +9,7 @@ with a graceful local stub fallback.
 from __future__ import annotations
 
 import base64
+import hashlib
 import io
 import json
 import re
@@ -48,6 +49,14 @@ from private_data.pipeline import (
     run_step1_document_extraction,
     run_step2_build_virtual_timeline,
     run_step3_evaluate_timeline,
+)
+from private_data.sidecar_and_cache import (
+    FileManifestCache,
+    apply_ignore_quotes,
+    find_local_sidecar,
+    find_mapped_sidecar,
+    is_sidecar_file,
+    parse_sidecar_rules,
 )
 from private_data.timeline_extractor import extract_timeline_and_suggestions
 
@@ -92,6 +101,8 @@ class ParsedDocument:
     text: str = ""
     content_summary: list[str] = field(default_factory=list)
     source_url: str = ""
+    from_cache: bool = False
+    ignored_quotes_applied: list[str] = field(default_factory=list)
 
     def to_summary_dict(self) -> dict[str, Any]:
         return {
@@ -103,6 +114,8 @@ class ParsedDocument:
             "note": self.note,
             "content_summary": list(self.content_summary),
             "source_url": self.source_url,
+            "from_cache": self.from_cache,
+            "ignored_quotes_count": len(self.ignored_quotes_applied),
         }
 
 
@@ -786,6 +799,7 @@ class PersonalDocumentAnalyzer:
         pasted_notes: str | None = None,
         save_local_report: bool = False,
         include_subfolders: bool = True,
+        force_reanalyze: bool = False,
         use_ai: bool = True,
         gemini_api_key: str | None = None,
         gemini_model: str | None = None,
@@ -795,9 +809,37 @@ class PersonalDocumentAnalyzer:
         skipped: list[SkippedFile] = []
         drive_warnings: list[str] = []
         drive_used = False
+        manifest_cache = FileManifestCache()
+        manifest_dirty = False
 
-        def _ingest_bytes(fname: str, raw: bytes, origin: str, note_prefix: str = "", source_url: str = "") -> bool:
-            """Validate, parse, and route one file into `docs` (included) or `skipped` without crashing."""
+        # Pre-collect any uploaded `.pals.json` sidecar files so they apply to sibling uploaded documents
+        uploaded_sidecars: dict[str, tuple[bytes, str]] = {}
+        for item in uploaded_files or []:
+            fname = str(item.get("name") or "").strip()
+            if is_sidecar_file(fname):
+                b64 = str(item.get("content_base64") or "")
+                if b64:
+                    try:
+                        sc_bytes = base64.b64decode(b64, validate=False)
+                        sc_ts = str(item.get("last_modified") or "")
+                        uploaded_sidecars[fname.replace("\\", "/").lower()] = (sc_bytes, sc_ts)
+                    except Exception:  # noqa: BLE001
+                        pass
+
+        def _ingest_bytes(
+            fname: str,
+            raw: bytes,
+            origin: str,
+            note_prefix: str = "",
+            source_url: str = "",
+            cache_key: str = "",
+            file_timestamp: str = "",
+            sidecar_bytes: bytes = b"",
+            sidecar_timestamp: str = "",
+            sidecar_sha256: str = "",
+        ) -> bool:
+            """Validate, check timestamp cache, apply `.pals.json` ignore rules, parse, and route one file."""
+            nonlocal manifest_dirty
             ext_label = Path(fname).suffix.lower() or "(no extension)"
             allowed, skip_cat, skip_reason = classify_file(fname, size_bytes=len(raw))
             if not allowed:
@@ -811,6 +853,34 @@ class PersonalDocumentAnalyzer:
                     )
                 )
                 return False
+
+            # Check persistent timestamp manifest cache before re-parsing/OCR
+            if cache_key and file_timestamp:
+                cached = manifest_cache.lookup(
+                    cache_key=cache_key,
+                    file_timestamp=file_timestamp,
+                    file_size=len(raw),
+                    sidecar_timestamp=sidecar_timestamp,
+                    sidecar_sha256=sidecar_sha256,
+                    force_reanalyze=force_reanalyze,
+                )
+                if cached is not None:
+                    pd_data = cached["parsed_doc"]
+                    parsed_doc = ParsedDocument(
+                        name=str(pd_data.get("name") or fname),
+                        file_format=str(pd_data.get("file_format") or ext_label),
+                        origin=str(pd_data.get("origin") or origin),
+                        status=str(pd_data.get("status") or "parsed"),
+                        char_count=int(pd_data.get("char_count") or 0),
+                        note=str(pd_data.get("note") or "") + " [reused from timestamp cache]",
+                        text=str(pd_data.get("text") or ""),
+                        source_url=source_url or str(pd_data.get("source_url") or ""),
+                        from_cache=True,
+                        ignored_quotes_applied=list(cached.get("ignored_quotes_applied") or []),
+                    )
+                    docs.append(parsed_doc)
+                    return True
+
             try:
                 parsed_doc = extract_document_bytes(fname, raw, origin=origin)
                 if source_url:
@@ -839,14 +909,54 @@ class PersonalDocumentAnalyzer:
                 )
                 return False
 
+            # Apply optional `.pals.json` sidecar `ignore` rules before downstream extraction/AI
+            ignored_applied: list[str] = []
+            if sidecar_bytes:
+                rules = parse_sidecar_rules(sidecar_bytes)
+                if rules.get("ignore"):
+                    cleaned_text, ignored_applied = apply_ignore_quotes(parsed_doc.text, rules["ignore"])
+                    parsed_doc.text = cleaned_text
+                    parsed_doc.char_count = len(cleaned_text)
+                    parsed_doc.ignored_quotes_applied = ignored_applied
+                    if ignored_applied:
+                        note_prefix = f"{note_prefix}[sidecar .json: ignored {len(ignored_applied)} quote(s)] "
+                elif rules.get("error"):
+                    note_prefix = f"{note_prefix}[sidecar .json warning: {rules['error']}] "
+
             if note_prefix:
                 parsed_doc.note = f"{note_prefix}{parsed_doc.note}"
+
+            # Store in persistent manifest cache for future runs
+            if cache_key and file_timestamp:
+                manifest_cache.store(
+                    cache_key=cache_key,
+                    document_name=parsed_doc.name,
+                    file_timestamp=file_timestamp,
+                    file_size=len(raw),
+                    sidecar_timestamp=sidecar_timestamp,
+                    sidecar_sha256=sidecar_sha256,
+                    parsed_doc_dict={
+                        "name": parsed_doc.name,
+                        "file_format": parsed_doc.file_format,
+                        "origin": parsed_doc.origin,
+                        "status": parsed_doc.status,
+                        "char_count": parsed_doc.char_count,
+                        "note": parsed_doc.note,
+                        "text": parsed_doc.text,
+                        "source_url": parsed_doc.source_url,
+                    },
+                    ignored_quotes_applied=ignored_applied,
+                )
+                manifest_dirty = True
+
             docs.append(parsed_doc)
             return True
 
         # 1. Uploaded files from browser (base64 encoded)
         for item in uploaded_files or []:
             fname = str(item.get("name") or "uploaded_file").strip()
+            if is_sidecar_file(fname):
+                continue  # Sidecar `.pals.json` files are applied to sibling documents, never skipped/analyzed standalone
             ext_label = Path(fname).suffix.lower() or "(no extension)"
             from_folder = bool(item.get("from_folder", False))
             if not include_subfolders and from_folder:
@@ -907,7 +1017,18 @@ class PersonalDocumentAnalyzer:
                     )
                 )
                 continue
-            _ingest_bytes(fname, raw, origin="upload")
+            sc_ts, sc_sha, sc_bytes = find_mapped_sidecar(fname, uploaded_sidecars)
+            upload_ts = str(item.get("last_modified") or "")
+            _ingest_bytes(
+                fname,
+                raw,
+                origin="upload",
+                cache_key=f"upload:{fname.replace(chr(92), '/')}",
+                file_timestamp=upload_ts,
+                sidecar_bytes=sc_bytes,
+                sidecar_timestamp=sc_ts,
+                sidecar_sha256=sc_sha,
+            )
 
         # 2. Local folder path scan (strictly local read-only; recursive subfolders on by default)
         folder_warning: str | None = None
@@ -958,7 +1079,19 @@ class PersonalDocumentAnalyzer:
                                 )
                             )
                         else:
-                            _ingest_bytes(target_dir.name, raw_bytes, origin="local_folder")
+                            _, sc_ts, sc_sha, sc_bytes = find_local_sidecar(target_dir)
+                            local_ts = str(round(target_dir.stat().st_mtime, 3))
+                            _ingest_bytes(
+                                target_dir.name,
+                                raw_bytes,
+                                origin="local_folder",
+                                source_url=target_dir.resolve().as_uri(),
+                                cache_key=f"local:{target_dir.resolve()}",
+                                file_timestamp=local_ts,
+                                sidecar_bytes=sc_bytes,
+                                sidecar_timestamp=sc_ts,
+                                sidecar_sha256=sc_sha,
+                            )
             else:
                 count = 0
                 depth_capped = False
@@ -1001,6 +1134,8 @@ class PersonalDocumentAnalyzer:
                             continue
                         if not child.is_file():
                             continue
+                        if is_sidecar_file(child.name):
+                            continue  # Sidecar `.pals.json` files attach automatically to sibling documents
 
                         ext_label = child.suffix.lower() or "(no extension)"
                         try:
@@ -1049,7 +1184,19 @@ class PersonalDocumentAnalyzer:
                             )
                             continue
 
-                        if _ingest_bytes(rel_name, raw_bytes, origin="local_folder", source_url=child.resolve().as_uri()):
+                        _, sc_ts, sc_sha, sc_bytes = find_local_sidecar(child)
+                        local_ts = str(round(child.stat().st_mtime, 3))
+                        if _ingest_bytes(
+                            rel_name,
+                            raw_bytes,
+                            origin="local_folder",
+                            source_url=child.resolve().as_uri(),
+                            cache_key=f"local:{child.resolve()}",
+                            file_timestamp=local_ts,
+                            sidecar_bytes=sc_bytes,
+                            sidecar_timestamp=sc_ts,
+                            sidecar_sha256=sc_sha,
+                        ):
                             count += 1
                 if depth_capped and not folder_warning:
                     folder_warning = f"Local subfolder recursion capped at depth {MAX_FOLDER_DEPTH}."
@@ -1072,13 +1219,29 @@ class PersonalDocumentAnalyzer:
                 drive_warnings.extend(fetch_res.warnings)
                 skipped.extend(fetch_res.skipped)
                 prefix = f"[Google Drive read-only folder {fetch_res.folder_id}] "
+                drive_sidecars: dict[str, tuple[bytes, str]] = {}
                 for fname, raw_bytes in fetch_res.files:
+                    if is_sidecar_file(fname):
+                        drive_sidecars[fname.replace("\\", "/").lower()] = (
+                            raw_bytes,
+                            hashlib.sha256(raw_bytes).hexdigest()[:16],
+                        )
+                for fname, raw_bytes in fetch_res.files:
+                    if is_sidecar_file(fname):
+                        continue
+                    sc_ts, sc_sha, sc_bytes = find_mapped_sidecar(fname, drive_sidecars)
+                    drive_sig = hashlib.sha256(raw_bytes).hexdigest()[:20]
                     _ingest_bytes(
                         fname,
                         raw_bytes,
                         origin="google_drive_readonly",
                         note_prefix=prefix,
                         source_url=fetch_res.file_urls.get(fname, ""),
+                        cache_key=f"drive:{fetch_res.folder_id}/{fname.replace(chr(92), '/')}",
+                        file_timestamp=f"sha256:{drive_sig}",
+                        sidecar_bytes=sc_bytes,
+                        sidecar_timestamp=sc_ts,
+                        sidecar_sha256=sc_sha,
                     )
             except DriveReadOnlyViolationError:
                 raise
@@ -1207,10 +1370,16 @@ class PersonalDocumentAnalyzer:
             caveats.append(str(reversals_report["privacy_and_overlap_note"]))
         caveats.append(MEDICAL_DISCLAIMER)
 
+        if manifest_dirty:
+            manifest_cache.save()
+
+        cached_count = sum(1 for d in docs if d.from_cache)
         file_summary = {
             "included_count": len(docs),
             "skipped_count": len(skipped),
             "total_seen": len(docs) + len(skipped),
+            "cached_count": cached_count,
+            "reanalyzed_count": len(docs) - cached_count,
         }
 
         timeline_bundle = extract_timeline_and_suggestions(

@@ -423,12 +423,15 @@ class GoogleDriveReadOnlyClient:
                 raw_size = item.get("size")
                 size_bytes = int(raw_size) if raw_size is not None and str(raw_size).isdigit() else None
 
-                allowed, skip_category, skip_reason = classify_file(
-                    rel_path,
-                    mime_type=mime,
-                    size_bytes=size_bytes,
-                    max_bytes=MAX_DOWNLOAD_BYTES,
-                )
+                if rel_path.lower().endswith(".json") and (size_bytes is None or size_bytes <= 512 * 1024):
+                    allowed, skip_category, skip_reason = True, None, None
+                else:
+                    allowed, skip_category, skip_reason = classify_file(
+                        rel_path,
+                        mime_type=mime,
+                        size_bytes=size_bytes,
+                        max_bytes=MAX_DOWNLOAD_BYTES,
+                    )
                 export_ext = GOOGLE_WORKSPACE_EXPORTS[mime][0] if (allowed and mime in GOOGLE_WORKSPACE_EXPORTS) else None
 
                 entries.append(

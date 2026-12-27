@@ -277,6 +277,7 @@ def make_handler(
                     pasted_notes = str(data.get("pasted_notes") or "").strip() or None
                     save_local_report = bool(data.get("save_local_report", False))
                     include_subfolders = bool(data.get("include_subfolders", True))
+                    force_reanalyze = bool(data.get("force_reanalyze", False))
                     use_ai = bool(data.get("use_ai", True))
                     gemini_api_key = str(data.get("gemini_api_key") or "").strip() or None
                     gemini_model = str(data.get("gemini_model") or "").strip() or None
@@ -291,6 +292,7 @@ def make_handler(
                             pasted_notes=pasted_notes,
                             save_local_report=save_local_report,
                             include_subfolders=include_subfolders,
+                            force_reanalyze=force_reanalyze,
                             use_ai=use_ai,
                             gemini_api_key=gemini_api_key,
                             gemini_model=gemini_model,

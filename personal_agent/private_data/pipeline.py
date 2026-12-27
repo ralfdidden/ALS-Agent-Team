@@ -262,6 +262,8 @@ def run_step1_document_extraction(
             "origin": getattr(doc, "origin", ""),
             "source_url": getattr(doc, "source_url", ""),
             "status": getattr(doc, "status", ""),
+            "from_cache": bool(getattr(doc, "from_cache", False)),
+            "ignored_quotes_applied": list(getattr(doc, "ignored_quotes_applied", []) or []),
             "dates_found": sorted(dates_found),
             "alsfrs_scores": alsfrs_scores,
             "measurements": measurements,
