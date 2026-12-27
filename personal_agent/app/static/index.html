@@ -565,6 +565,64 @@
       border: 1px solid rgba(109, 40, 217, 0.16);
     }
 
+    .mp-chart-card {
+      margin-top: 1.1rem;
+      padding: 0.9rem 1rem;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      background: var(--surface-soft);
+    }
+    .mp-chart-head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+      margin-bottom: 0.45rem;
+    }
+    .mp-chart-controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.35rem;
+      margin-bottom: 0.65rem;
+    }
+    .mp-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.35rem;
+      padding: 0.22rem 0.55rem;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: #ffffff;
+      font-size: 0.78rem;
+      font-weight: 600;
+      color: var(--ink);
+      cursor: pointer;
+      user-select: none;
+      transition: opacity 0.15s ease, background 0.15s ease, border-color 0.15s ease;
+    }
+    .mp-pill:hover {
+      border-color: var(--violet);
+    }
+    .mp-pill.is-off {
+      opacity: 0.42;
+      background: #f1f5f9;
+      text-decoration: line-through;
+    }
+    .mp-swatch {
+      width: 10px;
+      height: 10px;
+      border-radius: 999px;
+      display: inline-block;
+      flex-shrink: 0;
+    }
+    .mp-hover-readout {
+      margin-top: 0.35rem;
+      min-height: 1.35rem;
+      font-size: 0.8rem;
+      color: var(--ink-secondary);
+    }
+
     footer {
       margin-top: 2rem;
       font-size: 0.8rem;
@@ -2182,6 +2240,27 @@
           }
         }
 
+        // Unpack Stage 3 Virtual Timeline Evaluation FIRST so the unified table & interactive chart
+        // share the complete 3-stage dataset (all measurements, findings, treatments, and ALSFRS-R changes).
+        const tlEval = r.timeline_evaluation || {};
+        const paramEvos = Array.isArray(tlEval.parameter_evolutions) ? tlEval.parameter_evolutions : [];
+        const bgTreatments = Array.isArray(tlEval.background_treatments) ? tlEval.background_treatments : [];
+        const tempCorrs = Array.isArray(tlEval.temporal_correlations) ? tlEval.temporal_correlations : [];
+        const chartSeries = Array.isArray(tlEval.chart_series) ? tlEval.chart_series : [];
+        const evalCounts = tlEval.dated_entry_counts || {};
+        const csvReady = Boolean(tlEval.csv_export_path);
+        const csvBtnHtml = csvReady
+          ? `<a href="/api/export/timeline.csv" download="als_timeline_export.csv" class="btn-secondary" style="text-decoration:none;padding:0.35rem 0.7rem;font-size:0.82rem;font-weight:600;">⬇ Download CSV (Google Sheets)</a>`
+          : '';
+
+        const corrByEndDate = new Map();
+        for (const tc of tempCorrs) {
+          const endD = String(tc.end_date || (tc.period || '').split('→').pop() || '').trim();
+          if (endD) {
+            corrByEndDate.set(endD, tc);
+          }
+        }
+
         let routineCount = 0;
         const timelineRowsHtml = groupedRows
           .map((row, idx) => {
@@ -2204,22 +2283,17 @@
               : '<span style="color:var(--muted);">—</span>';
 
             const eventParts = [];
-            if (isIncrease) {
-              const proximate = findProximateFactorsForDate(row.sortDate);
+            if (isIncrease || isNotableDrop) {
+              const matchedCorr = corrByEndDate.get(row.sortDate);
+              const corrFactors = matchedCorr && Array.isArray(matchedCorr.concurrent_factors) ? matchedCorr.concurrent_factors : [];
+              const proximate = corrFactors.length ? corrFactors : findProximateFactorsForDate(row.sortDate);
               const causeHtml = proximate.length
-                ? `Possible associated factor in data (observational): <strong>${esc(proximate.join('; '))}</strong>`
-                : `Possible cause in data: <em>Unknown (no concurrent event/treatment found in loaded files)</em>`;
-              eventParts.push(
-                `<div style="margin-bottom:0.25rem;"><span class="badge badge-teal">ALSFRS-R Increase (+${esc(String(stepDelta).replace(/\.0$/, ''))} pts)</span> ${causeHtml}</div>`
-              );
-            } else if (isNotableDrop) {
-              const proximate = findProximateFactorsForDate(row.sortDate);
-              const causeHtml = proximate.length
-                ? `Possible associated factor in data (observational): <strong>${esc(proximate.join('; '))}</strong>`
-                : `Possible cause in data: <em>Unknown (no concurrent event/treatment found in loaded files)</em>`;
-              eventParts.push(
-                `<div style="margin-bottom:0.25rem;"><span class="badge badge-amber">Notable ALSFRS-R Drop (${esc(String(stepDelta).replace(/\.0$/, ''))} pts)</span> ${causeHtml}</div>`
-              );
+                ? `Co-occurring in data (observational): <strong>${esc(proximate.join('; '))}</strong>`
+                : `Co-occurring in data: <em>No concurrent new events, treatments, or lab measurements logged</em>`;
+              const stepBadge = isIncrease
+                ? `<span class="badge badge-teal">ALSFRS-R Increase (+${esc(String(stepDelta).replace(/\.0$/, ''))} pts)</span>`
+                : `<span class="badge badge-amber">Notable ALSFRS-R Drop (${esc(String(stepDelta).replace(/\.0$/, ''))} pts)</span>`;
+              eventParts.push(`<div style="margin-bottom:0.25rem;">${stepBadge} ${causeHtml}</div>`);
             }
 
             if (row.notableItems.length > 0) {
@@ -2259,20 +2333,175 @@
                </div>`
             : '';
 
-        const timelineSectionHtml =
-          timeline.has_timeline_data
-            ? `
-              <article class="result-section result-suggestions">
-                <div class="card-head">
-                  <h3>Personal ALSFRS-R Trajectory &amp; Timeline</h3>
-                  <div style="display:flex;flex-wrap:wrap;gap:0.4rem;">
-                    <span class="badge badge-violet">${esc(timelineCounts.alsfrs || 0)} ALSFRS-R</span>
-                    <span class="badge badge-amber">${esc(timelineCounts.events || 0)} Events</span>
-                    <span class="badge badge-teal">${esc(timelineCounts.treatments || 0)} Treatments</span>
-                    <span class="badge badge-blue">${esc(timelineCounts.measurements || 0)} Measurements</span>
+        // Interactive Multi-Parameter Comparison Chart (all lines visible by default, clickable toggle pills)
+        let multiParamChartHtml = '';
+        if (chartSeries.length >= 2) {
+          const MP_COLORS = [
+            '#6d28d9', '#0f766e', '#1d4ed8', '#d97706', '#be123c', '#059669',
+            '#7c3aed', '#0284c7', '#ea580c', '#db2777', '#4f46e5', '#0d9488',
+            '#b45309', '#9333ea', '#2563eb', '#dc2626', '#16a34a', '#64748b',
+          ];
+          const allMs = [];
+          for (const s of chartSeries) {
+            for (const pt of s.points || []) {
+              const ms = Date.parse(pt.date);
+              if (!Number.isNaN(ms)) allMs.push(ms);
+            }
+          }
+          if (allMs.length >= 2) {
+            const minMs = Math.min(...allMs);
+            const maxMs = Math.max(...allMs);
+            const spanMs = Math.max(1, maxMs - minMs);
+            const W = 760;
+            const H = 260;
+            const padL = 44;
+            const padR = 20;
+            const padT = 18;
+            const padB = 34;
+            const plotW = W - padL - padR;
+            const plotH = H - padT - padB;
+            const xOf = (ms) => padL + ((ms - minMs) / spanMs) * plotW;
+            const yOf = (norm) => padT + (1 - norm) * plotH;
+
+            const gridLines = [0, 0.25, 0.5, 0.75, 1]
+              .map((frac) => {
+                const y = yOf(frac).toFixed(1);
+                const lbl = `${Math.round(frac * 100)}%`;
+                return `
+                  <line x1="${padL}" y1="${y}" x2="${W - padR}" y2="${y}" stroke="#e2e8f0" stroke-width="1" stroke-dasharray="${frac === 0 || frac === 1 ? '' : '3,3'}" />
+                  <text x="${padL - 6}" y="${(Number(y) + 3.5).toFixed(1)}" text-anchor="end" font-size="10" fill="#64748b">${lbl}</text>
+                `;
+              })
+              .join('');
+
+            const tickCount = 5;
+            const xTicks = Array.from({ length: tickCount }, (_, ti) => {
+              const frac = ti / (tickCount - 1);
+              const tMs = minMs + frac * spanMs;
+              const dObj = new Date(tMs);
+              const lbl = `${dObj.getUTCFullYear()}-${String(dObj.getUTCMonth() + 1).padStart(2, '0')}`;
+              const x = xOf(tMs).toFixed(1);
+              return `
+                <line x1="${x}" y1="${H - padB}" x2="${x}" y2="${H - padB + 4}" stroke="#94a3b8" stroke-width="1" />
+                <text x="${x}" y="${H - 12}" text-anchor="middle" font-size="10" fill="#64748b">${lbl}</text>
+              `;
+            }).join('');
+
+            const seriesSvgParts = [];
+            const pillsHtmlParts = [];
+
+            chartSeries.forEach((s, sIdx) => {
+              const color = MP_COLORS[sIdx % MP_COLORS.length];
+              const pts = (s.points || []).filter((p) => !Number.isNaN(Date.parse(p.date)));
+              if (pts.length < 2) return;
+              const vals = pts.map((p) => Number(p.numeric_value));
+              const vMin = Math.min(...vals);
+              const vMax = Math.max(...vals);
+              const vSpan = vMax - vMin;
+
+              const coords = pts.map((p) => {
+                const ms = Date.parse(p.date);
+                const norm = vSpan > 1e-9 ? (Number(p.numeric_value) - vMin) / vSpan : 0.5;
+                return {
+                  x: xOf(ms),
+                  y: yOf(norm),
+                  date: p.date,
+                  value: p.value,
+                };
+              });
+
+              const polyPoints = coords.map((c) => `${c.x.toFixed(1)},${c.y.toFixed(1)}`).join(' ');
+              const strokeW = s.is_alsfrs ? '3' : '1.8';
+              const strokeDash = s.is_alsfrs ? '' : '';
+              const circles = coords
+                .map(
+                  (c) => `
+                    <circle
+                      class="mp-point"
+                      cx="${c.x.toFixed(1)}"
+                      cy="${c.y.toFixed(1)}"
+                      r="${s.is_alsfrs ? '3.8' : '3'}"
+                      fill="${color}"
+                      stroke="#ffffff"
+                      stroke-width="1"
+                      data-param="${esc(s.parameter)}"
+                      data-date="${esc(c.date)}"
+                      data-val="${esc(c.value)}"
+                    ><title>${esc(s.parameter)}: ${esc(c.value)} (${esc(c.date)})</title></circle>
+                  `
+                )
+                .join('');
+
+              seriesSvgParts.push(`
+                <g class="mp-series" data-series-idx="${sIdx}">
+                  <polyline fill="none" stroke="${color}" stroke-width="${strokeW}" ${strokeDash} stroke-linejoin="round" stroke-linecap="round" points="${polyPoints}" opacity="${s.is_alsfrs ? '1' : '0.88'}" />
+                  ${circles}
+                </g>
+              `);
+
+              pillsHtmlParts.push(`
+                <button type="button" class="mp-pill" data-series-idx="${sIdx}" aria-pressed="true" title="Toggle ${esc(s.parameter)}">
+                  <span class="mp-swatch" style="background:${color};"></span>
+                  <span>${esc(s.parameter)}</span>
+                </button>
+              `);
+            });
+
+            multiParamChartHtml = `
+              <div class="mp-chart-card" id="multi-param-chart-card">
+                <div class="mp-chart-head">
+                  <div>
+                    <div style="font-weight:700;font-size:0.92rem;color:var(--ink);">Interactive Multi-Parameter Comparison Over Time</div>
+                    <div style="font-size:0.78rem;color:var(--muted);">
+                      Normalized relative scale (0% = parameter min, 100% = parameter max) to compare different units alongside ALSFRS-R. Click pills to toggle lines; hover points for exact values.
+                    </div>
+                  </div>
+                  <div style="display:flex;gap:0.35rem;">
+                    <button type="button" class="btn-secondary" id="mp-show-all-btn" style="padding:0.25rem 0.55rem;font-size:0.78rem;">Show all</button>
+                    <button type="button" class="btn-secondary" id="mp-hide-all-btn" style="padding:0.25rem 0.55rem;font-size:0.78rem;">Hide all</button>
                   </div>
                 </div>
-                <div class="card-body">
+                <div class="mp-chart-controls" id="mp-chart-controls">
+                  ${pillsHtmlParts.join('')}
+                </div>
+                <div style="overflow-x:auto;">
+                  <svg id="mp-chart-svg" viewBox="0 0 ${W} ${H}" style="width:100%;max-width:${W}px;height:auto;display:block;background:#ffffff;border:1px solid var(--border);border-radius:10px;">
+                    ${gridLines}
+                    ${xTicks}
+                    ${seriesSvgParts.join('')}
+                  </svg>
+                </div>
+                <div class="mp-hover-readout" id="mp-hover-readout">
+                  <span style="color:var(--muted);">Hover any point on the chart to inspect exact date &amp; measured value.</span>
+                </div>
+              </div>
+            `;
+          }
+        }
+
+        const badgeAlsfrs = evalCounts.alsfrs || timelineCounts.alsfrs || 0;
+        const badgeMeas = evalCounts.measurements || timelineCounts.measurements || 0;
+        const badgeEvents = evalCounts.events || timelineCounts.events || 0;
+        const badgeTreat = evalCounts.treatments || timelineCounts.treatments || 0;
+
+        const hasUnifiedTimelineData = Boolean(
+          timeline.has_timeline_data || paramEvos.length || bgTreatments.length || tempCorrs.length || chartSeries.length || csvReady
+        );
+
+        const timelineSectionHtml = hasUnifiedTimelineData
+          ? `
+              <article class="result-section result-suggestions">
+                <div class="card-head">
+                  <h3>Personal ALSFRS-R Trajectory, Unified Timeline &amp; Parameter Trends</h3>
+                  <div style="display:flex;flex-wrap:wrap;align-items:center;gap:0.4rem;">
+                    <span class="badge badge-violet">${esc(badgeAlsfrs)} ALSFRS-R</span>
+                    <span class="badge badge-blue">${esc(badgeMeas)} Measurements</span>
+                    <span class="badge badge-teal">${esc(badgeTreat)} Treatments</span>
+                    <span class="badge badge-amber">${esc(badgeEvents)} Events</span>
+                    ${csvBtnHtml}
+                  </div>
+                </div>
+                <div class="card-body" style="line-height:1.58;">
                   ${alsfrsChartHtml}
                   ${
                     timelineRowsHtml
@@ -2280,20 +2509,64 @@
                          <div style="overflow-x:auto;">
                            <table class="doc-table">
                              <thead>
-                               <tr><th>Date / Period</th><th>ALSFRS-R</th><th>Notable Events / Remarks</th><th>Source</th></tr>
+                               <tr><th>Date / Period</th><th>ALSFRS-R</th><th>Co-Occurring Factors &amp; Notable Events (Observational)</th><th>Source</th></tr>
                              </thead>
                              <tbody>${timelineRowsHtml}</tbody>
                            </table>
                          </div>`
                       : ''
                   }
+                  ${multiParamChartHtml}
+                  ${
+                    bgTreatments.length
+                      ? `<div style="margin-top:1rem;">
+                           <div style="font-weight:700;font-size:0.9rem;margin-bottom:0.35rem;">Ongoing / Constant Background Treatments <span style="font-weight:400;font-size:0.8rem;color:var(--muted);">(not repeated on each ALSFRS-R step unless started or stopped)</span></div>
+                           <ul class="bullet-list" style="margin:0 0 0 1.1rem;">
+                             ${bgTreatments
+                               .map((bt) => {
+                                 const span = bt.started
+                                   ? ` <span style="color:var(--muted);font-size:0.84rem;">(${esc(bt.started)} → ${esc(bt.end_date || 'ongoing')})</span>`
+                                   : '';
+                                 return `<li><strong>${esc(bt.label || '')}</strong>${span}</li>`;
+                               })
+                               .join('')}
+                           </ul>
+                         </div>`
+                      : ''
+                  }
+                  ${
+                    paramEvos.length
+                      ? `<div style="margin-top:1rem;">
+                           <div style="font-weight:700;font-size:0.9rem;margin-bottom:0.35rem;">Measured Parameters Over Time</div>
+                           <ul class="bullet-list" style="margin:0 0 0 1.1rem;">
+                             ${paramEvos
+                               .map((p) => {
+                                 const crossBadge = p.cross_study ? ' <span class="badge badge-violet">Across multiple studies</span>' : '';
+                                 const trendBadge =
+                                   p.measurement_count >= 2
+                                     ? ` <span class="badge badge-blue">${esc(p.trend || '')}</span>`
+                                     : '';
+                                 const valRange =
+                                   p.measurement_count >= 2
+                                     ? `${esc(p.first_value)} (${esc(p.first_date)}) → <strong>${esc(p.latest_value)}</strong> (${esc(p.latest_date)})`
+                                     : `<strong>${esc(p.latest_value)}</strong> (${esc(p.latest_date)})`;
+                                 const flagStr = (p.status_flags || []).length
+                                   ? ` <span class="badge badge-amber">${esc(p.status_flags.join(' · '))}</span>`
+                                   : '';
+                                 return `<li><strong>${esc(p.parameter || '')}</strong>: ${valRange}${trendBadge}${crossBadge}${flagStr}</li>`;
+                               })
+                               .join('')}
+                           </ul>
+                         </div>`
+                      : ''
+                  }
                 </div>
               </article>
             `
-            : `
+          : `
               <article class="result-section">
                 <div class="card-head">
-                  <h3>Personal ALSFRS-R Trajectory &amp; Timeline</h3>
+                  <h3>Personal ALSFRS-R Trajectory, Unified Timeline &amp; Parameter Trends</h3>
                   <span class="badge badge-amber">No dated scores detected</span>
                 </div>
                 <div class="card-body">
@@ -2359,96 +2632,6 @@
           `
           : '';
 
-        // 0b. Cross-Study Parameter Evolution & Timeline Co-Occurrences (from 3-stage virtual timeline)
-        const tlEval = r.timeline_evaluation || {};
-        const paramEvos = Array.isArray(tlEval.parameter_evolutions) ? tlEval.parameter_evolutions : [];
-        const bgTreatments = Array.isArray(tlEval.background_treatments) ? tlEval.background_treatments : [];
-        const tempCorrs = Array.isArray(tlEval.temporal_correlations) ? tlEval.temporal_correlations : [];
-        const csvReady = Boolean(tlEval.csv_export_path);
-        const csvBtnHtml = csvReady
-          ? `<a href="/api/export/timeline.csv" download="als_timeline_export.csv" class="btn-secondary" style="text-decoration:none;padding:0.35rem 0.7rem;font-size:0.82rem;font-weight:600;">⬇ Download CSV (Google Sheets)</a>`
-          : '';
-        const timelineEvalHtml =
-          paramEvos.length || bgTreatments.length || tempCorrs.length || csvReady
-            ? `
-              <article class="result-section result-sources">
-                <div class="card-head">
-                  <h3>Combined Timeline Evaluation &amp; Parameter Trends</h3>
-                  <div style="display:flex;flex-wrap:wrap;align-items:center;gap:0.45rem;">
-                    <span class="badge badge-teal">Unified Virtual Timeline · Correlation ≠ Causation</span>
-                    ${csvBtnHtml}
-                  </div>
-                </div>
-                <div class="card-body" style="line-height:1.58;">
-                  ${
-                    paramEvos.length
-                      ? `<div style="margin-bottom:${tempCorrs.length ? '0.85rem' : '0'};">
-                           <div style="font-weight:700;font-size:0.9rem;margin-bottom:0.35rem;">Measured Parameters Over Time</div>
-                           <ul class="bullet-list" style="margin:0 0 0 1.1rem;">
-                             ${paramEvos
-                               .map((p) => {
-                                 const crossBadge = p.cross_study ? ' <span class="badge badge-violet">Across multiple studies</span>' : '';
-                                 const trendBadge =
-                                   p.measurement_count >= 2
-                                     ? ` <span class="badge badge-blue">${esc(p.trend || '')}</span>`
-                                     : '';
-                                 const valRange =
-                                   p.measurement_count >= 2
-                                     ? `${esc(p.first_value)} (${esc(p.first_date)}) → <strong>${esc(p.latest_value)}</strong> (${esc(p.latest_date)})`
-                                     : `<strong>${esc(p.latest_value)}</strong> (${esc(p.latest_date)})`;
-                                 const flagStr = (p.status_flags || []).length
-                                   ? ` <span class="badge badge-amber">${esc(p.status_flags.join(' · '))}</span>`
-                                   : '';
-                                 return `<li><strong>${esc(p.parameter || '')}</strong>: ${valRange}${trendBadge}${crossBadge}${flagStr}</li>`;
-                               })
-                               .join('')}
-                           </ul>
-                         </div>`
-                      : ''
-                  }
-                  ${
-                    bgTreatments.length
-                      ? `<div style="margin-bottom:${tempCorrs.length ? '0.85rem' : '0'};">
-                           <div style="font-weight:700;font-size:0.9rem;margin-bottom:0.35rem;">Ongoing / Constant Background Treatments <span style="font-weight:400;font-size:0.8rem;color:var(--muted);">(not repeated on each ALSFRS-R step unless started or stopped)</span></div>
-                           <ul class="bullet-list" style="margin:0 0 0 1.1rem;">
-                             ${bgTreatments
-                               .map((bt) => {
-                                 const span = bt.started
-                                   ? ` <span style="color:var(--muted);font-size:0.84rem;">(${esc(bt.started)} → ${esc(bt.end_date || 'ongoing')})</span>`
-                                   : '';
-                                 return `<li><strong>${esc(bt.label || '')}</strong>${span}</li>`;
-                               })
-                               .join('')}
-                           </ul>
-                         </div>`
-                      : ''
-                  }
-                  ${
-                    tempCorrs.length
-                      ? `<div>
-                           <div style="font-weight:700;font-size:0.9rem;margin-bottom:0.35rem;">Timeline Co-Occurrences with ALSFRS-R Changes</div>
-                           <ul class="bullet-list" style="margin:0 0 0 1.1rem;">
-                             ${tempCorrs
-                               .map((tc) => {
-                                 const dirBadge =
-                                   tc.direction === 'upward_step'
-                                     ? '<span class="badge badge-teal">Upward step</span>'
-                                     : '<span class="badge badge-amber">Notable decline</span>';
-                                 const factors = (tc.concurrent_factors || []).length
-                                   ? esc(tc.concurrent_factors.join(', '))
-                                   : '<em>no concurrent new events or changes logged</em>';
-                                 return `<li>${dirBadge} <strong>${esc(tc.period || '')}</strong> (ALSFRS-R ${esc(tc.alsfrs_change || '')}): ${factors}</li>`;
-                               })
-                               .join('')}
-                           </ul>
-                         </div>`
-                      : ''
-                  }
-                </div>
-              </article>
-            `
-            : '';
-
         // 4. Nuance & Caveats
         const caveatsList = (r.caveats_and_nuance || []).map((c) => `<li>${esc(c)}</li>`).join('');
 
@@ -2456,8 +2639,6 @@
           ${executiveSummaryHtml}
 
           ${timelineSectionHtml}
-
-          ${timelineEvalHtml}
 
           <article class="result-section result-causes">
             <div class="card-head">
@@ -2559,6 +2740,57 @@
               ? 'Show notable rows only'
               : `Show all ${groupedRows.length} rows (+${routineCount} routine)`;
           });
+        }
+
+        const mpChartCard = document.getElementById('multi-param-chart-card');
+        if (mpChartCard) {
+          const setSeriesVisible = (idx, visible) => {
+            const g = mpChartCard.querySelector(`.mp-series[data-series-idx="${idx}"]`);
+            const pill = mpChartCard.querySelector(`.mp-pill[data-series-idx="${idx}"]`);
+            if (g) g.style.display = visible ? '' : 'none';
+            if (pill) {
+              pill.classList.toggle('is-off', !visible);
+              pill.setAttribute('aria-pressed', visible ? 'true' : 'false');
+            }
+          };
+
+          mpChartCard.querySelectorAll('.mp-pill').forEach((pill) => {
+            pill.addEventListener('click', () => {
+              const idx = pill.getAttribute('data-series-idx');
+              const isCurrentlyOn = pill.getAttribute('aria-pressed') !== 'false';
+              setSeriesVisible(idx, !isCurrentlyOn);
+            });
+          });
+
+          const showAllBtn = document.getElementById('mp-show-all-btn');
+          if (showAllBtn) {
+            showAllBtn.addEventListener('click', () => {
+              mpChartCard.querySelectorAll('.mp-pill').forEach((pill) => {
+                setSeriesVisible(pill.getAttribute('data-series-idx'), true);
+              });
+            });
+          }
+
+          const hideAllBtn = document.getElementById('mp-hide-all-btn');
+          if (hideAllBtn) {
+            hideAllBtn.addEventListener('click', () => {
+              mpChartCard.querySelectorAll('.mp-pill').forEach((pill) => {
+                setSeriesVisible(pill.getAttribute('data-series-idx'), false);
+              });
+            });
+          }
+
+          const readout = document.getElementById('mp-hover-readout');
+          if (readout) {
+            mpChartCard.querySelectorAll('.mp-point').forEach((pt) => {
+              pt.addEventListener('mouseenter', () => {
+                const pName = pt.getAttribute('data-param') || '';
+                const pDate = pt.getAttribute('data-date') || '';
+                const pVal = pt.getAttribute('data-val') || '';
+                readout.innerHTML = `<strong>${esc(pName)}</strong> · ${esc(pDate)}: <strong>${esc(pVal)}</strong>`;
+              });
+            });
+          }
         }
       }
 

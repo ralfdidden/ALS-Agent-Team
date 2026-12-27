@@ -839,8 +839,9 @@ def run_step3_evaluate_timeline(
     entries = virtual_timeline.get("timeline_entries") or []
     series_list = virtual_timeline.get("parameter_series") or []
 
-    # 1. Cross-study & multi-point parameter evolutions
+    # 1. Cross-study & multi-point parameter evolutions + chart series
     parameter_evolutions: list[dict[str, Any]] = []
+    chart_series: list[dict[str, Any]] = []
     for s in series_list:
         pts = s.get("points") or []
         if not pts:
@@ -851,9 +852,10 @@ def run_step3_evaluate_timeline(
             for p in pts
             if p.get("status_or_ref")
         ]
+        param_label = str(s.get("parameter_label") or "")
         parameter_evolutions.append(
             {
-                "parameter": s.get("parameter_label"),
+                "parameter": param_label,
                 "measurement_count": s.get("measurement_count", len(pts)),
                 "cross_study": bool(s.get("cross_study")),
                 "trend": s.get("trend", "single_point"),
@@ -866,6 +868,39 @@ def run_step3_evaluate_timeline(
                 "source_documents": s.get("source_documents") or [],
             }
         )
+
+        # Build clean chronological numeric series for interactive multi-parameter comparison chart
+        by_date: dict[str, dict[str, Any]] = {}
+        for p in pts:
+            d_str = str(p.get("date") or "")
+            num_v = p.get("numeric_value")
+            if _parse_iso_date(d_str) and isinstance(num_v, (int, float)):
+                by_date[d_str] = {
+                    "date": d_str,
+                    "value": str(p.get("value") or num_v),
+                    "numeric_value": round(float(num_v), 4),
+                }
+        if len(by_date) >= 2:
+            clean_pts = [by_date[d] for d in sorted(by_date.keys())]
+            chart_series.append(
+                {
+                    "parameter": param_label,
+                    "is_alsfrs": param_label.strip().upper().startswith("ALSFRS"),
+                    "cross_study": bool(s.get("cross_study")),
+                    "trend": str(s.get("trend") or ""),
+                    "points": clean_pts,
+                }
+            )
+
+    chart_series.sort(
+        key=lambda cs: (
+            0 if cs["is_alsfrs"] else 1,
+            0 if cs["cross_study"] else 1,
+            -len(cs["points"]),
+            cs["parameter"].lower(),
+        )
+    )
+    chart_series = chart_series[:18]
 
     # 2. Separate constant / ongoing background treatments from period-specific changes
     alsfrs_entries = [
@@ -953,6 +988,8 @@ def run_step3_evaluate_timeline(
         temporal_correlations.append(
             {
                 "direction": direction,
+                "start_date": prev_e["date"],
+                "end_date": curr_e["date"],
                 "period": f"{prev_e['date']} → {curr_e['date']}",
                 "alsfrs_change": f"{prev_e['numeric_value']:g} → {curr_e['numeric_value']:g} ({step:+g})",
                 "concurrent_factors": co_items,
@@ -960,15 +997,24 @@ def run_step3_evaluate_timeline(
             }
         )
 
+    dated_entry_counts = {
+        "alsfrs": sum(1 for e in entries if e.get("kind") == "alsfrs"),
+        "measurements": sum(1 for e in entries if e.get("kind") == "measurement"),
+        "events": sum(1 for e in entries if e.get("kind") == "event"),
+        "treatments": sum(1 for e in entries if e.get("kind") == "treatment"),
+    }
+
     evaluation = {
         "schema_version": "1.0",
         "stage": "step3_timeline_evaluation",
         "generated_at": datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S UTC"),
         "parameter_evolutions": parameter_evolutions[:15],
+        "chart_series": chart_series,
+        "dated_entry_counts": dated_entry_counts,
         "multi_point_parameter_count": sum(1 for p in parameter_evolutions if p["measurement_count"] >= 2),
         "cross_study_parameter_count": sum(1 for p in parameter_evolutions if p["cross_study"]),
         "background_treatments": background_treatments[:10],
-        "temporal_correlations": temporal_correlations[:10],
+        "temporal_correlations": temporal_correlations,
     }
 
     out_path = step3_dir / "timeline_evaluation.json"
