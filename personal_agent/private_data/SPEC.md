@@ -18,17 +18,24 @@ Investigates private pALS documents and folders strictly on the user's local mac
   - `file_summary` — Counts of included, skipped, and total seen items.
   - `detected_themes` — Domain signal categories matched in extracted text (`genetic`, `environmental`, `climate_indoor`, `geographic_regional`, `oxidative`, `glutamate`, `protein`, `immune_mimicker`, `supplements_lifestyle`).
   - `timeline` — Conditional chronological timeline (`alsfrs_points`, `treatments`, `measurements`) extracted strictly from dated personal files when available.
+  - `timeline_evaluation` — Stage-3 evaluation of the unified virtual timeline (`parameter_evolutions` tracking repeated measurements across separate studies/documents, and `temporal_correlations` aligning concurrent factors with ALSFRS-R changes).
+  - `executive_summary` — Strictly pALS-focused ALS narrative (course, measurements, timeline correlations, suspected factors, and care-team discussion points) with **no** technical metadata such as character counts, document counts, skipped-file counts, or JSON filenames.
   - `contextual_suggestions` — Context-aware practical pointers (climate/indoor, geographic, medication/supplements, nutrition/weight, sleep/breathing, labs/genetics) matched against `correlation_analysis.json`.
-  - `probable_causes` — Ranked `CauseHypothesisMatch` items comparing document overlap against Central Causes.
+  - `probable_causes` — Ranked `CauseHypothesisMatch` items comparing document overlap against Central Causes. Each `document_evidence` item explicitly separates **actual personal measurements** (`evidence_type: "measurement"`, naming the suspected `parameter` and its `measured_value` with unit/reference flag), **non-quantifiable / qualitative findings** (`evidence_type: "qualitative_finding"`, surfaced without requiring a numeric value), and **general background mentions** (`evidence_type: "general_mention"`, never treated as a patient measurement).
   - `slowing_suggestions` — Care-team `SlowingSuggestion` discussion topics (including explicit warnings on refuted/N=1 protocols).
+  - `ai_synthesis` — Optional bounded Gemini AI document synthesis (respecting the same measurement vs. general-text separation and naming suspected parameters + measured values when quantifiable).
   - `sources`, `anonymized_topic_query`, `loaded_central_reports`, `caveats_and_nuance`, and optional `saved_report_path`.
+- **Inspectable 3-stage local pipeline artifacts (strictly local & gitignored under `personal_agent/data/pipeline/`):**
+  1. `personal_agent/data/pipeline/step1_documents/<nn>_<doc_name>.json` — One JSON per analyzed document for verifying extracted dates, ALSFRS-R scores, quantified measurements, treatments, qualitative findings, and isolated general mentions.
+  2. `personal_agent/data/pipeline/step2_timeline/virtual_timeline.json` — Unified chronological virtual timeline merged from all Stage-1 JSON files, grouping repeated parameters across multiple studies into longitudinal `parameter_series`.
+  3. `personal_agent/data/pipeline/step3_evaluation/timeline_evaluation.json` — Cross-study parameter trends and temporal co-occurrences derived from Stage 2.
 - **Google Drive folder preview (`DriveFolderListing` for `POST /api/drive/list`):** Included vs. skipped file preview before analysis.
 
 ## Responsibilities / Tasks
 1. **Allowlist & skip enforcement (`file_rules.py`):** Allow `.pdf`, `.xlsx`, `.xls`, `.docx`, `.doc`, `.pptx`, `.odt`, `.ods`, `.odp`, `.gdoc`, `.gsheet`, `.gslides`, and native Google Docs/Sheets/Slides MIME types (12 MB per-file cap); automatically skip temp/lock files (`~$...`, `.tmp`, `.bak`), hidden/system files (`.DS_Store`, `Thumbs.db`, `desktop.ini`, dot-folders), unsupported formats, and oversized/unreadable files per item.
 2. **Strict read-only Google Drive access (`drive_client.py`):** Load `.env` config, validate scope (`drive.readonly` only), enforce `GET`-only requests to allowlisted `/drive/v3/files` endpoints, paginate/recurse folders, export Google Workspace docs read-only, and optionally cache inside gitignored `personal_agent/data/drive_cache/`.
 3. **Local multi-format text extraction (`document_analyzer.py`):** Parse `.docx`/`.xlsx`/`.pptx`/`.odt`/`.ods`/`.odp` ZIP/XML, `.pdf` streams (with optional `pypdf` fast path), legacy `.doc`/`.xls` best-effort runs, and `.gdoc`/`.gsheet`/`.gslides` shortcut metadata locally using stdlib.
-4. **Central comparison & report assembly (`PersonalDocumentAnalyzer.analyze`):** Match extracted signals against central JSON snapshots (or local stub baseline) and optionally persist JSON copies exclusively under `personal_agent/data/analyses/`.
+4. **Central comparison, evidence separation & report assembly (`PersonalDocumentAnalyzer.analyze`):** Match extracted signals against central JSON snapshots (or local stub baseline); scan all occurrences per document to distinguish actual quantified measurements (suspected parameter + measured value/unit) and non-quantifiable personal/qualitative findings from general educational/reference text; prioritize measured/qualitative findings over general mentions; optionally synthesize via Gemini AI; and optionally persist JSON copies exclusively under `personal_agent/data/analyses/`.
 
 ## Interfaces / Dependencies
 - **Modules:**

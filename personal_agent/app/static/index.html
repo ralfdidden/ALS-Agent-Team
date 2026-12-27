@@ -538,9 +538,10 @@
           <label style="display:flex;align-items:center;gap:0.45rem;font-size:0.86rem;">
             <span>Model:</span>
             <select id="ai-model-select" style="padding:0.35rem 0.55rem;border:1px solid var(--border);border-radius:8px;background:var(--surface);color:var(--ink);">
-              <option value="gemini-2.5-flash">gemini-2.5-flash (Recommended · fast &amp; low-cost)</option>
-              <option value="gemini-2.5-flash-lite">gemini-2.5-flash-lite (Ultra low-cost)</option>
-              <option value="gemini-2.5-pro">gemini-2.5-pro (Deepest reasoning)</option>
+              <option value="gemini-3.5-flash-lite">gemini-3.5-flash-lite (Recommended · fast &amp; ultra low-cost)</option>
+              <option value="gemini-3.5-flash">gemini-3.5-flash (Stronger reasoning)</option>
+              <option value="gemini-flash-latest">gemini-flash-latest (Auto-updated Flash)</option>
+              <option value="gemini-pro-latest">gemini-pro-latest (Deepest reasoning)</option>
             </select>
           </label>
         </div>
@@ -781,7 +782,7 @@
       const AI_STORAGE_MODEL = 'pals_gemini_model';
       const AI_STORAGE_ENABLED = 'pals_gemini_enabled';
       let serverAiConfigured = false;
-      let serverAiModel = 'gemini-2.5-flash';
+      let serverAiModel = 'gemini-3.5-flash-lite';
       let serverAiSource = 'none';
       const conversationHistory = [];
 
@@ -850,6 +851,12 @@
         };
       }
 
+      function isAiActive() {
+        const enabled = aiEnableToggle ? aiEnableToggle.checked : true;
+        const browserKey = (aiKeyInput ? aiKeyInput.value : '').trim();
+        return enabled && (Boolean(browserKey) || serverAiConfigured);
+      }
+
       function updateAiStatusUi() {
         const enabled = aiEnableToggle ? aiEnableToggle.checked : true;
         const browserKey = (aiKeyInput ? aiKeyInput.value : '').trim();
@@ -872,7 +879,11 @@
       function initAiControls() {
         try {
           const savedKey = localStorage.getItem(AI_STORAGE_KEY) || '';
-          const savedModel = localStorage.getItem(AI_STORAGE_MODEL) || '';
+          let savedModel = localStorage.getItem(AI_STORAGE_MODEL) || '';
+          if (savedModel.startsWith('gemini-2.5-')) {
+            savedModel = 'gemini-3.5-flash-lite';
+            localStorage.setItem(AI_STORAGE_MODEL, savedModel);
+          }
           const savedEnabled = localStorage.getItem(AI_STORAGE_ENABLED);
           if (aiKeyInput && savedKey) aiKeyInput.value = savedKey;
           if (aiModelSelect && savedModel) aiModelSelect.value = savedModel;
@@ -1121,7 +1132,7 @@
         const question = (qText || input.value).trim();
         if (!question) return;
         askBtn.disabled = true;
-        askBtn.textContent = 'Searching Central + Web...';
+        askBtn.textContent = isAiActive() ? 'Asking Gemini AI + Central + Web...' : 'Searching Central + Web...';
         try {
           const payload = {
             question,
@@ -1530,20 +1541,42 @@
               ? `<p><strong>Matched terms in your documents:</strong> ${c.matched_terms.map((t) => `<span class="badge badge-teal">${esc(t)}</span>`).join(' ')}</p>`
               : '';
             const docEvList = Array.isArray(c.document_evidence) ? c.document_evidence : [];
+            const measuredOrQual = docEvList.filter((ev) => ev.evidence_type !== 'general_mention');
+            const generalOnly = docEvList.filter((ev) => ev.evidence_type === 'general_mention');
+            const renderEvidenceRow = (ev) => {
+              const url = String(ev.url || '').trim();
+              const docLabel = url
+                ? `<a href="${esc(url)}" target="_blank" rel="noopener noreferrer"><strong>${esc(ev.name)}</strong> ↗</a>`
+                : `<strong>${esc(ev.name)}</strong>`;
+              const evType = ev.evidence_type || '';
+              const param = ev.parameter || '';
+              const val = ev.measured_value || '';
+              const statusRef = ev.status_or_ref || '';
+              const snippet = ev.snippet || '';
+              if (!param && !evType) {
+                return `<li>${docLabel}: ${esc(ev.indication || '')}</li>`;
+              }
+              const typeBadge =
+                evType === 'measurement'
+                  ? '<span class="badge badge-teal">Measurement</span>'
+                  : evType === 'qualitative_finding'
+                    ? '<span class="badge badge-violet">Qualitative finding</span>'
+                    : '<span class="badge badge-amber">General info only</span>';
+              const valHtml = val
+                ? ` <code style="font-weight:700;background:#ecfdf5;color:#065f46;padding:0.1rem 0.35rem;border-radius:4px;">${esc(val)}</code>`
+                : evType === 'qualitative_finding'
+                  ? ' <span style="font-size:0.8rem;color:var(--muted);">(non-quantifiable)</span>'
+                  : '';
+              const statusHtml = statusRef ? ` <span class="badge">${esc(statusRef)}</span>` : '';
+              const snippetHtml = snippet
+                ? `<div style="font-size:0.81rem;color:var(--muted);margin-top:0.15rem;">“${esc(snippet)}”</div>`
+                : '';
+              return `<li style="margin-bottom:0.35rem;">${typeBadge} <strong>${esc(param)}</strong>${valHtml}${statusHtml} · ${docLabel}${snippetHtml}</li>`;
+            };
             const docEvidenceHtml = docEvList.length
-              ? `<div style="margin:0.45rem 0 0.55rem;padding:0.55rem 0.75rem;background:var(--surface-soft);border:1px solid var(--border);border-radius:8px;font-size:0.86rem;">
-                   <strong>Document evidence:</strong>
-                   <ul class="bullet-list" style="margin:0.3rem 0 0 1.1rem;">
-                     ${docEvList
-                       .map((ev) => {
-                         const url = String(ev.url || '').trim();
-                         const docLabel = url
-                           ? `<a href="${esc(url)}" target="_blank" rel="noopener noreferrer"><strong>${esc(ev.name)}</strong> ↗</a>`
-                           : `<strong>${esc(ev.name)}</strong>`;
-                         return `<li>${docLabel}: ${esc(ev.indication || '')}</li>`;
-                       })
-                       .join('')}
-                   </ul>
+              ? `<div style="margin:0.45rem 0 0.55rem;padding:0.6rem 0.8rem;background:var(--surface-soft);border:1px solid var(--border);border-radius:8px;font-size:0.86rem;">
+                   ${measuredOrQual.length ? `<div><strong>Suspected parameters &amp; personal findings (separated from general text):</strong><ul class="bullet-list" style="margin:0.3rem 0 0 1.1rem;">${measuredOrQual.map(renderEvidenceRow).join('')}</ul></div>` : ''}
+                   ${generalOnly.length ? `<div style="${measuredOrQual.length ? 'margin-top:0.5rem;padding-top:0.45rem;border-top:1px dashed var(--border);' : ''}"><strong>General background text only (no personal measurement detected):</strong><ul class="bullet-list" style="margin:0.3rem 0 0 1.1rem;">${generalOnly.map(renderEvidenceRow).join('')}</ul></div>` : ''}
                  </div>`
               : '';
             const scoreBadge = c.central_score != null ? `<span class="badge">Central score ${esc(c.central_score)}</span>` : '';
@@ -2206,6 +2239,71 @@
           `
           : '';
 
+        // 0b. Cross-Study Parameter Evolution & Timeline Co-Occurrences (from 3-stage virtual timeline)
+        const tlEval = r.timeline_evaluation || {};
+        const paramEvos = Array.isArray(tlEval.parameter_evolutions) ? tlEval.parameter_evolutions : [];
+        const tempCorrs = Array.isArray(tlEval.temporal_correlations) ? tlEval.temporal_correlations : [];
+        const timelineEvalHtml =
+          paramEvos.length || tempCorrs.length
+            ? `
+              <article class="result-section result-sources">
+                <div class="card-head">
+                  <h3>Combined Timeline Evaluation &amp; Parameter Trends</h3>
+                  <span class="badge badge-teal">Unified Virtual Timeline · Correlation ≠ Causation</span>
+                </div>
+                <div class="card-body" style="line-height:1.58;">
+                  ${
+                    paramEvos.length
+                      ? `<div style="margin-bottom:${tempCorrs.length ? '0.85rem' : '0'};">
+                           <div style="font-weight:700;font-size:0.9rem;margin-bottom:0.35rem;">Measured Parameters Over Time</div>
+                           <ul class="bullet-list" style="margin:0 0 0 1.1rem;">
+                             ${paramEvos
+                               .map((p) => {
+                                 const crossBadge = p.cross_study ? ' <span class="badge badge-violet">Across multiple studies</span>' : '';
+                                 const trendBadge =
+                                   p.measurement_count >= 2
+                                     ? ` <span class="badge badge-blue">${esc(p.trend || '')}</span>`
+                                     : '';
+                                 const valRange =
+                                   p.measurement_count >= 2
+                                     ? `${esc(p.first_value)} (${esc(p.first_date)}) → <strong>${esc(p.latest_value)}</strong> (${esc(p.latest_date)})`
+                                     : `<strong>${esc(p.latest_value)}</strong> (${esc(p.latest_date)})`;
+                                 const flagStr = (p.status_flags || []).length
+                                   ? ` <span class="badge badge-amber">${esc(p.status_flags.join(' · '))}</span>`
+                                   : '';
+                                 return `<li><strong>${esc(p.parameter || '')}</strong>: ${valRange}${trendBadge}${crossBadge}${flagStr}</li>`;
+                               })
+                               .join('')}
+                           </ul>
+                         </div>`
+                      : ''
+                  }
+                  ${
+                    tempCorrs.length
+                      ? `<div>
+                           <div style="font-weight:700;font-size:0.9rem;margin-bottom:0.35rem;">Timeline Co-Occurrences with ALSFRS-R Changes</div>
+                           <ul class="bullet-list" style="margin:0 0 0 1.1rem;">
+                             ${tempCorrs
+                               .map((tc) => {
+                                 const dirBadge =
+                                   tc.direction === 'upward_step'
+                                     ? '<span class="badge badge-teal">Upward step</span>'
+                                     : '<span class="badge badge-amber">Notable decline</span>';
+                                 const factors = (tc.concurrent_factors || []).length
+                                   ? esc(tc.concurrent_factors.join(', '))
+                                   : '<em>no concurrent logged factors</em>';
+                                 return `<li>${dirBadge} <strong>${esc(tc.period || '')}</strong> (ALSFRS-R ${esc(tc.alsfrs_change || '')}): ${factors}</li>`;
+                               })
+                               .join('')}
+                           </ul>
+                         </div>`
+                      : ''
+                  }
+                </div>
+              </article>
+            `
+            : '';
+
         // 4. Nuance & Caveats
         const caveatsList = (r.caveats_and_nuance || []).map((c) => `<li>${esc(c)}</li>`).join('');
 
@@ -2215,6 +2313,8 @@
           ${executiveSummaryHtml}
 
           ${timelineSectionHtml}
+
+          ${timelineEvalHtml}
 
           <article class="result-section result-causes">
             <div class="card-head">
@@ -2358,12 +2458,13 @@
 
         saveFolderPrefs();
         analyzeBtn.disabled = true;
-        analyzeBtn.textContent = 'Analyzing locally...';
+        const analyzingLabel = isAiActive() ? 'Analyzing locally + Gemini AI...' : 'Analyzing locally...';
+        analyzeBtn.textContent = analyzingLabel;
         try {
           if (driveFolder && (!sessionDriveToken || Date.now() >= sessionDriveTokenExpiresAt) && driveConfig && driveConfig.picker_configured && !driveConfig.backend_token_configured) {
             analyzeBtn.textContent = 'Authorizing Drive (read-only)...';
             await ensureDriveReadonlyToken();
-            analyzeBtn.textContent = 'Analyzing locally...';
+            analyzeBtn.textContent = analyzingLabel;
           }
           const encodedFiles = [];
           for (const entry of activeQueued) {

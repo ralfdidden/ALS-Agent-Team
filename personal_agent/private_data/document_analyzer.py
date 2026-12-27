@@ -43,6 +43,12 @@ from private_data.file_rules import (
     classify_file,
     is_hidden_or_system_dir,
 )
+from private_data.pipeline import (
+    DEFAULT_PIPELINE_DIR,
+    run_step1_document_extraction,
+    run_step2_build_virtual_timeline,
+    run_step3_evaluate_timeline,
+)
 from private_data.timeline_extractor import extract_timeline_and_suggestions
 
 SUPPORTED_EXTENSIONS: tuple[str, ...] = ALLOWED_EXTENSIONS
@@ -141,6 +147,7 @@ class AnalysisReport:
     skipped_files: list[dict[str, Any]] = field(default_factory=list)
     file_summary: dict[str, int] = field(default_factory=dict)
     timeline: dict[str, Any] = field(default_factory=dict)
+    timeline_evaluation: dict[str, Any] = field(default_factory=dict)
     contextual_suggestions: list[dict[str, Any]] = field(default_factory=list)
     executive_summary: list[dict[str, str]] = field(default_factory=list)
     ai_synthesis: dict[str, Any] | None = None
@@ -1216,14 +1223,27 @@ class PersonalDocumentAnalyzer:
         for d in docs:
             d.content_summary = self._summarize_document(d, all_tl_events)
 
+        # 3-Stage Local Pipeline (strictly local & gitignored under personal_agent/data/pipeline/):
+        # Stage 1: per-document JSONs -> Stage 2: unified virtual timeline JSON -> Stage 3: evaluation JSON
+        timeline_evaluation: dict[str, Any] = {}
+        try:
+            run_step1_document_extraction(
+                docs=docs,
+                signal_catalog=SIGNAL_CATALOG,
+                evidence_extractor=self._extract_document_evidence_for_theme,
+                pipeline_dir=DEFAULT_PIPELINE_DIR,
+            )
+            run_step2_build_virtual_timeline(pipeline_dir=DEFAULT_PIPELINE_DIR)
+            timeline_evaluation, _ = run_step3_evaluate_timeline(pipeline_dir=DEFAULT_PIPELINE_DIR)
+        except Exception:  # noqa: BLE001
+            timeline_evaluation = {}
+
         executive_summary = self._build_executive_summary(
-            docs=docs,
-            skipped=skipped,
             detected_themes=detected_themes,
             probable_causes=probable_causes,
             slowing_suggestions=slowing_suggestions,
             timeline_payload=timeline_payload,
-            loaded_reports=loaded_reports,
+            timeline_evaluation=timeline_evaluation,
         )
 
         ai_synthesis: dict[str, Any] | None = None
@@ -1239,6 +1259,7 @@ class PersonalDocumentAnalyzer:
                     probable_causes=probable_causes,
                     slowing_suggestions=slowing_suggestions,
                     timeline_payload=timeline_payload,
+                    timeline_evaluation=timeline_evaluation,
                     executive_summary=executive_summary,
                     api_key_override=gemini_api_key,
                     model_override=gemini_model,
@@ -1259,6 +1280,7 @@ class PersonalDocumentAnalyzer:
             skipped_files=[sf.to_dict() for sf in skipped],
             file_summary=file_summary,
             timeline=timeline_payload,
+            timeline_evaluation=timeline_evaluation,
             contextual_suggestions=contextual_suggestions,
             executive_summary=executive_summary,
             ai_synthesis=ai_synthesis,
@@ -1299,54 +1321,217 @@ class PersonalDocumentAnalyzer:
             return "protein"
         return "other"
 
-    @staticmethod
-    def _extract_document_evidence_for_theme(theme: str, docs: list[ParsedDocument]) -> list[dict[str, str]]:
-        """Collect per-document clickable links and short factual indications of what matched a given cause theme."""
+    _GENERAL_BACKGROUND_RE = re.compile(
+        r"\b(?:"
+        r"algemene\s+informatie|achtergrondinformatie|toelichting|wat\s+is\b|"
+        r"is\s+een\s+(?:zwaar|giftig|eiwit|gen|stof|enzym|neurotransmitter|belangrijk|veelvoorkomend)|"
+        r"kan\s+leiden\s+tot|wordt\s+geassocieerd\s+met|speelt\s+een\s+rol\s+bij|"
+        r"in\s+de\s+literatuur|onderzoek\s+toont|wetenschappelijk\s+onderzoek|bijvoorbeeld|"
+        r"referentie\s+uitleg|overzicht\s+van|algemeen\s+geldt|"
+        r"general\s+information|background\s+information|overview\b|what\s+is\b|"
+        r"is\s+a\s+(?:heavy|toxic|protein|gene|substance|enzyme|neurotransmitter|common)|"
+        r"can\s+(?:cause|lead\s+to)|is\s+associated\s+with|plays\s+a\s+role\s+in|"
+        r"in\s+general|for\s+example|studies\s+(?:show|suggest)|literature\s+(?:shows|suggests)"
+        r")\b",
+        re.I,
+    )
+
+    _UNIT_PATTERN = (
+        r"(?:µg/L|ug/L|mcg/L|µg/g|ug/g|µg/dL|ug/dL|µg/m3|ug/m3|µg/m³|ug/m³|"
+        r"ng/mL|ng/L|ng/g|mg/L|mg/dL|mg/kg|mg/g|mmol/L|µmol/L|umol/L|nmol/L|pmol/L|"
+        r"pg/mL|g/L|U/L|U/mL|IU/L|IU/mL|kU/L|mEq/L|ppb|ppm|Bq/m3|Bq/m³|%|kPa|mmHg|"
+        r"copies/mL|cells/µL|cells/uL|score|index|ratio)"
+    )
+
+    _VALUE_WITH_UNIT_RE = re.compile(
+        r"^\s*(?:\([^)]{1,35}\)\s*)?(?:[:=|]\s*|\s{1,6})"
+        r"(?P<val>(?:<=|>=|<|>|≤|≥)?\s*\d+(?:[.,]\d+)?\s*" + _UNIT_PATTERN + r")(?=$|[\s,;)\]])",
+        re.I,
+    )
+
+    _TABULAR_VALUE_RE = re.compile(
+        r"^\s*(?:\([^)]{1,35}\)\s*)?(?:[:=|]\s*|\t+|\s{2,})"
+        r"(?P<val>(?:<=|>=|<|>|≤|≥)?\s*\d+(?:[.,]\d+)?)(?=$|[\s,;)\]])"
+    )
+
+    _DATE_OR_YEAR_RE = re.compile(r"^(?:19\d\d|20\d\d)$|^\d{1,2}[-/]\d{1,2}[-/]\d{2,4}$|^\d{4}[-/]\d{1,2}[-/]\d{1,2}$")
+
+    _QUALITATIVE_RESULT_RE = re.compile(
+        r"\b(?:"
+        r"sterk\s+verhoogd|licht\s+verhoogd|verhoogd|verlaagd|afwijkend|te\s+hoog|te\s+laag|"
+        r"niet\s+aangetoond|aangetoond|positief|negatief|normaal|binnen\s+referentie|"
+        r"pathogeen|niet\s+gevonden|gevonden|aanwezig|afwezig|blootstelling|blootgesteld|"
+        r"elevated|borderline|abnormal|high|low|not\s+detected|detected|positive|negative|"
+        r"normal|within\s+range|pathogenic|present|absent|exposed|exposure"
+        r")\b",
+        re.I,
+    )
+
+    _REF_RANGE_RE = re.compile(
+        r"(?:\((?:ref(?:erentie)?|norm(?:aal)?|reference)[^)]{0,35}\)|\b(?:ref(?:erentie)?|norm(?:aal)?)\s*[:=]?\s*(?:<=|>=|<|>|≤|≥)?\s*\d+(?:[.,]\d+)?(?:\s*[-–]\s*\d+(?:[.,]\d+)?)?(?:\s*[A-Za-zµ%/³]+)?)",
+        re.I,
+    )
+
+    @classmethod
+    def _extract_document_evidence_for_theme(cls, theme: str, docs: list[ParsedDocument]) -> list[dict[str, str]]:
+        """Collect per-document evidence separating actual measurements, qualitative findings, and general mentions."""
         patterns = SIGNAL_CATALOG.get(theme)
         if not patterns:
             return []
-        evidence: list[dict[str, str]] = []
+
+        measurements: list[dict[str, str]] = []
+        qualitative: list[dict[str, str]] = []
+        general: list[dict[str, str]] = []
+
         for doc in docs:
             if not doc.text:
                 continue
-            matched_labels: list[str] = []
-            first_match_span: tuple[int, int] | None = None
+            doc_meas: list[dict[str, str]] = []
+            doc_qual: list[dict[str, str]] = []
+            doc_gen: list[dict[str, str]] = []
+            seen_keys: set[tuple[str, str]] = set()
+
             for label, pat in patterns:
-                m = pat.search(doc.text)
-                if m:
-                    matched_labels.append(label)
-                    if first_match_span is None:
-                        first_match_span = m.span()
-            if not matched_labels:
-                continue
+                hit_count = 0
+                for m in pat.finditer(doc.text):
+                    hit_count += 1
+                    if hit_count > 25:
+                        break
+                    start, end = m.span()
+                    line_start = doc.text.rfind("\n", 0, start)
+                    line_end = doc.text.find("\n", end)
+                    seg_start = (line_start + 1) if line_start >= 0 else 0
+                    seg_end = line_end if line_end >= 0 else len(doc.text)
+                    raw_line = doc.text[seg_start:seg_end]
 
-            snippet = ""
-            if first_match_span is not None:
-                start, end = first_match_span
-                # Extract the containing line or a compact window around the first match
-                line_start = doc.text.rfind("\n", 0, start)
-                line_end = doc.text.find("\n", end)
-                seg_start = (line_start + 1) if line_start >= 0 else max(0, start - 50)
-                seg_end = line_end if (line_end >= 0 and line_end - seg_start <= 140) else min(len(doc.text), end + 70)
-                if seg_end - seg_start > 140:
-                    seg_start = max(seg_start, start - 40)
-                    seg_end = min(len(doc.text), seg_start + 130)
-                raw_seg = _normalize_text(doc.text[seg_start:seg_end])
-                if raw_seg:
-                    prefix = "…" if seg_start > 0 and doc.text[seg_start - 1] != "\n" else ""
-                    suffix = "…" if seg_end < len(doc.text) and doc.text[seg_end] != "\n" else ""
-                    snippet = f"{prefix}{raw_seg}{suffix}"
+                    # If the line is long (e.g. flattened PDF/pasted text without newlines),
+                    # narrow to the containing sentence / clause around the match.
+                    rel_start = start - seg_start
+                    rel_end = end - seg_start
+                    if len(raw_line) > 160:
+                        left_chunk = raw_line[max(0, rel_start - 120) : rel_start]
+                        right_chunk = raw_line[rel_end : min(len(raw_line), rel_end + 120)]
+                        # Find last sentence/section boundary before match
+                        left_breaks = [bm.end() for bm in re.finditer(r"(?:[.!?]\s+|---+\s*|\|\s*)", left_chunk)]
+                        local_offset = left_breaks[-1] if left_breaks else 0
+                        sub_start = max(0, rel_start - 120) + local_offset
+                        # Find first sentence/section boundary after match
+                        right_break = re.search(r"(?:[.!?](?:\s+|$)|\s+---+\s*)", right_chunk)
+                        sub_end = rel_end + (right_break.end() if right_break else len(right_chunk))
+                        raw_line = raw_line[sub_start:sub_end]
+                        rel_start = start - (seg_start + sub_start)
+                        rel_end = end - (seg_start + sub_start)
 
-            terms_str = ", ".join(matched_labels[:4])
-            indication = f"{terms_str} — “{snippet}”" if snippet else terms_str
-            evidence.append(
-                {
-                    "name": doc.name,
-                    "url": doc.source_url,
-                    "indication": indication,
-                }
-            )
-        return evidence[:8]
+                    full_line = _normalize_text(raw_line)
+                    if not full_line:
+                        continue
+
+                    after_match = raw_line[rel_end : rel_end + 70]
+
+                    # 1. Try extracting a quantified measurement right after the parameter
+                    measured_val = ""
+                    m_unit = cls._VALUE_WITH_UNIT_RE.match(after_match)
+                    if m_unit:
+                        measured_val = _normalize_text(m_unit.group("val"))
+                    else:
+                        m_tab = cls._TABULAR_VALUE_RE.match(after_match)
+                        if m_tab:
+                            cand = _normalize_text(m_tab.group("val"))
+                            bare = re.sub(r"^[<>≤≥=\s]+", "", cand)
+                            if bare and not cls._DATE_OR_YEAR_RE.match(bare):
+                                measured_val = cand
+
+                    # 2. Extract status/reference notes strictly in the immediate post-match window
+                    status_window = raw_line[rel_end : rel_end + 65]
+                    status_bits: list[str] = []
+                    m_qual = cls._QUALITATIVE_RESULT_RE.search(status_window)
+                    if m_qual:
+                        status_bits.append(m_qual.group(0).strip())
+                    m_ref = cls._REF_RANGE_RE.search(status_window)
+                    if m_ref:
+                        ref_txt = _normalize_text(m_ref.group(0)).strip("()")
+                        if ref_txt and ref_txt.lower() not in " ".join(status_bits).lower():
+                            status_bits.append(ref_txt)
+                    status_or_ref = " · ".join(status_bits)
+
+                    # 3. Determine specific parameter name on this line (e.g. "Mercury (urine)") vs fallback label
+                    left_side = _normalize_text(raw_line[:rel_end])
+                    param_name = label
+                    if 2 <= len(left_side) <= 45 and not cls._GENERAL_BACKGROUND_RE.search(left_side):
+                        cleaned_left = re.sub(r"^(?:[-*•]\s*|\d{4}[-/]\d{1,2}[-/]\d{1,2}\s*[-:]?\s*)", "", left_side).strip(" :|-")
+                        if 2 <= len(cleaned_left) <= 40:
+                            param_name = cleaned_left
+                    elif m.group(0).strip():
+                        # If matched token itself is a crisp parameter name with parenthetical qualifier, use it
+                        qual_paren = re.match(r"^\s*(\([^)]{1,24}\))", after_match)
+                        if qual_paren and measured_val:
+                            param_name = f"{m.group(0).strip()} {qual_paren.group(1)}"
+
+                    # 4. Classify: actual measurement vs qualitative finding vs general background text
+                    is_general_prose = bool(cls._GENERAL_BACKGROUND_RE.search(full_line)) or (
+                        len(full_line) > 180 and not measured_val and not m_qual
+                    )
+
+                    if measured_val and not cls._GENERAL_BACKGROUND_RE.search(full_line):
+                        ev_type = "measurement"
+                    elif not is_general_prose:
+                        ev_type = "qualitative_finding"
+                    else:
+                        ev_type = "general_mention"
+
+                    dedup_key = (param_name.lower(), measured_val.lower() or ev_type)
+                    if dedup_key in seen_keys:
+                        continue
+                    seen_keys.add(dedup_key)
+
+                    # Compact snippet
+                    if len(full_line) > 150:
+                        win_start = max(0, rel_start - 40)
+                        win_end = min(len(raw_line), win_start + 145)
+                        snippet = _normalize_text(raw_line[win_start:win_end])
+                        if win_start > 0:
+                            snippet = "…" + snippet
+                        if win_end < len(raw_line):
+                            snippet = snippet + "…"
+                    else:
+                        snippet = full_line
+
+                    if ev_type == "measurement":
+                        val_part = f"{measured_val} ({status_or_ref})" if status_or_ref else measured_val
+                        indication = f"{param_name}: {val_part} — “{snippet}”"
+                    elif ev_type == "qualitative_finding":
+                        qual_part = f"{param_name} ({status_or_ref})" if status_or_ref else f"{param_name} (qualitative / non-quantifiable)"
+                        indication = f"{qual_part} — “{snippet}”"
+                    else:
+                        indication = f"{param_name} [general background text, no personal measurement] — “{snippet}”"
+
+                    entry = {
+                        "name": doc.name,
+                        "url": doc.source_url,
+                        "parameter": param_name,
+                        "measured_value": measured_val,
+                        "status_or_ref": status_or_ref,
+                        "evidence_type": ev_type,
+                        "snippet": snippet,
+                        "indication": indication,
+                    }
+
+                    if ev_type == "measurement":
+                        doc_meas.append(entry)
+                    elif ev_type == "qualitative_finding":
+                        doc_qual.append(entry)
+                    else:
+                        doc_gen.append(entry)
+
+            # Separate real personal measurements/findings from general background text per document
+            if doc_meas or doc_qual:
+                measurements.extend(doc_meas[:3])
+                qualitative.extend(doc_qual[:2])
+            elif doc_gen:
+                general.append(doc_gen[0])
+
+        combined = measurements + qualitative + general
+        return combined[:10]
 
     def _build_probable_causes(
         self,
@@ -1397,24 +1582,48 @@ class PersonalDocumentAnalyzer:
             },
         ]
 
-        scored: list[tuple[int, float, CauseHypothesisMatch]] = []
+        scored: list[tuple[int, int, float, CauseHypothesisMatch]] = []
         doc_list = docs or []
         for c in central_causes:
             theme = self._theme_for_cause_name(c.get("name", ""))
             matched_terms = detected_themes.get(theme, [])
             doc_evidence = self._extract_document_evidence_for_theme(theme, doc_list) if matched_terms else []
+            meas_ev = [e for e in doc_evidence if e.get("evidence_type") == "measurement"]
+            qual_ev = [e for e in doc_evidence if e.get("evidence_type") == "qualitative_finding"]
+            has_personal_finding = bool(meas_ev or qual_ev)
             score = c.get("evidence_score")
-            if matched_terms:
-                match_level = "Direct document overlap"
+            if matched_terms and has_personal_finding:
+                evidence_tier_rank = 3 if meas_ev else 2
+                match_level = (
+                    "Measured parameter overlap"
+                    if meas_ev
+                    else "Qualitative document finding"
+                )
+                param_bits = [
+                    f"{e['parameter']}: {e['measured_value']}" if e.get("measured_value") else e["parameter"]
+                    for e in (meas_ev + qual_ev)[:3]
+                ]
                 summary = (
-                    f"Matched personal document terms ({', '.join(matched_terms)}) align with this "
+                    f"Personal document findings ({'; '.join(param_bits)}) align with this "
                     f"central ALS cause pillar: {c.get('summary', '')}"
                 )
                 caveat = (
-                    "Keyword overlap in personal records is a hypothesis for clinical discussion—not proof "
+                    "Measured or qualitative findings in personal records are hypotheses for clinical discussion—not proof "
                     "that this factor caused ALS."
                 )
+            elif matched_terms:
+                evidence_tier_rank = 1
+                match_level = "General document mention only (no personal measurement)"
+                summary = (
+                    f"Terms ({', '.join(matched_terms)}) appeared only in general/background text of your documents "
+                    f"(no personal measurement detected). Central reference: {c.get('summary', '')}"
+                )
+                caveat = (
+                    "General background or educational text in a report is separated from actual patient measurements "
+                    "and does not indicate a personal abnormal value."
+                )
             else:
+                evidence_tier_rank = 0
                 match_level = "General central baseline (no direct document signal)"
                 summary = (
                     f"No direct keywords for this theme were found in the supplied documents. "
@@ -1424,6 +1633,7 @@ class PersonalDocumentAnalyzer:
 
             scored.append(
                 (
+                    evidence_tier_rank,
                     len(matched_terms),
                     float(score or 0.0),
                     CauseHypothesisMatch(
@@ -1445,8 +1655,17 @@ class PersonalDocumentAnalyzer:
         if "immune_mimicker" in detected_themes:
             im_terms = detected_themes["immune_mimicker"]
             im_evidence = self._extract_document_evidence_for_theme("immune_mimicker", doc_list)
+            im_meas = [e for e in im_evidence if e.get("evidence_type") == "measurement"]
+            im_qual = [e for e in im_evidence if e.get("evidence_type") == "qualitative_finding"]
+            im_tier = 3 if im_meas else (2 if im_qual else 1)
+            im_level = (
+                "Measured parameter overlap"
+                if im_meas
+                else ("Qualitative document finding" if im_qual else "General document mention only (no personal measurement)")
+            )
             scored.append(
                 (
+                    im_tier,
                     len(im_terms) + 1,
                     80.0,
                     CauseHypothesisMatch(
@@ -1455,7 +1674,7 @@ class PersonalDocumentAnalyzer:
                         category="Immunological / Differential Diagnosis",
                         evidence_strength="Moderate partial explanation (ALS Reversals ST.A.R.-1)",
                         central_score=61.0,
-                        match_level="Direct document overlap",
+                        match_level=im_level,
                         matched_terms=im_terms,
                         hypothesis_summary=(
                             f"Your documents mention {', '.join(im_terms)}. Central ALS Reversals and Correlation Analysis data notes that "
@@ -1468,9 +1687,9 @@ class PersonalDocumentAnalyzer:
                 )
             )
 
-        scored.sort(key=lambda item: (item[0] > 0, item[0], item[1]), reverse=True)
+        scored.sort(key=lambda item: (item[0], item[1], item[2]), reverse=True)
         results: list[CauseHypothesisMatch] = []
-        for idx, (_, _, obj) in enumerate(scored[:5], start=1):
+        for idx, (_, _, _, obj) in enumerate(scored[:5], start=1):
             obj.rank = idx
             results.append(obj)
         return results
@@ -1762,51 +1981,20 @@ class PersonalDocumentAnalyzer:
 
     @staticmethod
     def _build_executive_summary(
-        docs: list[ParsedDocument],
-        skipped: list[SkippedFile],
         detected_themes: dict[str, list[str]],
         probable_causes: list[CauseHypothesisMatch],
         slowing_suggestions: list[SlowingSuggestion],
         timeline_payload: dict[str, Any],
-        loaded_reports: list[str],
+        timeline_evaluation: dict[str, Any] | None = None,
     ) -> list[dict[str, str]]:
-        """Build a structured ~20-30 line executive narrative summarizing all local investigation findings."""
+        """Build a pALS-focused executive summary strictly about ALS course, measurements, correlations, and care-team topics.
+
+        Deliberately avoids technical metadata (character counts, file counts, skipped files, or JSON filenames).
+        """
         sections: list[dict[str, str]] = []
+        eval_data = timeline_evaluation or {}
 
-        # 1. Scope & Data Reviewed
-        parsed_docs = [d for d in docs if d.status in ("parsed", "partial")]
-        total_chars = sum(d.char_count for d in parsed_docs)
-        origins = sorted({d.origin for d in docs})
-        origin_names = {
-            "google_drive_readonly": "read-only Google Drive",
-            "local_folder": "local folder",
-            "upload": "uploaded files",
-            "google_link": "Google links",
-            "pasted_note": "pasted notes",
-        }
-        origin_str = ", ".join(origin_names.get(o, o) for o in origins) or "local input"
-        central_str = (
-            f"{len(loaded_reports)} Central Knowledge report(s) ({', '.join(Path(p).name for p in loaded_reports)})"
-            if loaded_reports
-            else "the local Central Knowledge stub baseline"
-        )
-        skip_note = (
-            f" {len(skipped)} additional item(s) (unsupported, temporary, or system files) were skipped cleanly without interrupting the run."
-            if skipped
-            else " No files had to be skipped."
-        )
-        sections.append(
-            {
-                "heading": "1. Scope & Sources Reviewed",
-                "body": (
-                    f"This local investigation analyzed {len(docs)} included input(s) ({len(parsed_docs)} with readable text, "
-                    f"totaling {total_chars:,} extracted characters) sourced from {origin_str}, and cross-referenced them against "
-                    f"{central_str}.{skip_note} All personal document contents remained strictly on your local machine."
-                ),
-            }
-        )
-
-        # 2. ALSFRS-R Trajectory & Timeline Overview
+        # 1. ALS Course & Functional Trajectory (ALSFRS-R)
         alsfrs_pts = [
             p for p in (timeline_payload.get("alsfrs_points") or [])
             if isinstance(p.get("numeric_value"), (int, float))
@@ -1827,7 +2015,6 @@ class PersonalDocumentAnalyzer:
                 elif step <= -2.0:
                     notable_drops.append((alsfrs_pts[idx]["date"], step))
 
-            # Estimate monthly slope when dates are valid ISO
             slope_note = ""
             try:
                 d0 = date.fromisoformat(str(first_p["date"])[:10])
@@ -1841,28 +2028,26 @@ class PersonalDocumentAnalyzer:
 
             inc_str = (
                 f" Notably, {len(increases)} upward step(s) occurred ({', '.join(f'{d}: +{v:g}' for d, v in increases[:4])}), "
-                "which is unusual given typical ALS progression and worth reviewing alongside concurrent logs."
+                "which is unusual in typical ALS progression and worth reviewing alongside concurrent treatments or exposures."
                 if increases
-                else " No upward steps were observed between consecutive ALSFRS-R measurements."
+                else " No upward steps were observed between consecutive ALSFRS-R scores."
             )
             drop_str = (
-                f" There were {len(notable_drops)} notable drop(s) of 2 or more points ({', '.join(f'{d}: {v:g}' for d, v in notable_drops[:4])})."
+                f" Notable declines of 2 or more points occurred at {', '.join(f'{d} ({v:g})' for d, v in notable_drops[:4])}."
                 if notable_drops
                 else ""
             )
             period_str = ""
             if period_evs:
                 p_list = "; ".join(f"{e.get('label')} ({e.get('display_date') or e.get('date')})" for e in period_evs[:4])
-                period_str = f" Additionally, {len(period_evs)} multi-date period(s) were extracted from your records ({p_list}), shown as horizontal bars under the chart."
-            elif non_alsfrs:
-                period_str = f" In addition, {len(non_alsfrs)} dated event(s), treatment(s), or measurement(s) were placed on the timeline."
+                period_str = f" Ongoing or multi-date periods logged alongside this course include: {p_list}."
 
             sections.append(
                 {
-                    "heading": "2. Personal ALSFRS-R Trajectory & Timeline",
+                    "heading": "1. ALS Course & Functional Trajectory (ALSFRS-R)",
                     "body": (
-                        f"Across {len(alsfrs_pts)} dated ALSFRS-R measurements from {first_p['date']} ({first_p['numeric_value']:g}/48) "
-                        f"to {last_p['date']} ({last_p['numeric_value']:g}/48), the net change is {delta:+g} points{slope_note}."
+                        f"Between {first_p['date']} ({first_p['numeric_value']:g}/48) and {last_p['date']} "
+                        f"({last_p['numeric_value']:g}/48), the net ALSFRS-R change is {delta:+g} points{slope_note}."
                         f"{inc_str}{drop_str}{period_str}"
                     ),
                 }
@@ -1873,133 +2058,133 @@ class PersonalDocumentAnalyzer:
             )
             sections.append(
                 {
-                    "heading": "2. Personal Timeline Overview",
+                    "heading": "1. ALS Timeline Overview",
                     "body": (
-                        f"No multi-point ALSFRS-R trajectory was detected ({len(alsfrs_pts)} score found), "
-                        f"but {len(non_alsfrs)} dated event(s), period(s), treatment(s), or measurement(s) were extracted: {sample_ev}."
+                        f"Key dated clinical events, treatments, or measurements on your timeline include: {sample_ev}."
                     ),
                 }
             )
         else:
             sections.append(
                 {
-                    "heading": "2. Personal Timeline Overview",
+                    "heading": "1. ALS Timeline Overview",
                     "body": (
-                        "No dated ALSFRS-R score series or dated clinical events were recognized in the supplied files. "
-                        "Adding a spreadsheet or note with dates and ALSFRS-R scores (0–48) enables automatic trajectory charting."
+                        "No dated ALSFRS-R trajectory was found yet. Tracking dated ALSFRS-R scores (0–48) alongside "
+                        "treatments and lab results helps reveal stabilization or progression patterns over time."
                     ),
                 }
             )
 
-        # 3. Key Patterns & Themes Detected
-        theme_labels = {
-            "genetic": "Genetics",
-            "environmental": "Environmental exposures & toxins",
-            "oxidative": "Oxidative stress & mitochondrial function",
-            "glutamate": "Glutamate / excitotoxicity",
-            "protein": "Protein aggregation (TDP-43)",
-            "immune_mimicker": "Immune / infectious / differential signals",
-            "supplements_lifestyle": "Medications, supplements & lifestyle",
-        }
-        if detected_themes:
-            theme_parts = [
-                f"{theme_labels.get(k, k)} ({', '.join(v[:4])})"
-                for k, v in detected_themes.items()
-                if v
-            ]
+        # 2. Combined Measurements & Parameter Evolution Across Studies
+        evolutions = [
+            e for e in (eval_data.get("parameter_evolutions") or [])
+            if str(e.get("parameter") or "").lower() != "alsfrs-r"
+        ]
+        if evolutions:
+            evo_bits: list[str] = []
+            for e in evolutions[:5]:
+                p_name = e.get("parameter") or ""
+                if e.get("measurement_count", 0) >= 2:
+                    evo_bits.append(
+                        f"{p_name}: {e.get('first_value')} ({e.get('first_date')}) → {e.get('latest_value')} ({e.get('latest_date')}, {e.get('trend')})"
+                    )
+                else:
+                    flags = f" [{', '.join(e.get('status_flags') or [])}]" if e.get("status_flags") else ""
+                    evo_bits.append(f"{p_name}: {e.get('latest_value')} ({e.get('latest_date')}){flags}")
             sections.append(
                 {
-                    "heading": "3. Biological, Environmental & Clinical Signals Detected",
+                    "heading": "2. Measurements & Parameter Evolution on Your Timeline",
                     "body": (
-                        f"Text extraction (including structured tables and local PDF OCR where needed) surfaced {len(theme_parts)} "
-                        f"relevant ALS research theme(s) in your files: {'; '.join(theme_parts)}. "
-                        "These signals form the basis for the document-linked pattern comparisons below."
-                    ),
-                }
-            )
-        else:
-            sections.append(
-                {
-                    "heading": "3. Biological, Environmental & Clinical Signals Detected",
-                    "body": (
-                        "No specific ALS domain keywords (genetics, oxidative stress, environmental toxins, medications, or immune markers) "
-                        "matched in the readable text of the supplied documents; the report therefore presents the general Central Knowledge baseline."
+                        f"Across your combined timeline, the following health parameters stand out: {'; '.join(evo_bits)}. "
+                        "Placing repeated measurements from separate check-ups onto one timeline makes gradual trends easier to spot."
                     ),
                 }
             )
 
-        # 4. Alignment with Central Cause Hypotheses
-        direct_causes = [c for c in probable_causes if c.matched_terms]
-        baseline_causes = [c for c in probable_causes if not c.matched_terms]
-        if direct_causes:
+        # 3. Temporal Co-Occurrences & Correlations
+        temp_corrs = eval_data.get("temporal_correlations") or []
+        if temp_corrs:
+            corr_bits = []
+            for tc in temp_corrs[:4]:
+                factors = ", ".join(tc.get("concurrent_factors") or []) or "no concurrent logged factors"
+                corr_bits.append(f"{tc.get('period')} (ALSFRS-R {tc.get('alsfrs_change')}): {factors}")
+            sections.append(
+                {
+                    "heading": "3. Timeline Co-Occurrences & Potential Correlations",
+                    "body": (
+                        f"Comparing functional changes with concurrent treatments, measurements, and events highlights: {'; '.join(corr_bits)}. "
+                        "Timing overlap can point to helpful discussion topics, though correlation on a timeline does not prove causation."
+                    ),
+                }
+            )
+
+        # 4. Suspected ALS Factors & Personal Findings (strictly separating measured/qualitative from general text)
+        personal_causes = [
+            c for c in probable_causes
+            if any(ev.get("evidence_type") in ("measurement", "qualitative_finding") for ev in c.document_evidence)
+        ]
+        if personal_causes:
             cause_bits = []
-            for c in direct_causes[:3]:
-                doc_names = ", ".join(ev["name"] for ev in c.document_evidence[:2])
-                src_part = f" via {doc_names}" if doc_names else ""
-                cause_bits.append(f"#{c.rank} {c.cause_name} ({', '.join(c.matched_terms[:3])}{src_part})")
-            missing_note = (
-                f" Other major ALS pillars without direct matches in your current folder include: "
-                f"{', '.join(c.cause_name for c in baseline_causes[:2])}."
-                if baseline_causes
-                else ""
-            )
+            for c in personal_causes[:3]:
+                ev_bits = []
+                for ev in c.document_evidence:
+                    if ev.get("evidence_type") == "measurement" and ev.get("measured_value"):
+                        ev_bits.append(f"{ev['parameter']}: {ev['measured_value']}")
+                    elif ev.get("evidence_type") == "qualitative_finding":
+                        st = f" ({ev['status_or_ref']})" if ev.get("status_or_ref") else ""
+                        ev_bits.append(f"{ev['parameter']}{st}")
+                ev_str = f" — {', '.join(ev_bits[:2])}" if ev_bits else ""
+                cause_bits.append(f"{c.cause_name}{ev_str}")
             sections.append(
                 {
-                    "heading": "4. Pattern Alignment with Central ALS Cause Hypotheses",
+                    "heading": "4. Suspected ALS Factors & Personal Findings",
                     "body": (
-                        f"The strongest document-level overlaps with Central ALS research are: {'; '.join(cause_bits)}.{missing_note} "
-                        "Because ~90% of ALS cases are sporadic and multifactorial, overlapping terms represent investigative hypotheses "
-                        "to discuss with a neurologist rather than confirmed individual causes."
+                        f"Personal measurements and observations align most closely with: {'; '.join(cause_bits)}. "
+                        "Because ~90% of ALS cases are sporadic and multifactorial, these findings serve as hypotheses "
+                        "to explore with your neurologist rather than confirmed individual causes."
                     ),
                 }
             )
-        else:
+        elif detected_themes:
+            theme_labels = {
+                "genetic": "genetics",
+                "environmental": "environmental exposures",
+                "oxidative": "oxidative stress & mitochondria",
+                "glutamate": "glutamate / excitotoxicity",
+                "protein": "protein aggregation (TDP-43)",
+                "immune_mimicker": "immune / differential markers",
+                "supplements_lifestyle": "medications, supplements & lifestyle",
+            }
+            theme_str = ", ".join(theme_labels.get(k, k) for k in detected_themes if detected_themes[k])
             sections.append(
                 {
-                    "heading": "4. Pattern Alignment with Central ALS Cause Hypotheses",
+                    "heading": "4. Suspected ALS Factors & Clinical Context",
                     "body": (
-                        "None of the top Central ALS cause pillars had direct keyword overlap with the supplied documents. "
-                        "Section 1 below lists the highest-ranked general scientific hypotheses for reference."
+                        f"Relevant ALS topics referenced include {theme_str}, though mostly as general background "
+                        "rather than personal abnormal measurements. See the detailed hypotheses below for full context."
                     ),
                 }
             )
 
-        # 5. Care-Team Discussion Options & Evidence Safety Checks
+        # 5. Care-Team Discussion Options & Safety Checks
         if slowing_suggestions:
             top_sugg = [f"{s.title} ({s.evidence_tier})" for s in slowing_suggestions[:3]]
             refuted = [s.title for s in slowing_suggestions if "refuted" in s.evidence_tier.lower()]
             refuted_note = (
-                f" Evidence safety check: {refuted[0]} is flagged so unproven or clinically negative protocols are clearly separated from active research."
+                f" Safety check: {refuted[0]} is explicitly flagged so unproven or clinically negative protocols are clearly separated from active research."
                 if refuted
                 else ""
             )
             sections.append(
                 {
-                    "heading": "5. Care-Team Discussion Options & Safety Checks",
+                    "heading": "5. Discussion Points for Your Neurologist & ALS Care Team",
                     "body": (
-                        f"Key evidence-grounded topics to review with your neurologist or multidisciplinary ALS clinic include: "
-                        f"{'; '.join(top_sugg)}.{refuted_note}"
+                        f"Evidence-grounded topics to review with your neurologist or multidisciplinary ALS clinic include: "
+                        f"{'; '.join(top_sugg)}.{refuted_note} Always discuss any medication, supplement, or lifestyle change "
+                        "with your care team before acting on it."
                     ),
                 }
             )
-
-        # 6. Data Gaps, Nuance & Medical Framing
-        unreadable_count = sum(1 for d in docs if d.status in ("unreadable", "metadata_only"))
-        gap_note = (
-            f" Note that {unreadable_count} file(s) yielded metadata only or limited text, so some details may not be captured."
-            if unreadable_count
-            else " All included files yielded readable text for local inspection."
-        )
-        sections.append(
-            {
-                "heading": "6. Nuance, Limitations & Next Steps",
-                "body": (
-                    f"{gap_note.strip()} Pattern overlaps, observational timelines, and N=1 or cohort associations do not prove causation "
-                    "and do not constitute a medical diagnosis or prescription. Use the chart, linked document evidence, and Tab 2 (Interactive ALS Dialogue) "
-                    "to prepare concrete questions for your treating neurologist or ALS care team."
-                ),
-            }
-        )
 
         return sections
 
@@ -2011,23 +2196,31 @@ class PersonalDocumentAnalyzer:
         probable_causes: list[CauseHypothesisMatch],
         slowing_suggestions: list[SlowingSuggestion],
         timeline_payload: dict[str, Any],
+        timeline_evaluation: dict[str, Any] | None = None,
         executive_summary: list[dict[str, str]],
         api_key_override: str | None,
         model_override: str | None,
     ) -> dict[str, Any]:
         """Generate a compact, cost-bounded Gemini synthesis over parsed documents and central knowledge."""
         system_instruction = (
-            "You are a careful, empathetic, scientifically rigorous personal ALS document synthesis assistant.\n"
+            "You are a careful, empathetic, scientifically rigorous personal ALS assistant writing directly for a person "
+            "living with ALS (pALS) or their family.\n"
             "Rules:\n"
             "1. Write in the dominant language of the user's documents/notes (Dutch if mostly Dutch, otherwise English).\n"
-            "2. Carefully check for NEGATIONS and context in medical reports (e.g. 'negative for C9orf72' or 'no abnormalities') "
-            "that simple keyword matching may have flagged.\n"
-            "3. Structure your response cleanly with 3 short headings:\n"
-            "   - Key Patterns & Clinical Nuances\n"
-            "   - Timeline, Measurements & Trajectory Observations\n"
+            "2. FOCUS STRICTLY ON ALS: discuss the person's ALS course, suspected parameters & actual measured values, "
+            "timeline evolution across check-ups, potential correlations, and neurologist discussion points. "
+            "Do NOT mention character counts, file/document counts, skipped files, JSON files, or technical software/pipeline details.\n"
+            "3. STRICTLY separate actual patient measurements/results from general background/educational text in reports. "
+            "Never treat general explanatory text in a lab brochure or report as a personal finding.\n"
+            "4. Whenever referencing a suspected cause or biomarker, explicitly name the suspected parameter AND its actual "
+            "measured value (with unit and reference/status if present). If an aspect is non-quantifiable (e.g., exposure "
+            "history or qualitative observation), present it cleanly without inventing a numeric value.\n"
+            "5. Carefully check for NEGATIONS and context in medical reports (e.g. 'negative for C9orf72' or 'no abnormalities').\n"
+            "6. Structure your response cleanly with 3 short headings:\n"
+            "   - Key Patterns, Suspected Parameters & Clinical Nuances\n"
+            "   - Timeline Evolution & Potential Correlations\n"
             "   - Concrete Questions & Topics for Your Neurologist / ALS Care Team\n"
-            "4. Cite document filenames when referencing findings. Never fabricate data.\n"
-            "5. Always maintain scientific humility: correlation is not causation, and this is not a diagnosis or prescription."
+            "7. Never fabricate data. Always maintain scientific humility: correlation is not causation, and this is not a diagnosis or prescription."
         )
 
         # Build a compact, strictly bounded prompt so even 200+ reports cost < 1 cent
@@ -2055,12 +2248,39 @@ class PersonalDocumentAnalyzer:
                 tl_lines.append(f"- [{e.get('track', 'event')}] {e.get('display_date') or e.get('date')}: {e.get('label')}")
             parts.append("EXTRACTED TIMELINE:\n" + "\n".join(tl_lines))
 
+        eval_data = timeline_evaluation or {}
+        if eval_data.get("parameter_evolutions") or eval_data.get("temporal_correlations"):
+            ev_lines: list[str] = []
+            for p in (eval_data.get("parameter_evolutions") or [])[:10]:
+                cross = " [across multiple studies]" if p.get("cross_study") else ""
+                ev_lines.append(
+                    f"- Parameter {p.get('parameter')}{cross}: {p.get('first_value')} ({p.get('first_date')}) -> "
+                    f"{p.get('latest_value')} ({p.get('latest_date')}), trend={p.get('trend')}, "
+                    f"flags={', '.join(p.get('status_flags') or []) or 'none'}"
+                )
+            for tc in (eval_data.get("temporal_correlations") or [])[:6]:
+                ev_lines.append(
+                    f"- Co-occurrence {tc.get('period')} (ALSFRS-R {tc.get('alsfrs_change')}): "
+                    f"{', '.join(tc.get('concurrent_factors') or []) or 'none'}"
+                )
+            parts.append("UNIFIED VIRTUAL TIMELINE EVALUATION (STAGE 2 & 3):\n" + "\n".join(ev_lines))
+
         if probable_causes:
-            cause_lines = [
-                f"- #{c.rank} {c.cause_name} ({c.match_level}; terms: {', '.join(c.matched_terms[:5])})"
-                for c in probable_causes[:5]
-            ]
-            parts.append("CENTRAL CAUSE HYPOTHESES:\n" + "\n".join(cause_lines))
+            cause_lines: list[str] = []
+            for c in probable_causes[:5]:
+                ev_bits = []
+                for e in c.document_evidence[:4]:
+                    etype = e.get("evidence_type", "general_mention")
+                    param = e.get("parameter") or ""
+                    val = e.get("measured_value") or ""
+                    st = e.get("status_or_ref") or ""
+                    if val:
+                        ev_bits.append(f"[{etype}] {param}={val}{f' ({st})' if st else ''} in {e.get('name', '')}")
+                    else:
+                        ev_bits.append(f"[{etype}] {param}{f' ({st})' if st else ''} in {e.get('name', '')}")
+                ev_summary = "; ".join(ev_bits) if ev_bits else "no direct document evidence"
+                cause_lines.append(f"- #{c.rank} {c.cause_name} ({c.match_level}) | {ev_summary}")
+            parts.append("CENTRAL CAUSE HYPOTHESES (SEPARATED BY EVIDENCE TYPE):\n" + "\n".join(cause_lines))
 
         if slowing_suggestions:
             sugg_lines = [f"- {s.title} ({s.evidence_tier}): {s.rationale[:180]}" for s in slowing_suggestions[:5]]

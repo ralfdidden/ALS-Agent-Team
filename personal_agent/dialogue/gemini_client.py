@@ -24,7 +24,7 @@ DIALOGUE_DIR = Path(__file__).resolve().parent
 PERSONAL_ROOT = DIALOGUE_DIR.parent
 DEFAULT_ENV_PATH = PERSONAL_ROOT / ".env"
 
-DEFAULT_GEMINI_MODEL = "gemini-2.5-flash"
+DEFAULT_GEMINI_MODEL = "gemini-3.5-flash-lite"
 DEFAULT_MAX_CONTEXT_CHARS = 40_000  # ~10,000 tokens cap to keep costs at fractions of a cent
 GEMINI_API_BASE = "https://generativelanguage.googleapis.com/v1beta/models"
 
@@ -230,39 +230,52 @@ class GeminiClient:
         safe_model = cfg.model.strip().lstrip("/")
         if safe_model.startswith("models/"):
             safe_model = safe_model[len("models/") :]
-        url = f"{GEMINI_API_BASE}/{safe_model}:generateContent"
 
-        req = urllib.request.Request(
-            url,
-            data=json.dumps(payload, ensure_ascii=False).encode("utf-8"),
-            headers={
-                "Content-Type": "application/json; charset=utf-8",
-                "x-goog-api-key": cfg.api_key,
-                "User-Agent": "PersonalPALSAgent/1.0",
-            },
-            method="POST",
-        )
+        models_to_try = [safe_model]
+        if safe_model != DEFAULT_GEMINI_MODEL:
+            models_to_try.append(DEFAULT_GEMINI_MODEL)
 
-        try:
-            with urllib.request.urlopen(req, timeout=self.timeout) as resp:
-                raw = resp.read().decode("utf-8", errors="replace")
-        except urllib.error.HTTPError as exc:
-            err_body = ""
+        raw = ""
+        used_model = safe_model
+        for attempt_idx, candidate_model in enumerate(models_to_try):
+            url = f"{GEMINI_API_BASE}/{candidate_model}:generateContent"
+            req = urllib.request.Request(
+                url,
+                data=json.dumps(payload, ensure_ascii=False).encode("utf-8"),
+                headers={
+                    "Content-Type": "application/json; charset=utf-8",
+                    "x-goog-api-key": cfg.api_key,
+                    "User-Agent": "PersonalPALSAgent/1.0",
+                },
+                method="POST",
+            )
             try:
-                err_body = exc.read().decode("utf-8", errors="ignore")
-                parsed_err = json.loads(err_body)
-                msg = (parsed_err.get("error") or {}).get("message") or err_body[:240]
-            except Exception:  # noqa: BLE001
-                msg = err_body[:240] or str(exc)
-            if exc.code in (401, 403):
-                raise GeminiError(f"Gemini API key rejected (HTTP {exc.code}): {msg}") from exc
-            if exc.code == 429:
-                raise GeminiError(f"Gemini rate limit or quota reached (HTTP 429): {msg}") from exc
-            raise GeminiError(f"Gemini API HTTP {exc.code}: {msg}") from exc
-        except urllib.error.URLError as exc:
-            raise GeminiError(f"Could not reach Gemini API: {exc.reason}") from exc
-        except TimeoutError as exc:
-            raise GeminiError("Gemini API request timed out.") from exc
+                with urllib.request.urlopen(req, timeout=self.timeout) as resp:
+                    raw = resp.read().decode("utf-8", errors="replace")
+                used_model = candidate_model
+                break
+            except urllib.error.HTTPError as exc:
+                err_body = ""
+                try:
+                    err_body = exc.read().decode("utf-8", errors="ignore")
+                    parsed_err = json.loads(err_body)
+                    msg = (parsed_err.get("error") or {}).get("message") or err_body[:240]
+                except Exception:  # noqa: BLE001
+                    msg = err_body[:240] or str(exc)
+                # If a legacy/deprecated model returns 404, automatically retry once with DEFAULT_GEMINI_MODEL
+                if exc.code == 404 and attempt_idx + 1 < len(models_to_try):
+                    continue
+                if exc.code in (401, 403):
+                    raise GeminiError(f"Gemini API key rejected (HTTP {exc.code}): {msg}") from exc
+                if exc.code == 429:
+                    raise GeminiError(f"Gemini rate limit or quota reached (HTTP 429): {msg}") from exc
+                raise GeminiError(f"Gemini API HTTP {exc.code}: {msg}") from exc
+            except urllib.error.URLError as exc:
+                raise GeminiError(f"Could not reach Gemini API: {exc.reason}") from exc
+            except TimeoutError as exc:
+                raise GeminiError("Gemini API request timed out.") from exc
+
+        safe_model = used_model
 
         try:
             data = json.loads(raw)
