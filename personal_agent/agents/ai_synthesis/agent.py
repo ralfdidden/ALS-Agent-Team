@@ -108,6 +108,11 @@ class AISynthesisAgent:
                     f"- Co-occurrence {tc.get('period')} (ALSFRS-R {tc.get('alsfrs_change')}): "
                     f"{', '.join(tc.get('concurrent_factors') or []) or 'none'}"
                 )
+            for pc in (eval_data.get("parameter_alsfrs_correlations") or [])[:6]:
+                ev_lines.append(
+                    f"- Rank correlation vs ALSFRS-R: {pc.get('parameter')} "
+                    f"(Spearman rho={pc.get('rho'):+.2f}, n={pc.get('n_points')}, {pc.get('strength')} {pc.get('direction')}, {pc.get('period')})"
+                )
             parts.append("UNIFIED VIRTUAL TIMELINE EVALUATION (STAGE 2 & 3):\n" + "\n".join(ev_lines))
 
         if probable_causes:

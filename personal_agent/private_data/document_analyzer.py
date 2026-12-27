@@ -1546,7 +1546,12 @@ class PersonalDocumentAnalyzer:
                 total=len(docs),
                 percent=88,
             )
-            self.timeline_agent.run()
+            self.timeline_agent.run(
+                gemini_client=self.gemini_client,
+                use_ai=use_ai,
+                api_key_override=gemini_api_key,
+                model_override=gemini_model,
+            )
             _emit(
                 phase="pipeline_step3",
                 message="Step 3/4: Evaluating timeline & temporal correlations...",

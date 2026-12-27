@@ -22,6 +22,19 @@ class VirtualTimelineAgent:
     def __init__(self, pipeline_dir: Path = DEFAULT_PIPELINE_DIR) -> None:
         self.pipeline_dir = pipeline_dir
 
-    def run(self) -> tuple[dict[str, Any], Path]:
+    def run(
+        self,
+        *,
+        gemini_client: Any = None,
+        use_ai: bool = False,
+        api_key_override: str | None = None,
+        model_override: str | None = None,
+    ) -> tuple[dict[str, Any], Path]:
         """Read `step1_documents/*.json` and write `step2_timeline/virtual_timeline.json`."""
-        return run_step2_build_virtual_timeline(pipeline_dir=self.pipeline_dir)
+        return run_step2_build_virtual_timeline(
+            pipeline_dir=self.pipeline_dir,
+            gemini_client=gemini_client,
+            use_ai=use_ai,
+            api_key_override=api_key_override,
+            model_override=model_override,
+        )

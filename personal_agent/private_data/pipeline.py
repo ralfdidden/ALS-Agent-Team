@@ -341,33 +341,323 @@ def _parse_float(raw: str | float | int | None) -> float | None:
         return None
 
 
-def _normalize_param_key(name: str) -> str:
-    low = re.sub(r"\([^)]*\)", "", name or "").strip().lower()
+_MULTILINGUAL_PARAM_ALIASES: dict[str, str] = {
+    "kwik": "mercury",
+    "hg": "mercury",
+    "mercury": "mercury",
+    "quecksilber": "mercury",
+    "lood": "lead",
+    "pb": "lead",
+    "lead": "lead",
+    "blei": "lead",
+    "gewicht": "body weight",
+    "weight": "body weight",
+    "body weight": "body weight",
+    "körpergewicht": "body weight",
+    "vit d": "vitamin d",
+    "vitamine d": "vitamin d",
+    "vitamin d": "vitamin d",
+    "25 oh vitamin d": "vitamin d",
+    "25-oh-vitamin d": "vitamin d",
+    "25-oh vitamin d": "vitamin d",
+    "25(oh)d": "vitamin d",
+    "calcidiol": "vitamin d",
+    "vit b12": "vitamin b12",
+    "vitamine b12": "vitamin b12",
+    "vitamin b12": "vitamin b12",
+    "b12": "vitamin b12",
+    "cobalamine": "vitamin b12",
+    "cobalamin": "vitamin b12",
+    "kreatinine": "creatinine",
+    "kreatinin": "creatinine",
+    "creatinine": "creatinine",
+    "crea": "creatinine",
+    "krea": "creatinine",
+    "ast": "ast",
+    "asat": "ast",
+    "got": "ast",
+    "sgot": "ast",
+    "alt": "alt",
+    "alat": "alt",
+    "gpt": "alt",
+    "sgpt": "alt",
+    "ggt": "ggt",
+    "gamma-gt": "ggt",
+    "γ-gt": "ggt",
+    "?gt": "ggt",
+    "alkaline phosphatase": "alkaline phosphatase",
+    "alkalische fosfatase": "alkaline phosphatase",
+    "alp": "alkaline phosphatase",
+    "leukocytes": "leukocytes",
+    "leukocyten": "leukocytes",
+    "leukozyten": "leukocytes",
+    "wbc": "leukocytes",
+    "white blood cells": "leukocytes",
+    "erythrocytes": "erythrocytes",
+    "erytrocytes": "erythrocytes",
+    "erytrocyten": "erythrocytes",
+    "erythrozyten": "erythrocytes",
+    "rbc": "erythrocytes",
+    "red blood cells": "erythrocytes",
+    "hematocrit": "hematocrit",
+    "hematocriet": "hematocrit",
+    "hematrocryt": "hematocrit",
+    "hämatokrit": "hematocrit",
+    "hct": "hematocrit",
+    "hemoglobin": "hemoglobin",
+    "hemoglobine": "hemoglobin",
+    "hämoglobin": "hemoglobin",
+    "hgb": "hemoglobin",
+    "hb": "hemoglobin",
+    "thrombocytes": "thrombocytes",
+    "trombocytes": "thrombocytes",
+    "trombocyten": "thrombocytes",
+    "thrombozyten": "thrombocytes",
+    "platelets": "thrombocytes",
+    "plt": "thrombocytes",
+    "lymphocytes": "lymphocytes",
+    "lymfocytes": "lymphocytes",
+    "lymfocyten": "lymphocytes",
+    "lymphozyten": "lymphocytes",
+    "monocytes": "monocytes",
+    "monocyten": "monocytes",
+    "monozyten": "monocytes",
+    "ferritin": "ferritin",
+    "ferritine": "ferritin",
+    "homocysteine": "homocysteine",
+    "homocysteïne": "homocysteine",
+    "homocystein": "homocysteine",
+    "glucose": "glucose",
+    "bloedsuiker": "glucose",
+    "blutzucker": "glucose",
+    "cholesterol": "cholesterol",
+    "totaal cholesterol": "cholesterol",
+    "cholesterin": "cholesterol",
+    "triglycerides": "triglycerides",
+    "triglyceriden": "triglycerides",
+    "triglyzeride": "triglycerides",
+    "ureum": "urea",
+    "urea": "urea",
+    "harnstoff": "urea",
+    "bun": "urea",
+    "folic acid": "folate",
+    "foliumzuur": "folate",
+    "folaat": "folate",
+    "folate": "folate",
+    "folsäure": "folate",
+    "bse": "esr",
+    "esr": "esr",
+    "bezinking": "esr",
+    "bsg": "esr",
+    "testosteron": "testosterone",
+    "testosterone": "testosterone",
+    "copper": "copper",
+    "koper": "copper",
+    "kupfer": "copper",
+    "magnesium": "magnesium",
+    "fvc": "lung function (fvc)",
+    "svc": "lung function (fvc)",
+    "lung function": "lung function (fvc)",
+    "longfunctie": "lung function (fvc)",
+    "luchtvochtigheid": "indoor humidity",
+    "humidity": "indoor humidity",
+    "alsfrs-r": "alsfrs-r",
+    "alsfrs": "alsfrs-r",
+}
+
+_CANONICAL_DISPLAY_LABELS: dict[str, str] = {
+    "creatinine": "Creatinine",
+    "vitamin b12": "Vitamin B12",
+    "vitamin d": "Vitamin D (25-OH)",
+    "ast": "AST (ASAT)",
+    "alt": "ALT (ALAT)",
+    "ggt": "GGT",
+    "alkaline phosphatase": "Alkaline Phosphatase (ALP)",
+    "leukocytes": "Leukocytes (WBC)",
+    "erythrocytes": "Erythrocytes (RBC)",
+    "hematocrit": "Hematocrit",
+    "hemoglobin": "Hemoglobin",
+    "thrombocytes": "Thrombocytes (Platelets)",
+    "lymphocytes": "Lymphocytes",
+    "monocytes": "Monocytes",
+    "ferritin": "Ferritin",
+    "homocysteine": "Homocysteine",
+    "glucose": "Glucose",
+    "cholesterol": "Cholesterol",
+    "triglycerides": "Triglycerides",
+    "urea": "Urea",
+    "folate": "Folate (Folic Acid)",
+    "esr": "ESR / BSE",
+    "testosterone": "Testosterone",
+    "copper": "Copper",
+    "magnesium": "Magnesium",
+    "mercury": "Mercury",
+    "lead": "Lead",
+    "alsfrs-r": "ALSFRS-R",
+}
+
+# Standard SI/conventional clinical unit conversions: canonical_key -> (target_unit, {normalized_unit: multiplier})
+_UNIT_CONVERSIONS: dict[str, tuple[str, dict[str, float]]] = {
+    "creatinine": ("µmol/L", {"umol/l": 1.0, "µmol/l": 1.0, "μmol/l": 1.0, "mg/dl": 88.4}),
+    "glucose": ("mmol/L", {"mmol/l": 1.0, "mg/dl": 0.0555}),
+    "cholesterol": ("mmol/L", {"mmol/l": 1.0, "mg/dl": 0.02586}),
+    "ldl": ("mmol/L", {"mmol/l": 1.0, "mg/dl": 0.02586}),
+    "hdl": ("mmol/L", {"mmol/l": 1.0, "mg/dl": 0.02586}),
+    "triglycerides": ("mmol/L", {"mmol/l": 1.0, "mg/dl": 0.01129}),
+    "vitamin b12": ("pmol/L", {"pmol/l": 1.0, "ng/l": 0.7378, "pg/ml": 0.7378}),
+    "vitamin d": ("nmol/L", {"nmol/l": 1.0, "ng/ml": 2.496, "ug/l": 2.496, "µg/l": 2.496}),
+    "folate": ("nmol/L", {"nmol/l": 1.0, "ng/ml": 2.266, "ug/l": 2.266, "µg/l": 2.266}),
+    "hemoglobin": ("mmol/L", {"mmol/l": 1.0, "g/dl": 0.6206, "g/l": 0.06206}),
+    "hematocrit": ("%", {"%": 1.0, "l/l": 100.0}),
+    "leukocytes": ("×10⁹/L", {"x10e9/l": 1.0, "10^9/l": 1.0, "×10⁹/l": 1.0, "/mm3": 0.001, "/ul": 0.001, "/µl": 0.001, "/nl": 1.0}),
+    "urea": ("mmol/L", {"mmol/l": 1.0, "mg/dl": 0.357}),
+    "homocysteine": ("µmol/L", {"umol/l": 1.0, "µmol/l": 1.0, "μmol/l": 1.0, "mg/l": 7.397}),
+    "copper": ("µmol/L", {"umol/l": 1.0, "µmol/l": 1.0, "ug/dl": 0.1574, "µg/dl": 0.1574}),
+    "magnesium": ("mmol/L", {"mmol/l": 1.0, "mg/dl": 0.4114}),
+}
+
+_UNIT_EXTRACT_RE = re.compile(
+    r"(?:<=|>=|<|>|≤|≥)?\s*-?\d+(?:[.,]\d+)?\s*(?P<unit>[A-Za-zµμ%×⁹/\^0-9\*]+(?:/[A-Za-zµμ0-9\^]+)?)\s*$"
+)
+
+
+def _extract_unit_from_value(val_str: str) -> str:
+    m = _UNIT_EXTRACT_RE.search(str(val_str or "").strip())
+    if not m:
+        return ""
+    u = m.group("unit").strip()
+    if u in ("/48", "48"):
+        return ""
+    return u
+
+
+def _normalize_unit_key(unit: str) -> str:
+    return re.sub(r"\s+", "", (unit or "").strip().lower()).replace("μ", "µ")
+
+
+def _convert_to_canonical_unit(
+    canon_key: str,
+    numeric_value: float | None,
+    raw_value: str,
+) -> tuple[float | None, str, bool]:
+    """Return `(converted_value, canonical_unit, was_converted)` when a verified unit conversion exists."""
+    raw_unit = _extract_unit_from_value(raw_value)
+    if numeric_value is None or not raw_unit:
+        return numeric_value, raw_unit, False
+    conv_spec = _UNIT_CONVERSIONS.get(canon_key)
+    if not conv_spec:
+        return numeric_value, raw_unit, False
+    target_unit, factor_map = conv_spec
+    norm_u = _normalize_unit_key(raw_unit)
+    factor = factor_map.get(norm_u)
+    if factor is None:
+        return numeric_value, raw_unit, False
+    converted = round(float(numeric_value) * factor, 4)
+    return converted, target_unit, abs(factor - 1.0) > 1e-9
+
+
+def _normalize_param_key(name: str, ai_alias_map: dict[str, str] | None = None) -> str:
+    raw_clean = re.sub(r"\s+", " ", (name or "").strip())
+    if ai_alias_map and raw_clean in ai_alias_map:
+        mapped = str(ai_alias_map[raw_clean]).strip().lower()
+        if mapped:
+            return _MULTILINGUAL_PARAM_ALIASES.get(mapped, mapped)
+    low = re.sub(r"\([^)]*\)", "", raw_clean).strip().lower()
     low = re.sub(r"\s+", " ", low)
-    aliases = {
-        "kwik": "mercury",
-        "hg": "mercury",
-        "mercury": "mercury",
-        "lood": "lead",
-        "pb": "lead",
-        "gewicht": "body weight",
-        "weight": "body weight",
-        "body weight": "body weight",
-        "vit d": "vitamin d",
-        "vitamine d": "vitamin d",
-        "vitamin d": "vitamin d",
-        "fvc": "lung function (fvc)",
-        "svc": "lung function (fvc)",
-        "lung function": "lung function (fvc)",
-        "luchtvochtigheid": "indoor humidity",
-        "humidity": "indoor humidity",
-        "alsfrs-r": "alsfrs-r",
-        "alsfrs": "alsfrs-r",
-    }
-    for alias, canon in aliases.items():
-        if low == alias or low.startswith(alias + " "):
+    if low in _MULTILINGUAL_PARAM_ALIASES:
+        return _MULTILINGUAL_PARAM_ALIASES[low]
+    for alias, canon in _MULTILINGUAL_PARAM_ALIASES.items():
+        if len(alias) >= 4 and low.startswith(alias + " "):
             return canon
     return low or "unnamed parameter"
+
+
+def _canonicalize_parameter_names_with_ai(
+    raw_names: list[str],
+    *,
+    gemini_client: Any = None,
+    use_ai: bool = True,
+    api_key_override: str | None = None,
+    model_override: str | None = None,
+) -> dict[str, str]:
+    """Optionally use one bounded Gemini call to map multilingual / typo biomarker synonyms to canonical names.
+
+    Sends ONLY short biomarker parameter names (zero patient PII or values). Falls back silently to `{}`.
+    """
+    if not use_ai or gemini_client is None:
+        return {}
+    unique_names = sorted({re.sub(r"\s+", " ", n.strip()) for n in raw_names if n and len(n.strip()) >= 2})
+    if len(unique_names) < 2:
+        return {}
+    try:
+        cfg = gemini_client.get_config(
+            api_key_override=api_key_override,
+            model_override=model_override,
+        )
+        if not cfg.configured:
+            return {}
+        system_instruction = (
+            "You harmonize clinical laboratory biomarker names across languages (Dutch, English, German, French, Spanish, etc.) and OCR typos.\n"
+            "Given a list of biomarker names, return a JSON object mapping ONLY names that are synonyms, translations, or typos of another biomarker to one canonical English clinical name (lowercase).\n"
+            "Do NOT merge genuinely distinct biomarkers (e.g. keep AST separate from ALT, keep Vitamin B12 separate from Vitamin D, keep MCV separate from MCHC).\n"
+            "Return ONLY valid JSON: {\"aliases\": {\"Original Name\": \"canonical english name\"}}"
+        )
+        user_prompt = json.dumps({"names": unique_names[:60]}, ensure_ascii=False)
+        res = gemini_client.generate(
+            system_instruction=system_instruction,
+            user_prompt=user_prompt,
+            api_key_override=api_key_override,
+            model_override=model_override,
+            temperature=0.0,
+            max_output_tokens=500,
+        )
+        raw = res.text.strip()
+        if raw.startswith("```"):
+            raw = re.sub(r"^```(?:json)?\s*", "", raw)
+            raw = re.sub(r"\s*```$", "", raw)
+        parsed = json.loads(raw)
+        aliases = parsed.get("aliases") if isinstance(parsed, dict) else None
+        if isinstance(aliases, dict):
+            return {
+                str(k).strip(): str(v).strip().lower()
+                for k, v in aliases.items()
+                if str(k).strip() and str(v).strip()
+            }
+    except Exception:  # noqa: BLE001
+        return {}
+    return {}
+
+
+def _spearman_rank_correlation(xs: list[float], ys: list[float]) -> float | None:
+    """Compute Spearman rank correlation coefficient rho with average-rank tie handling (zero dependencies)."""
+    n = len(xs)
+    if n < 4 or len(ys) != n:
+        return None
+
+    def _ranks(vals: list[float]) -> list[float]:
+        indexed = sorted(enumerate(vals), key=lambda t: t[1])
+        ranks = [0.0] * n
+        i = 0
+        while i < n:
+            j = i
+            while j + 1 < n and indexed[j + 1][1] == indexed[i][1]:
+                j += 1
+            avg_rank = (i + j) / 2.0 + 1.0
+            for k in range(i, j + 1):
+                ranks[indexed[k][0]] = avg_rank
+            i = j + 1
+        return ranks
+
+    rx = _ranks(xs)
+    ry = _ranks(ys)
+    mean_x = sum(rx) / n
+    mean_y = sum(ry) / n
+    num = sum((a - mean_x) * (b - mean_y) for a, b in zip(rx, ry))
+    den_x = sum((a - mean_x) ** 2 for a in rx) ** 0.5
+    den_y = sum((b - mean_y) ** 2 for b in ry) ** 0.5
+    if den_x <= 1e-12 or den_y <= 1e-12:
+        return None
+    return round(max(-1.0, min(1.0, num / (den_x * den_y))), 3)
 
 
 def _parse_iso_date(raw: str | None) -> date | None:
@@ -591,6 +881,10 @@ def run_step1_document_extraction(
 def run_step2_build_virtual_timeline(
     *,
     pipeline_dir: Path = DEFAULT_PIPELINE_DIR,
+    gemini_client: Any = None,
+    use_ai: bool = False,
+    api_key_override: str | None = None,
+    model_override: str | None = None,
 ) -> tuple[dict[str, Any], Path]:
     """Stage 2: Read all Stage-1 document JSONs and merge them onto one virtual chronological timeline."""
     step1_dir = pipeline_dir / "step1_documents"
@@ -602,6 +896,29 @@ def run_step2_build_virtual_timeline(
     series_buckets: dict[str, dict[str, Any]] = {}
     source_docs: list[str] = []
 
+    # Pre-read Stage-1 JSONs so optional AI canonicalizer can harmonize multilingual synonyms in one call
+    loaded_docs: list[tuple[str, dict[str, Any]]] = []
+    raw_param_names: list[str] = []
+    for json_path in sorted(step1_dir.glob("*.json")):
+        try:
+            doc_data = json.loads(json_path.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError):
+            continue
+        doc_name = str(doc_data.get("document_name") or json_path.name)
+        loaded_docs.append((doc_name, doc_data))
+        for meas in doc_data.get("measurements") or []:
+            p_nm = str(meas.get("parameter") or "").strip()
+            if p_nm:
+                raw_param_names.append(p_nm)
+
+    ai_alias_map = _canonicalize_parameter_names_with_ai(
+        raw_param_names,
+        gemini_client=gemini_client,
+        use_ai=use_ai,
+        api_key_override=api_key_override,
+        model_override=model_override,
+    )
+
     def _add_to_series(
         *,
         param_display: str,
@@ -612,34 +929,42 @@ def run_step2_build_virtual_timeline(
         source_doc: str,
         snippet: str,
     ) -> None:
-        canon = _normalize_param_key(param_display)
+        canon = _normalize_param_key(param_display, ai_alias_map=ai_alias_map)
+        conv_num, canon_unit, was_converted = _convert_to_canonical_unit(canon, numeric_value, value)
+        display_label = _CANONICAL_DISPLAY_LABELS.get(canon, param_display)
         if canon not in series_buckets:
             series_buckets[canon] = {
                 "parameter_key": canon,
-                "parameter_label": param_display,
+                "parameter_label": display_label,
                 "points": [],
                 "source_documents": [],
+                "original_names": [],
             }
         bucket = series_buckets[canon]
+        if param_display and param_display not in bucket["original_names"]:
+            bucket["original_names"].append(param_display)
         if source_doc and source_doc not in bucket["source_documents"]:
             bucket["source_documents"].append(source_doc)
+        display_val = (
+            f"{_format_clean_num(conv_num)} {canon_unit} (orig: {value})"
+            if was_converted and conv_num is not None and canon_unit
+            else value
+        )
         bucket["points"].append(
             {
                 "date": entry_date,
-                "value": value,
-                "numeric_value": numeric_value,
+                "value": display_val,
+                "raw_value": value,
+                "numeric_value": conv_num,
+                "unit": canon_unit,
+                "unit_converted": was_converted,
                 "status_or_ref": status_or_ref,
                 "source_document": source_doc,
                 "snippet": snippet,
             }
         )
 
-    for json_path in sorted(step1_dir.glob("*.json")):
-        try:
-            doc_data = json.loads(json_path.read_text(encoding="utf-8"))
-        except (OSError, json.JSONDecodeError):
-            continue
-        doc_name = str(doc_data.get("document_name") or json_path.name)
+    for doc_name, doc_data in loaded_docs:
         source_docs.append(doc_name)
 
         for sc in doc_data.get("alsfrs_scores") or []:
@@ -776,9 +1101,21 @@ def run_step2_build_virtual_timeline(
                 dedup_pts.append(p)
 
         numeric_pts = [p for p in dedup_pts if isinstance(p.get("numeric_value"), (int, float))]
+        distinct_units = sorted({
+            _normalize_unit_key(str(p.get("unit") or ""))
+            for p in numeric_pts
+            if str(p.get("unit") or "").strip()
+        })
+        any_converted = any(bool(p.get("unit_converted")) for p in numeric_pts)
+        unit_warning = ""
+        if len(distinct_units) > 1:
+            unit_warning = f"Mixed incompatible units ({', '.join(distinct_units)}) — values not directly comparable"
+
         trend = "single_point"
         delta: float | None = None
-        if len(numeric_pts) >= 2:
+        if unit_warning:
+            trend = "mixed_units"
+        elif len(numeric_pts) >= 2:
             first_v = float(numeric_pts[0]["numeric_value"])
             last_v = float(numeric_pts[-1]["numeric_value"])
             delta = round(last_v - first_v, 3)
@@ -795,9 +1132,12 @@ def run_step2_build_virtual_timeline(
             {
                 "parameter_key": bucket["parameter_key"],
                 "parameter_label": bucket["parameter_label"],
+                "original_names": bucket.get("original_names") or [bucket["parameter_label"]],
                 "measurement_count": len(dedup_pts),
                 "cross_study": len(bucket["source_documents"]) > 1,
                 "source_documents": bucket["source_documents"],
+                "unit_converted": any_converted,
+                "unit_warning": unit_warning,
                 "trend": trend,
                 "delta": delta,
                 "points": dedup_pts,
@@ -860,6 +1200,8 @@ def run_step3_evaluate_timeline(
                 "cross_study": bool(s.get("cross_study")),
                 "trend": s.get("trend", "single_point"),
                 "delta": s.get("delta"),
+                "unit_converted": bool(s.get("unit_converted")),
+                "unit_warning": str(s.get("unit_warning") or ""),
                 "first_date": first_p.get("date") or "undated",
                 "first_value": first_p.get("value") or "",
                 "latest_date": last_p.get("date") or "undated",
@@ -870,6 +1212,8 @@ def run_step3_evaluate_timeline(
         )
 
         # Build clean chronological numeric series for interactive multi-parameter comparison chart
+        if s.get("trend") == "mixed_units":
+            continue
         by_date: dict[str, dict[str, Any]] = {}
         for p in pts:
             d_str = str(p.get("date") or "")
@@ -891,16 +1235,6 @@ def run_step3_evaluate_timeline(
                     "points": clean_pts,
                 }
             )
-
-    chart_series.sort(
-        key=lambda cs: (
-            0 if cs["is_alsfrs"] else 1,
-            0 if cs["cross_study"] else 1,
-            -len(cs["points"]),
-            cs["parameter"].lower(),
-        )
-    )
-    chart_series = chart_series[:18]
 
     # 2. Separate constant / ongoing background treatments from period-specific changes
     alsfrs_entries = [
@@ -1004,6 +1338,80 @@ def run_step3_evaluate_timeline(
         "treatments": sum(1 for e in entries if e.get("kind") == "treatment"),
     }
 
+    # 4. Statistical Spearman rank correlations between multi-point biomarkers and interpolated ALSFRS-R
+    alsfrs_known_pts: list[tuple[date, float]] = []
+    alsfrs_by_d: dict[date, float] = {}
+    for ae in alsfrs_entries:
+        ad = _parse_iso_date(ae.get("date"))
+        if ad is not None:
+            alsfrs_by_d[ad] = float(ae["numeric_value"])
+    alsfrs_known_pts = sorted(alsfrs_by_d.items(), key=lambda t: t[0])
+
+    parameter_alsfrs_correlations: list[dict[str, Any]] = []
+    all_corr_by_param: dict[str, float] = {}
+    if len(alsfrs_known_pts) >= 4:
+        first_als_d = alsfrs_known_pts[0][0]
+        last_als_d = alsfrs_known_pts[-1][0]
+        for s in series_list:
+            param_label = str(s.get("parameter_label") or "")
+            if param_label.strip().upper().startswith("ALSFRS") or s.get("trend") == "mixed_units":
+                continue
+            by_d: dict[date, float] = {}
+            for p in s.get("points") or []:
+                pd_obj = _parse_iso_date(p.get("date"))
+                num_v = p.get("numeric_value")
+                if pd_obj is not None and isinstance(num_v, (int, float)):
+                    # Only pair measurements within the ALSFRS-R observation window (+-30 days)
+                    if (first_als_d - pd_obj).days <= 30 and (pd_obj - last_als_d).days <= 30:
+                        by_d[pd_obj] = float(num_v)
+            if len(by_d) < 4:
+                continue
+            paired_dates = sorted(by_d.keys())
+            xs: list[float] = []
+            ys: list[float] = []
+            for pd_obj in paired_dates:
+                interp = _interpolate_alsfrs_integer(pd_obj, alsfrs_known_pts)
+                if interp is not None:
+                    xs.append(by_d[pd_obj])
+                    ys.append(float(interp))
+            rho = _spearman_rank_correlation(xs, ys)
+            if rho is None:
+                continue
+            all_corr_by_param[param_label.lower()] = rho
+            if abs(rho) < 0.40:
+                continue
+            strength = "strong" if abs(rho) >= 0.65 else "moderate"
+            direction = "positive" if rho > 0 else "negative"
+            parameter_alsfrs_correlations.append(
+                {
+                    "parameter": param_label,
+                    "rho": rho,
+                    "n_points": len(xs),
+                    "strength": strength,
+                    "direction": direction,
+                    "period": f"{paired_dates[0].isoformat()} → {paired_dates[-1].isoformat()}",
+                    "unit_converted": bool(s.get("unit_converted")),
+                    "caveat": "Exploratory rank correlation only — correlation does not imply causation.",
+                }
+            )
+        parameter_alsfrs_correlations.sort(key=lambda c: (-abs(c["rho"]), -c["n_points"]))
+
+    # Finalize chart_series order strictly by |rho| (strongest positive or negative correlation first,
+    # right after ALSFRS-R), attaching rho to each series for display in the interactive legend index.
+    for cs in chart_series:
+        rho_val = all_corr_by_param.get(cs["parameter"].lower())
+        cs["rho"] = rho_val
+    chart_series.sort(
+        key=lambda cs: (
+            0 if cs["is_alsfrs"] else 1,
+            0 if cs["rho"] is not None else 1,
+            -abs(float(cs["rho"])) if cs["rho"] is not None else 0.0,
+            0 if cs["cross_study"] else 1,
+            -len(cs["points"]),
+            cs["parameter"].lower(),
+        )
+    )
+
     evaluation = {
         "schema_version": "1.0",
         "stage": "step3_timeline_evaluation",
@@ -1015,6 +1423,7 @@ def run_step3_evaluate_timeline(
         "cross_study_parameter_count": sum(1 for p in parameter_evolutions if p["cross_study"]),
         "background_treatments": background_treatments[:10],
         "temporal_correlations": temporal_correlations,
+        "parameter_alsfrs_correlations": parameter_alsfrs_correlations[:10],
     }
 
     out_path = step3_dir / "timeline_evaluation.json"

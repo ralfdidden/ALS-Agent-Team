@@ -2246,6 +2246,7 @@
         const paramEvos = Array.isArray(tlEval.parameter_evolutions) ? tlEval.parameter_evolutions : [];
         const bgTreatments = Array.isArray(tlEval.background_treatments) ? tlEval.background_treatments : [];
         const tempCorrs = Array.isArray(tlEval.temporal_correlations) ? tlEval.temporal_correlations : [];
+        const paramCorrs = Array.isArray(tlEval.parameter_alsfrs_correlations) ? tlEval.parameter_alsfrs_correlations : [];
         const chartSeries = Array.isArray(tlEval.chart_series) ? tlEval.chart_series : [];
         const evalCounts = tlEval.dated_entry_counts || {};
         const csvReady = Boolean(tlEval.csv_export_path);
@@ -2439,10 +2440,14 @@
                 </g>
               `);
 
+              const rhoTag =
+                typeof s.rho === 'number' && !Number.isNaN(s.rho)
+                  ? ` <span style="font-weight:500;font-size:0.72rem;color:var(--muted);">${s.rho >= 0 ? '+' : ''}${s.rho.toFixed(2)}</span>`
+                  : '';
               pillsHtmlParts.push(`
                 <button type="button" class="mp-pill" data-series-idx="${sIdx}" aria-pressed="true" title="Toggle ${esc(s.parameter)}">
                   <span class="mp-swatch" style="background:${color};"></span>
-                  <span>${esc(s.parameter)}</span>
+                  <span>${esc(s.parameter)}${rhoTag}</span>
                 </button>
               `);
             });
@@ -2518,6 +2523,28 @@
                   }
                   ${multiParamChartHtml}
                   ${
+                    paramCorrs.length
+                      ? `<div style="margin-top:1rem;">
+                           <div style="font-weight:700;font-size:0.9rem;margin-bottom:0.35rem;">Statistical Trend Correlations with ALSFRS-R <span style="font-weight:400;font-size:0.8rem;color:var(--muted);">(Spearman ρ across overlapping dates · exploratory only, correlation ≠ causation)</span></div>
+                           <ul class="bullet-list" style="margin:0 0 0 1.1rem;">
+                             ${paramCorrs
+                               .map((pc) => {
+                                 const rhoNum = Number(pc.rho || 0);
+                                 const rhoStr = `${rhoNum >= 0 ? '+' : ''}${rhoNum.toFixed(2)}`;
+                                 const badgeCls = pc.direction === 'positive' ? 'badge-teal' : 'badge-amber';
+                                 const dirText =
+                                   pc.direction === 'positive'
+                                     ? 'moves in same direction as ALSFRS-R'
+                                     : 'moves opposite to ALSFRS-R';
+                                 const convBadge = pc.unit_converted ? ' <span class="badge badge-blue">units normalized</span>' : '';
+                                 return `<li><strong>${esc(pc.parameter || '')}</strong> <span class="badge ${badgeCls}">ρ = ${esc(rhoStr)} (${esc(pc.strength || '')})</span> — ${dirText} (<em>n=${esc(pc.n_points)}</em>, ${esc(pc.period || '')})${convBadge}</li>`;
+                               })
+                               .join('')}
+                           </ul>
+                         </div>`
+                      : ''
+                  }
+                  ${
                     bgTreatments.length
                       ? `<div style="margin-top:1rem;">
                            <div style="font-weight:700;font-size:0.9rem;margin-bottom:0.35rem;">Ongoing / Constant Background Treatments <span style="font-weight:400;font-size:0.8rem;color:var(--muted);">(not repeated on each ALSFRS-R step unless started or stopped)</span></div>
@@ -2553,7 +2580,12 @@
                                  const flagStr = (p.status_flags || []).length
                                    ? ` <span class="badge badge-amber">${esc(p.status_flags.join(' · '))}</span>`
                                    : '';
-                                 return `<li><strong>${esc(p.parameter || '')}</strong>: ${valRange}${trendBadge}${crossBadge}${flagStr}</li>`;
+                                 const unitNote = p.unit_warning
+                                   ? ` <span class="badge badge-amber">${esc(p.unit_warning)}</span>`
+                                   : p.unit_converted
+                                     ? ' <span class="badge badge-teal">units standardized</span>'
+                                     : '';
+                                 return `<li><strong>${esc(p.parameter || '')}</strong>: ${valRange}${trendBadge}${crossBadge}${unitNote}${flagStr}</li>`;
                                })
                                .join('')}
                            </ul>
