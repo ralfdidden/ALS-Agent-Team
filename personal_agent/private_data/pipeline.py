@@ -143,6 +143,8 @@ def _extract_pivoted_matrix_measurements(doc_text: str) -> list[dict[str, Any]]:
     header_idx = -1
     date_col_map: dict[int, str] = {}
     unit_col = -1
+    lower_range_col = -1
+    upper_range_col = -1
     status_col = -1
     header_offset = 0
 
@@ -162,11 +164,15 @@ def _extract_pivoted_matrix_measurements(doc_text: str) -> list[dict[str, Any]]:
             if cells and cells[0].strip().lower() in ("unit", "units", "eenheid"):
                 header_offset = 1
                 unit_col = 1
-            else:
-                for ci, cell in enumerate(cells):
-                    if cell.strip().lower() in ("unit", "units", "eenheid"):
-                        unit_col = ci
-                        break
+            for ci, cell in enumerate(cells):
+                low_c = cell.strip().lower()
+                actual_ci = ci + header_offset
+                if unit_col < 0 and low_c in ("unit", "units", "eenheid"):
+                    unit_col = actual_ci
+                elif lower_range_col < 0 and low_c in ("lower range", "ref min", "min", "normal low", "ondergrens"):
+                    lower_range_col = actual_ci
+                elif upper_range_col < 0 and low_c in ("upper range", "ref max", "max", "normal high", "bovengrens"):
+                    upper_range_col = actual_ci
             date_col_map = {ci + header_offset: d_iso for ci, d_iso in found_dates.items()}
             break
 
@@ -186,6 +192,8 @@ def _extract_pivoted_matrix_measurements(doc_text: str) -> list[dict[str, Any]]:
         if _PURE_NUM_RE.match(param):
             continue
         unit = cells[unit_col].strip() if (0 <= unit_col < len(cells)) else ""
+        ref_low = _parse_float(cells[lower_range_col]) if (0 <= lower_range_col < len(cells)) else None
+        ref_high = _parse_float(cells[upper_range_col]) if (0 <= upper_range_col < len(cells)) else None
         # Check optional status text column just before first date column (e.g. "too high", "too low")
         row_status = ""
         for sc in range(max(1, first_date_col - 2), first_date_col):
@@ -217,6 +225,8 @@ def _extract_pivoted_matrix_measurements(doc_text: str) -> list[dict[str, Any]]:
                     "parameter": param,
                     "value": val_str,
                     "numeric_value": round(num_val, 3),
+                    "ref_low": ref_low,
+                    "ref_high": ref_high,
                     "status_or_ref": row_status,
                     "theme": "bloodwork_matrix",
                     "snippet": f"{param}: {val_str} ({d_iso})",
@@ -526,7 +536,7 @@ def _extract_unit_from_value(val_str: str) -> str:
     if not m:
         return ""
     u = m.group("unit").strip()
-    if u in ("/48", "48"):
+    if u in ("/48", "48") or not any(ch.isalpha() or ch in "%µμ" for ch in u):
         return ""
     return u
 
@@ -928,9 +938,22 @@ def run_step2_build_virtual_timeline(
         status_or_ref: str,
         source_doc: str,
         snippet: str,
+        ref_low: float | None = None,
+        ref_high: float | None = None,
     ) -> None:
         canon = _normalize_param_key(param_display, ai_alias_map=ai_alias_map)
         conv_num, canon_unit, was_converted = _convert_to_canonical_unit(canon, numeric_value, value)
+        # Apply the exact same unit conversion factor to reference bounds if present
+        conv_ref_low = ref_low
+        conv_ref_high = ref_high
+        if ref_low is not None:
+            rl_c, _, _ = _convert_to_canonical_unit(canon, ref_low, value)
+            if rl_c is not None:
+                conv_ref_low = rl_c
+        if ref_high is not None:
+            rh_c, _, _ = _convert_to_canonical_unit(canon, ref_high, value)
+            if rh_c is not None:
+                conv_ref_high = rh_c
         display_label = _CANONICAL_DISPLAY_LABELS.get(canon, param_display)
         if canon not in series_buckets:
             series_buckets[canon] = {
@@ -939,8 +962,18 @@ def run_step2_build_virtual_timeline(
                 "points": [],
                 "source_documents": [],
                 "original_names": [],
+                "ref_low": None,
+                "ref_high": None,
+                "ref_unit": "",
             }
         bucket = series_buckets[canon]
+        if conv_ref_low is not None and bucket["ref_low"] is None:
+            bucket["ref_low"] = conv_ref_low
+            bucket["ref_unit"] = canon_unit
+        if conv_ref_high is not None and bucket["ref_high"] is None:
+            bucket["ref_high"] = conv_ref_high
+            if not bucket["ref_unit"]:
+                bucket["ref_unit"] = canon_unit
         if param_display and param_display not in bucket["original_names"]:
             bucket["original_names"].append(param_display)
         if source_doc and source_doc not in bucket["source_documents"]:
@@ -994,6 +1027,8 @@ def run_step2_build_virtual_timeline(
                 status_or_ref="",
                 source_doc=doc_name,
                 snippet=sc.get("excerpt") or "",
+                ref_low=0.0,
+                ref_high=48.0,
             )
 
         for meas in doc_data.get("measurements") or []:
@@ -1026,6 +1061,8 @@ def run_step2_build_virtual_timeline(
                 status_or_ref=status_ref,
                 source_doc=doc_name,
                 snippet=meas.get("snippet") or "",
+                ref_low=meas.get("ref_low"),
+                ref_high=meas.get("ref_high"),
             )
 
         for tr in doc_data.get("treatments") or []:
@@ -1128,6 +1165,11 @@ def run_step2_build_virtual_timeline(
         elif not numeric_pts:
             trend = "non_numeric"
 
+        ref_low = bucket.get("ref_low")
+        ref_high = bucket.get("ref_high")
+        if ref_low is None and isinstance(ref_high, (int, float)) and ref_high > 0:
+            ref_low = 0.0
+
         parameter_series.append(
             {
                 "parameter_key": bucket["parameter_key"],
@@ -1138,6 +1180,9 @@ def run_step2_build_virtual_timeline(
                 "source_documents": bucket["source_documents"],
                 "unit_converted": any_converted,
                 "unit_warning": unit_warning,
+                "ref_low": ref_low,
+                "ref_high": ref_high,
+                "ref_unit": bucket.get("ref_unit") or "",
                 "trend": trend,
                 "delta": delta,
                 "points": dedup_pts,
@@ -1232,6 +1277,9 @@ def run_step3_evaluate_timeline(
                     "is_alsfrs": param_label.strip().upper().startswith("ALSFRS"),
                     "cross_study": bool(s.get("cross_study")),
                     "trend": str(s.get("trend") or ""),
+                    "ref_low": s.get("ref_low"),
+                    "ref_high": s.get("ref_high"),
+                    "ref_unit": str(s.get("ref_unit") or ""),
                     "points": clean_pts,
                 }
             )

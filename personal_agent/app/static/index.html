@@ -622,6 +622,27 @@
       font-size: 0.8rem;
       color: var(--ink-secondary);
     }
+    .mp-mode-switch {
+      display: inline-flex;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      overflow: hidden;
+      background: #ffffff;
+    }
+    .mp-mode-btn {
+      border: none;
+      background: transparent;
+      padding: 0.25rem 0.6rem;
+      font-size: 0.78rem;
+      font-weight: 600;
+      color: var(--muted);
+      cursor: pointer;
+      transition: background 0.15s ease, color 0.15s ease;
+    }
+    .mp-mode-btn.is-active {
+      background: var(--violet);
+      color: #ffffff;
+    }
 
     footer {
       margin-top: 2rem;
@@ -1176,14 +1197,6 @@
               ? 'Central HTTP Stub'
               : 'Local Stub';
 
-        const localCtxHtml =
-          data.local_context_used && (data.local_context_highlights || []).length
-            ? `<div class="section-block" style="background:#f0fdfa;border:1px solid #99f6e4;border-radius:10px;padding:0.75rem 0.9rem;">
-                 <h3 style="margin-top:0;color:#0f766e;">Your Local Investigation Context (Strictly Local)</h3>
-                 <ul class="bullet-list">${data.local_context_highlights.map((h) => `<li>${esc(h)}</li>`).join('')}</ul>
-               </div>`
-            : '';
-
         const highlightsHtml = (data.highlights || []).length
           ? `<div class="section-block">
                <h3>Central Knowledge Key Points</h3>
@@ -1251,7 +1264,6 @@
             <div style="display:flex;flex-wrap:wrap;gap:0.35rem;">${badgesHtml}</div>
           </div>
           <div class="card-body">
-            ${localCtxHtml}
             ${answerHtml}
             ${highlightsHtml}
             ${webResultsHtml}
@@ -2334,14 +2346,15 @@
                </div>`
             : '';
 
-        // Interactive Multi-Parameter Comparison Chart (all lines visible by default, clickable toggle pills)
-        let multiParamChartHtml = '';
-        if (chartSeries.length >= 2) {
-          const MP_COLORS = [
-            '#6d28d9', '#0f766e', '#1d4ed8', '#d97706', '#be123c', '#059669',
-            '#7c3aed', '#0284c7', '#ea580c', '#db2777', '#4f46e5', '#0d9488',
-            '#b45309', '#9333ea', '#2563eb', '#dc2626', '#16a34a', '#64748b',
-          ];
+        // Interactive Multi-Parameter Comparison Chart (all lines visible by default, clickable toggle pills,
+        // plus live switch between Reference range 0-100% and Relative min-max trend)
+        const MP_COLORS = [
+          '#6d28d9', '#0f766e', '#1d4ed8', '#d97706', '#be123c', '#059669',
+          '#7c3aed', '#0284c7', '#ea580c', '#db2777', '#4f46e5', '#0d9488',
+          '#b45309', '#9333ea', '#2563eb', '#dc2626', '#16a34a', '#64748b',
+        ];
+        const mpChartMeta = (() => {
+          if (chartSeries.length < 2) return null;
           const allMs = [];
           for (const s of chartSeries) {
             for (const pt of s.points || []) {
@@ -2349,139 +2362,196 @@
               if (!Number.isNaN(ms)) allMs.push(ms);
             }
           }
-          if (allMs.length >= 2) {
-            const minMs = Math.min(...allMs);
-            const maxMs = Math.max(...allMs);
-            const spanMs = Math.max(1, maxMs - minMs);
-            const W = 760;
-            const H = 260;
-            const padL = 44;
-            const padR = 20;
-            const padT = 18;
-            const padB = 34;
-            const plotW = W - padL - padR;
-            const plotH = H - padT - padB;
-            const xOf = (ms) => padL + ((ms - minMs) / spanMs) * plotW;
-            const yOf = (norm) => padT + (1 - norm) * plotH;
+          if (allMs.length < 2) return null;
+          const minMs = Math.min(...allMs);
+          const maxMs = Math.max(...allMs);
+          return { minMs, maxMs, spanMs: Math.max(1, maxMs - minMs), W: 760, H: 270 };
+        })();
 
-            const gridLines = [0, 0.25, 0.5, 0.75, 1]
-              .map((frac) => {
-                const y = yOf(frac).toFixed(1);
-                const lbl = `${Math.round(frac * 100)}%`;
+        function buildMultiParamSvg(mode) {
+          if (!mpChartMeta) return '';
+          const { minMs, spanMs, W, H } = mpChartMeta;
+          const padL = 48;
+          const padR = 20;
+          const padT = 18;
+          const padB = 34;
+          const plotW = W - padL - padR;
+          const plotH = H - padT - padB;
+          const xOf = (ms) => padL + ((ms - minMs) / spanMs) * plotW;
+
+          const isRefMode = mode === 'ref';
+          const yMin = isRefMode ? -0.5 : 0.0;
+          const yMax = isRefMode ? 1.5 : 1.0;
+          const ySpan = yMax - yMin;
+          const yOf = (val) => padT + (1 - (val - yMin) / ySpan) * plotH;
+
+          const normalBandSvg = isRefMode
+            ? `<rect x="${padL}" y="${yOf(1.0).toFixed(1)}" width="${plotW}" height="${(yOf(0.0) - yOf(1.0)).toFixed(1)}" fill="#dcfce7" opacity="0.55" />`
+            : '';
+
+          const ticks = isRefMode ? [-0.5, 0, 0.5, 1.0, 1.5] : [0, 0.25, 0.5, 0.75, 1.0];
+          const gridLines = ticks
+            .map((frac) => {
+              const y = yOf(frac).toFixed(1);
+              const lbl = `${Math.round(frac * 100)}%`;
+              const isRefBound = isRefMode && (frac === 0 || frac === 1.0);
+              const strokeCol = isRefBound ? '#16a34a' : '#e2e8f0';
+              const strokeDash = isRefBound ? '4,3' : frac === yMin || frac === yMax ? '' : '3,3';
+              return `
+                <line x1="${padL}" y1="${y}" x2="${W - padR}" y2="${y}" stroke="${strokeCol}" stroke-width="${isRefBound ? '1.2' : '1'}" stroke-dasharray="${strokeDash}" />
+                <text x="${padL - 6}" y="${(Number(y) + 3.5).toFixed(1)}" text-anchor="end" font-size="10" fill="${isRefBound ? '#15803d' : '#64748b'}" font-weight="${isRefBound ? '700' : '400'}">${lbl}</text>
+              `;
+            })
+            .join('');
+
+          const tickCount = 5;
+          const xTicks = Array.from({ length: tickCount }, (_, ti) => {
+            const frac = ti / (tickCount - 1);
+            const tMs = minMs + frac * spanMs;
+            const dObj = new Date(tMs);
+            const lbl = `${dObj.getUTCFullYear()}-${String(dObj.getUTCMonth() + 1).padStart(2, '0')}`;
+            const x = xOf(tMs).toFixed(1);
+            return `
+              <line x1="${x}" y1="${H - padB}" x2="${x}" y2="${H - padB + 4}" stroke="#94a3b8" stroke-width="1" />
+              <text x="${x}" y="${H - 12}" text-anchor="middle" font-size="10" fill="#64748b">${lbl}</text>
+            `;
+          }).join('');
+
+          const seriesSvgParts = [];
+          chartSeries.forEach((s, sIdx) => {
+            const color = MP_COLORS[sIdx % MP_COLORS.length];
+            const pts = (s.points || []).filter((p) => !Number.isNaN(Date.parse(p.date)));
+            if (pts.length < 2) return;
+            const vals = pts.map((p) => Number(p.numeric_value));
+            const vMin = Math.min(...vals);
+            const vMax = Math.max(...vals);
+            const vSpan = vMax - vMin;
+            const hasRef =
+              typeof s.ref_low === 'number' &&
+              typeof s.ref_high === 'number' &&
+              !Number.isNaN(s.ref_low) &&
+              !Number.isNaN(s.ref_high) &&
+              s.ref_high > s.ref_low;
+
+            const coords = pts.map((p) => {
+              const ms = Date.parse(p.date);
+              const numV = Number(p.numeric_value);
+              let rawNorm;
+              let clamped = false;
+              let refNote = '';
+              if (isRefMode && hasRef) {
+                rawNorm = (numV - s.ref_low) / (s.ref_high - s.ref_low);
+                const pctInt = Math.round(rawNorm * 100);
+                refNote = `${pctInt}% of ref [${s.ref_low}–${s.ref_high}${s.ref_unit ? ' ' + s.ref_unit : ''}]`;
+                if (rawNorm < yMin) {
+                  rawNorm = yMin;
+                  clamped = true;
+                } else if (rawNorm > yMax) {
+                  rawNorm = yMax;
+                  clamped = true;
+                }
+              } else {
+                rawNorm = vSpan > 1e-9 ? (numV - vMin) / vSpan : 0.5;
+                if (isRefMode && !hasRef) {
+                  refNote = 'no ref range → own min–max';
+                }
+              }
+              return {
+                x: xOf(ms),
+                y: yOf(rawNorm),
+                date: p.date,
+                value: p.value,
+                clamped,
+                refNote,
+              };
+            });
+
+            const polyPoints = coords.map((c) => `${c.x.toFixed(1)},${c.y.toFixed(1)}`).join(' ');
+            const strokeW = s.is_alsfrs ? '3' : '1.8';
+            const circles = coords
+              .map((c) => {
+                const titleTxt = c.refNote
+                  ? `${s.parameter}: ${c.value} (${c.date}) · ${c.refNote}`
+                  : `${s.parameter}: ${c.value} (${c.date})`;
                 return `
-                  <line x1="${padL}" y1="${y}" x2="${W - padR}" y2="${y}" stroke="#e2e8f0" stroke-width="1" stroke-dasharray="${frac === 0 || frac === 1 ? '' : '3,3'}" />
-                  <text x="${padL - 6}" y="${(Number(y) + 3.5).toFixed(1)}" text-anchor="end" font-size="10" fill="#64748b">${lbl}</text>
+                  <circle
+                    class="mp-point"
+                    cx="${c.x.toFixed(1)}"
+                    cy="${c.y.toFixed(1)}"
+                    r="${c.clamped ? '4.5' : s.is_alsfrs ? '3.8' : '3'}"
+                    fill="${c.clamped ? '#ffffff' : color}"
+                    stroke="${c.clamped ? color : '#ffffff'}"
+                    stroke-width="${c.clamped ? '2.2' : '1'}"
+                    data-param="${esc(s.parameter)}"
+                    data-date="${esc(c.date)}"
+                    data-val="${esc(c.value)}"
+                    data-ref="${esc(c.refNote)}"
+                  ><title>${esc(titleTxt)}</title></circle>
                 `;
               })
               .join('');
 
-            const tickCount = 5;
-            const xTicks = Array.from({ length: tickCount }, (_, ti) => {
-              const frac = ti / (tickCount - 1);
-              const tMs = minMs + frac * spanMs;
-              const dObj = new Date(tMs);
-              const lbl = `${dObj.getUTCFullYear()}-${String(dObj.getUTCMonth() + 1).padStart(2, '0')}`;
-              const x = xOf(tMs).toFixed(1);
-              return `
-                <line x1="${x}" y1="${H - padB}" x2="${x}" y2="${H - padB + 4}" stroke="#94a3b8" stroke-width="1" />
-                <text x="${x}" y="${H - 12}" text-anchor="middle" font-size="10" fill="#64748b">${lbl}</text>
-              `;
-            }).join('');
+            seriesSvgParts.push(`
+              <g class="mp-series" data-series-idx="${sIdx}">
+                <polyline fill="none" stroke="${color}" stroke-width="${strokeW}" stroke-linejoin="round" stroke-linecap="round" points="${polyPoints}" opacity="${s.is_alsfrs ? '1' : '0.88'}" />
+                ${circles}
+              </g>
+            `);
+          });
 
-            const seriesSvgParts = [];
-            const pillsHtmlParts = [];
+          return `${normalBandSvg}${gridLines}${xTicks}${seriesSvgParts.join('')}`;
+        }
 
-            chartSeries.forEach((s, sIdx) => {
-              const color = MP_COLORS[sIdx % MP_COLORS.length];
-              const pts = (s.points || []).filter((p) => !Number.isNaN(Date.parse(p.date)));
-              if (pts.length < 2) return;
-              const vals = pts.map((p) => Number(p.numeric_value));
-              const vMin = Math.min(...vals);
-              const vMax = Math.max(...vals);
-              const vSpan = vMax - vMin;
+        let multiParamChartHtml = '';
+        if (mpChartMeta) {
+          const pillsHtmlParts = [];
+          chartSeries.forEach((s, sIdx) => {
+            const pts = (s.points || []).filter((p) => !Number.isNaN(Date.parse(p.date)));
+            if (pts.length < 2) return;
+            const color = MP_COLORS[sIdx % MP_COLORS.length];
+            const rhoTag =
+              typeof s.rho === 'number' && !Number.isNaN(s.rho)
+                ? ` <span style="font-weight:500;font-size:0.72rem;color:var(--muted);">${s.rho >= 0 ? '+' : ''}${s.rho.toFixed(2)}</span>`
+                : '';
+            pillsHtmlParts.push(`
+              <button type="button" class="mp-pill" data-series-idx="${sIdx}" aria-pressed="true" title="Toggle ${esc(s.parameter)}">
+                <span class="mp-swatch" style="background:${color};"></span>
+                <span>${esc(s.parameter)}${rhoTag}</span>
+              </button>
+            `);
+          });
 
-              const coords = pts.map((p) => {
-                const ms = Date.parse(p.date);
-                const norm = vSpan > 1e-9 ? (Number(p.numeric_value) - vMin) / vSpan : 0.5;
-                return {
-                  x: xOf(ms),
-                  y: yOf(norm),
-                  date: p.date,
-                  value: p.value,
-                };
-              });
-
-              const polyPoints = coords.map((c) => `${c.x.toFixed(1)},${c.y.toFixed(1)}`).join(' ');
-              const strokeW = s.is_alsfrs ? '3' : '1.8';
-              const strokeDash = s.is_alsfrs ? '' : '';
-              const circles = coords
-                .map(
-                  (c) => `
-                    <circle
-                      class="mp-point"
-                      cx="${c.x.toFixed(1)}"
-                      cy="${c.y.toFixed(1)}"
-                      r="${s.is_alsfrs ? '3.8' : '3'}"
-                      fill="${color}"
-                      stroke="#ffffff"
-                      stroke-width="1"
-                      data-param="${esc(s.parameter)}"
-                      data-date="${esc(c.date)}"
-                      data-val="${esc(c.value)}"
-                    ><title>${esc(s.parameter)}: ${esc(c.value)} (${esc(c.date)})</title></circle>
-                  `
-                )
-                .join('');
-
-              seriesSvgParts.push(`
-                <g class="mp-series" data-series-idx="${sIdx}">
-                  <polyline fill="none" stroke="${color}" stroke-width="${strokeW}" ${strokeDash} stroke-linejoin="round" stroke-linecap="round" points="${polyPoints}" opacity="${s.is_alsfrs ? '1' : '0.88'}" />
-                  ${circles}
-                </g>
-              `);
-
-              const rhoTag =
-                typeof s.rho === 'number' && !Number.isNaN(s.rho)
-                  ? ` <span style="font-weight:500;font-size:0.72rem;color:var(--muted);">${s.rho >= 0 ? '+' : ''}${s.rho.toFixed(2)}</span>`
-                  : '';
-              pillsHtmlParts.push(`
-                <button type="button" class="mp-pill" data-series-idx="${sIdx}" aria-pressed="true" title="Toggle ${esc(s.parameter)}">
-                  <span class="mp-swatch" style="background:${color};"></span>
-                  <span>${esc(s.parameter)}${rhoTag}</span>
-                </button>
-              `);
-            });
-
-            multiParamChartHtml = `
-              <div class="mp-chart-card" id="multi-param-chart-card">
-                <div class="mp-chart-head">
-                  <div>
-                    <div style="font-weight:700;font-size:0.92rem;color:var(--ink);">Interactive Multi-Parameter Comparison Over Time</div>
-                    <div style="font-size:0.78rem;color:var(--muted);">
-                      Normalized relative scale (0% = parameter min, 100% = parameter max) to compare different units alongside ALSFRS-R. Click pills to toggle lines; hover points for exact values.
-                    </div>
-                  </div>
-                  <div style="display:flex;gap:0.35rem;">
-                    <button type="button" class="btn-secondary" id="mp-show-all-btn" style="padding:0.25rem 0.55rem;font-size:0.78rem;">Show all</button>
-                    <button type="button" class="btn-secondary" id="mp-hide-all-btn" style="padding:0.25rem 0.55rem;font-size:0.78rem;">Hide all</button>
+          multiParamChartHtml = `
+            <div class="mp-chart-card" id="multi-param-chart-card">
+              <div class="mp-chart-head">
+                <div>
+                  <div style="font-weight:700;font-size:0.92rem;color:var(--ink);">Interactive Multi-Parameter Comparison Over Time</div>
+                  <div id="mp-chart-subtitle" style="font-size:0.78rem;color:var(--muted);">
+                    Reference range scale: 0% = lower normal limit, 100% = upper normal limit (green band). Outliers beyond −50%..+150% appear as hollow rings at the edge; parameters without reference ranges fall back to own min–max.
                   </div>
                 </div>
-                <div class="mp-chart-controls" id="mp-chart-controls">
-                  ${pillsHtmlParts.join('')}
-                </div>
-                <div style="overflow-x:auto;">
-                  <svg id="mp-chart-svg" viewBox="0 0 ${W} ${H}" style="width:100%;max-width:${W}px;height:auto;display:block;background:#ffffff;border:1px solid var(--border);border-radius:10px;">
-                    ${gridLines}
-                    ${xTicks}
-                    ${seriesSvgParts.join('')}
-                  </svg>
-                </div>
-                <div class="mp-hover-readout" id="mp-hover-readout">
-                  <span style="color:var(--muted);">Hover any point on the chart to inspect exact date &amp; measured value.</span>
+                <div style="display:flex;flex-wrap:wrap;align-items:center;gap:0.4rem;">
+                  <div class="mp-mode-switch" role="group" aria-label="Chart Y-axis scale">
+                    <button type="button" class="mp-mode-btn is-active" data-mp-mode="ref">Reference range (0–100%)</button>
+                    <button type="button" class="mp-mode-btn" data-mp-mode="minmax">Relative trend (min–max)</button>
+                  </div>
+                  <button type="button" class="btn-secondary" id="mp-show-all-btn" style="padding:0.25rem 0.55rem;font-size:0.78rem;">Show all</button>
+                  <button type="button" class="btn-secondary" id="mp-hide-all-btn" style="padding:0.25rem 0.55rem;font-size:0.78rem;">Hide all</button>
                 </div>
               </div>
-            `;
-          }
+              <div class="mp-chart-controls" id="mp-chart-controls">
+                ${pillsHtmlParts.join('')}
+              </div>
+              <div style="overflow-x:auto;">
+                <svg id="mp-chart-svg" viewBox="0 0 ${mpChartMeta.W} ${mpChartMeta.H}" style="width:100%;max-width:${mpChartMeta.W}px;height:auto;display:block;background:#ffffff;border:1px solid var(--border);border-radius:10px;">
+                  ${buildMultiParamSvg('ref')}
+                </svg>
+              </div>
+              <div class="mp-hover-readout" id="mp-hover-readout">
+                <span style="color:var(--muted);">Hover any point on the chart to inspect exact date &amp; measured value.</span>
+              </div>
+            </div>
+          `;
         }
 
         const badgeAlsfrs = evalCounts.alsfrs || timelineCounts.alsfrs || 0;
@@ -2776,6 +2846,10 @@
 
         const mpChartCard = document.getElementById('multi-param-chart-card');
         if (mpChartCard) {
+          const mpSvg = document.getElementById('mp-chart-svg');
+          const mpSubtitle = document.getElementById('mp-chart-subtitle');
+          const readout = document.getElementById('mp-hover-readout');
+
           const setSeriesVisible = (idx, visible) => {
             const g = mpChartCard.querySelector(`.mp-series[data-series-idx="${idx}"]`);
             const pill = mpChartCard.querySelector(`.mp-pill[data-series-idx="${idx}"]`);
@@ -2786,11 +2860,51 @@
             }
           };
 
+          const bindPointHover = () => {
+            if (!readout) return;
+            mpChartCard.querySelectorAll('.mp-point').forEach((pt) => {
+              pt.addEventListener('mouseenter', () => {
+                const pName = pt.getAttribute('data-param') || '';
+                const pDate = pt.getAttribute('data-date') || '';
+                const pVal = pt.getAttribute('data-val') || '';
+                const pRef = pt.getAttribute('data-ref') || '';
+                const refPart = pRef ? ` <span style="color:var(--muted);">(${esc(pRef)})</span>` : '';
+                readout.innerHTML = `<strong>${esc(pName)}</strong> · ${esc(pDate)}: <strong>${esc(pVal)}</strong>${refPart}`;
+              });
+            });
+          };
+
           mpChartCard.querySelectorAll('.mp-pill').forEach((pill) => {
             pill.addEventListener('click', () => {
               const idx = pill.getAttribute('data-series-idx');
               const isCurrentlyOn = pill.getAttribute('aria-pressed') !== 'false';
               setSeriesVisible(idx, !isCurrentlyOn);
+            });
+          });
+
+          mpChartCard.querySelectorAll('.mp-mode-btn').forEach((btn) => {
+            btn.addEventListener('click', () => {
+              const mode = btn.getAttribute('data-mp-mode') || 'ref';
+              mpChartCard.querySelectorAll('.mp-mode-btn').forEach((b) => {
+                b.classList.toggle('is-active', b === btn);
+              });
+              if (mpSvg) {
+                mpSvg.innerHTML = buildMultiParamSvg(mode);
+                // Re-apply current pill visibility states
+                mpChartCard.querySelectorAll('.mp-pill').forEach((pill) => {
+                  const idx = pill.getAttribute('data-series-idx');
+                  const isOn = pill.getAttribute('aria-pressed') !== 'false';
+                  const g = mpChartCard.querySelector(`.mp-series[data-series-idx="${idx}"]`);
+                  if (g) g.style.display = isOn ? '' : 'none';
+                });
+                bindPointHover();
+              }
+              if (mpSubtitle) {
+                mpSubtitle.textContent =
+                  mode === 'ref'
+                    ? 'Reference range scale: 0% = lower normal limit, 100% = upper normal limit (green band). Outliers beyond −50%..+150% appear as hollow rings at the edge; parameters without reference ranges fall back to own min–max.'
+                    : 'Relative trend scale: 0% = parameter min, 100% = parameter max (maximizes trend shape comparison alongside ALSFRS-R). Click pills to toggle lines; hover points for exact values.';
+              }
             });
           });
 
@@ -2812,17 +2926,7 @@
             });
           }
 
-          const readout = document.getElementById('mp-hover-readout');
-          if (readout) {
-            mpChartCard.querySelectorAll('.mp-point').forEach((pt) => {
-              pt.addEventListener('mouseenter', () => {
-                const pName = pt.getAttribute('data-param') || '';
-                const pDate = pt.getAttribute('data-date') || '';
-                const pVal = pt.getAttribute('data-val') || '';
-                readout.innerHTML = `<strong>${esc(pName)}</strong> · ${esc(pDate)}: <strong>${esc(pVal)}</strong>`;
-              });
-            });
-          }
+          bindPointHover();
         }
       }
 
