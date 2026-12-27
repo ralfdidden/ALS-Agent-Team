@@ -21,6 +21,7 @@ which is excluded from Git via `personal_agent/.gitignore`.
 
 from __future__ import annotations
 
+import csv
 import json
 import re
 from datetime import date, datetime, timezone
@@ -29,6 +30,7 @@ from typing import Any
 
 from private_data.timeline_extractor import (
     DATE_RE,
+    MONTH_MAP,
     _normalize_date,
     extract_timeline_and_suggestions,
 )
@@ -38,6 +40,271 @@ PERSONAL_ROOT = PRIVATE_DATA_DIR.parent
 DEFAULT_PIPELINE_DIR = PERSONAL_ROOT / "data" / "pipeline"
 
 _NUMERIC_EXTRACT_RE = re.compile(r"(-?\d+(?:[.,]\d+)?)")
+_PURE_NUM_RE = re.compile(r"^\s*(?P<cmp><=|>=|<|>|≤|≥)?\s*(?P<num>-?\d+(?:[.,]\d+)?)\s*$")
+_FILENAME_YYYYMMDD_RE = re.compile(r"(?<!\d)(20[0-3]\d)(0[1-9]|1[0-2])(0[1-9]|[12]\d|3[01])(?!\d)")
+_EN_MONTH_DAY_YEAR_RE = re.compile(
+    r"\b(?P<month>januari|january|jan|februari|february|feb|maart|march|mrt|mar|april|apr|mei|may|"
+    r"juni|june|jun|juli|july|jul|augustus|august|aug|september|sept|sep|oktober|october|okt|oct|"
+    r"november|nov|december|dec)\.?\s+(?P<day>[0-3]?\d)(?:st|nd|rd|th)?,?\s+(?P<year>20[0-3]\d)\b",
+    re.I,
+)
+_KV_LAB_ROW_RE = re.compile(
+    r"^\s*(?P<param>[A-Za-z][A-Za-z0-9\s\(\)\-\/\+]{1,52}?)\s*:\s*"
+    r"(?P<val>(?:<=|>=|<|>|≤|≥)?\s*-?\d+(?:[.,]\d+)?)"
+    r"(?:\s*(?P<unit>µg/L|ug/L|mcg/L|µg/g|ug/g|µg/dL|ug/dL|ng/mL|ng/L|ng/g|mg/L|mg/dL|mg/kg|mmol/L|µmol/L|umol/L|nmol/L|pmol/L|pg/mL|pg/mg\*?|g/L|g/dL|fL|pg|U/L|U/l|U/mL|IU/L|mEq/L|ppb|ppm|%|μM|uM|µM|kPa|mmHg))?\s*$",
+    re.I,
+)
+_NON_LAB_KEY_RE = re.compile(
+    r"\b(?:tel|fax|phone|zip|post|page|pagina|report|requisition|account|client|patient|sample|date|time|age|dob|birth|address|suite|drive|park|street|no\.?|id|code|ref|print|total\s+pages)\b",
+    re.I,
+)
+_NORMAL_RANGE_LINE_RE = re.compile(
+    r"^\s*(?:normal|reference)\s+range\s*:\s*(?P<ref>.+)$",
+    re.I,
+)
+_NUMBERED_METABOLITE_BEFORE_RE = re.compile(
+    r"^\s*(?P<val>\d+(?:[.,]\d+)?)\s+\d{1,2}\)\s*(?P<param>[A-Za-z][A-Za-z0-9\-\(\)\s,]{2,60})\s*$"
+)
+_NUMBERED_METABOLITE_AFTER_RE = re.compile(
+    r"^\s*\d{1,2}\)\s*(?P<param>[A-Za-z][A-Za-z0-9\-\(\)\s,]{2,60}?)\s+(?P<val>\d+(?:[.,]\d+)?)\s*$"
+)
+_MATRIX_SKIP_ROWS = frozenset(
+    {
+        "unit", "units", "test done by", "sober", "nuchter", "date", "datum",
+        "lower range", "upper range", "note", "notes", "opmerking", "comment",
+    }
+)
+
+
+def _format_clean_num(val: float) -> str:
+    if abs(val - round(val)) < 1e-6:
+        return str(int(round(val)))
+    return f"{val:.2f}".rstrip("0").rstrip(".")
+
+
+def _extract_document_dates(doc_name: str, doc_text: str) -> list[str]:
+    """Extract ISO dates from filename (YYYYMMDD) and text (ISO, DD-MM-YYYY, Month DD, YYYY)."""
+    found: list[str] = []
+    seen: set[str] = set()
+
+    def _add(d_iso: str | None) -> None:
+        if d_iso and d_iso not in seen:
+            seen.add(d_iso)
+            found.append(d_iso)
+
+    # 1. Filename YYYYMMDD (high confidence report date!)
+    m_fn = _FILENAME_YYYYMMDD_RE.search(doc_name or "")
+    if m_fn:
+        _add(f"{m_fn.group(1)}-{m_fn.group(2)}-{m_fn.group(3)}")
+
+    if not doc_text:
+        return found
+
+    # 2. English Month DD, YYYY (e.g. "Date Sampled: November 11, 2024")
+    for m in _EN_MONTH_DAY_YEAR_RE.finditer(doc_text):
+        mon = MONTH_MAP.get(m.group("month").lower())
+        day = int(m.group("day"))
+        year = int(m.group("year"))
+        if mon and 1 <= day <= 31:
+            _add(f"{year:04d}-{mon:02d}-{day:02d}")
+
+    # 3. Standard numeric dates (YYYY-MM-DD, DD-MM-YYYY, MM/DD/YYYY)
+    for dm in DATE_RE.finditer(doc_text):
+        raw = dm.group(1)
+        norm = _normalize_date(raw)
+        if not norm and "/" in raw:
+            # Handle US MM/DD/YYYY (e.g. 03/28/2022)
+            parts = raw.split("/")
+            if len(parts) == 3 and len(parts[2]) == 4:
+                try:
+                    mm, dd, yy = int(parts[0]), int(parts[1]), int(parts[2])
+                    if 1 <= mm <= 12 and 1 <= dd <= 31 and 2000 <= yy <= 2039:
+                        norm = f"{yy:04d}-{mm:02d}-{dd:02d}"
+                except ValueError:
+                    pass
+        _add(norm)
+
+    return found
+
+
+def _extract_pivoted_matrix_measurements(doc_text: str) -> list[dict[str, Any]]:
+    """Extract dated lab measurements from wide-format spreadsheets where dates are column headers."""
+    lines = [ln for ln in doc_text.splitlines() if "\t" in ln]
+    if len(lines) < 2:
+        return []
+
+    header_idx = -1
+    date_col_map: dict[int, str] = {}
+    unit_col = -1
+    status_col = -1
+    header_offset = 0
+
+    for idx, ln in enumerate(lines[:10]):
+        cells = ln.split("\t")
+        found_dates: dict[int, str] = {}
+        for ci, cell in enumerate(cells):
+            d_iso = _normalize_date(cell.strip())
+            if d_iso:
+                found_dates[ci] = d_iso
+        if len(found_dates) >= 2:
+            header_idx = idx
+            # Detect if cell 0 of header is "unit" (meaning Excel skipped empty A1 before unit!)
+            if cells and cells[0].strip().lower() in ("unit", "units", "eenheid"):
+                header_offset = 1
+                unit_col = 1
+            else:
+                for ci, cell in enumerate(cells):
+                    if cell.strip().lower() in ("unit", "units", "eenheid"):
+                        unit_col = ci
+                        break
+            date_col_map = {ci + header_offset: d_iso for ci, d_iso in found_dates.items()}
+            break
+
+    if header_idx < 0 or not date_col_map:
+        return []
+
+    first_date_col = min(date_col_map.keys())
+    results: list[dict[str, Any]] = []
+
+    for ln in lines[header_idx + 1 :]:
+        cells = ln.split("\t")
+        if len(cells) <= first_date_col:
+            continue
+        param = cells[0].strip()
+        if not param or len(param) > 65 or param.lower() in _MATRIX_SKIP_ROWS:
+            continue
+        if _PURE_NUM_RE.match(param):
+            continue
+        unit = cells[unit_col].strip() if (0 <= unit_col < len(cells)) else ""
+        # Check optional status text column just before first date column (e.g. "too high", "too low")
+        row_status = ""
+        for sc in range(max(1, first_date_col - 2), first_date_col):
+            if sc < len(cells):
+                cand = cells[sc].strip()
+                if cand and not _PURE_NUM_RE.match(cand) and cand.lower() != unit.lower() and len(cand) <= 30:
+                    row_status = cand
+
+        for col_i, d_iso in date_col_map.items():
+            if col_i >= len(cells):
+                continue
+            raw_cell = cells[col_i].strip()
+            if not raw_cell:
+                continue
+            m_num = _PURE_NUM_RE.match(raw_cell)
+            if not m_num:
+                continue
+            try:
+                num_val = float(m_num.group("num").replace(",", "."))
+            except ValueError:
+                continue
+            cmp_prefix = (m_num.group("cmp") or "").strip()
+            clean_num = f"{cmp_prefix}{_format_clean_num(num_val)}"
+            val_str = f"{clean_num} {unit}".strip() if unit else clean_num
+            results.append(
+                {
+                    "date": d_iso,
+                    "display_date": d_iso,
+                    "parameter": param,
+                    "value": val_str,
+                    "numeric_value": round(num_val, 3),
+                    "status_or_ref": row_status,
+                    "theme": "bloodwork_matrix",
+                    "snippet": f"{param}: {val_str} ({d_iso})",
+                }
+            )
+    return results
+
+
+def _extract_general_lab_pdf_measurements(doc_text: str, default_date: str) -> list[dict[str, Any]]:
+    """Extract general key-value & structured lab measurements from PDF reports (ERMI, oxidative, toxic panels)."""
+    if not doc_text.strip() or not default_date:
+        return []
+    lines = [ln.strip() for ln in doc_text.splitlines() if ln.strip()]
+    results: list[dict[str, Any]] = []
+    seen: set[tuple[str, str]] = set()
+
+    def _add(param: str, val_str: str, num_val: float | None, status_ref: str, snippet: str) -> None:
+        p_clean = re.sub(r"\s+", " ", param).strip(" :|-")
+        if not p_clean or len(p_clean) < 2 or len(p_clean) > 60:
+            return
+        if _NON_LAB_KEY_RE.search(p_clean):
+            return
+        key = (_normalize_param_key(p_clean), val_str.lower())
+        if key in seen:
+            return
+        seen.add(key)
+        results.append(
+            {
+                "date": default_date,
+                "display_date": default_date,
+                "parameter": p_clean,
+                "value": val_str,
+                "numeric_value": num_val,
+                "status_or_ref": status_ref,
+                "theme": "lab_report",
+                "snippet": snippet[:140],
+            }
+        )
+
+    for i, ln in enumerate(lines):
+        # Pattern A: "ERMI (Group I - Group II): 13.90" or "Parameter: 12.4 mg/dL"
+        m_kv = _KV_LAB_ROW_RE.match(ln)
+        if m_kv:
+            param = m_kv.group("param").strip()
+            val = m_kv.group("val").strip()
+            unit = (m_kv.group("unit") or "").strip()
+            num_val = _parse_float(val)
+            # Skip bare years or huge report IDs when no unit is present
+            if not unit and num_val is not None and (1900 <= num_val <= 2039 or abs(num_val) > 10000):
+                continue
+            val_str = f"{val} {unit}".strip() if unit else val
+            _add(param, val_str, num_val, "", ln)
+            continue
+
+        # Pattern B: Precision Point / multi-line lab block ("499.0" followed by "Normal Range: >613.9 μM")
+        m_nr = _NORMAL_RANGE_LINE_RE.match(ln)
+        if m_nr and i >= 2:
+            prev_val_line = lines[i - 1]
+            m_pv = _PURE_NUM_RE.match(prev_val_line)
+            if m_pv:
+                # Look 1..4 lines above the value for the biomarker heading
+                param_cand = ""
+                for back in range(2, min(6, i + 1)):
+                    cand = lines[i - back]
+                    if (
+                        2 <= len(cand) <= 55
+                        and not _PURE_NUM_RE.match(cand)
+                        and not _NORMAL_RANGE_LINE_RE.match(cand)
+                        and not _NON_LAB_KEY_RE.search(cand)
+                        and any(ch.isalpha() for ch in cand)
+                    ):
+                        param_cand = cand
+                        break
+                if param_cand:
+                    num_val = _parse_float(prev_val_line)
+                    ref_txt = m_nr.group("ref").strip()
+                    # Pull unit from ref_txt if present (e.g. "μM", "%", "pg/mg*")
+                    unit_m = re.search(r"(μM|µM|uM|%|pg/mg\*?|mg/dL|µg/L|ug/L|ng/mL|U/L|mmol/L)\s*$", ref_txt)
+                    unit = unit_m.group(1) if unit_m else ""
+                    val_str = f"{prev_val_line} {unit}".strip() if unit else prev_val_line
+                    _add(param_cand, val_str, num_val, f"Normal: {ref_txt}", f"{param_cand}: {val_str} (Normal: {ref_txt})")
+            continue
+
+        # Pattern C: Great Plains numbered metabolites ("0.34 5) N-acetyl phenyl cysteine (NAP)" or "6) Name 3.0")
+        m_g1 = _NUMBERED_METABOLITE_BEFORE_RE.match(ln)
+        if m_g1:
+            val = m_g1.group("val")
+            param = m_g1.group("param")
+            _add(param, f"{val} µg/g", _parse_float(val), "", ln)
+            continue
+        m_g2 = _NUMBERED_METABOLITE_AFTER_RE.match(ln)
+        if m_g2:
+            val = m_g2.group("val")
+            param = m_g2.group("param")
+            _add(param, f"{val} µg/g", _parse_float(val), "", ln)
+            continue
+
+    return results
 
 
 def _safe_filename(name: str, index: int) -> str:
@@ -190,15 +457,30 @@ def run_step1_document_extraction(
                     }
                 )
 
-        # Also scan raw document text for explicit dates (e.g. lab report header date)
-        if doc_text.strip():
-            for dm in DATE_RE.finditer(doc_text):
-                norm_d = _normalize_date(dm.group(1))
-                if norm_d:
-                    dates_found.add(norm_d)
+        # Also scan filename (YYYYMMDD) and raw document text for explicit dates (incl. English Month DD, YYYY)
+        extracted_dates = _extract_document_dates(doc_name, doc_text)
+        for d_iso in extracted_dates:
+            dates_found.add(d_iso)
 
-        # Infer a fallback document date if the document has a single clear date (e.g. a lab report date)
-        inferred_doc_date = sorted(dates_found)[0] if len(dates_found) == 1 else ""
+        # Preferred report date: filename date first (most reliable for lab PDFs), else earliest dated header
+        inferred_doc_date = extracted_dates[0] if extracted_dates else (sorted(dates_found)[0] if dates_found else "")
+
+        # 1a-extra. Pivoted date-column bloodwork spreadsheets (e.g. Bloodwork.xlsx)
+        if doc_text.strip():
+            for mm in _extract_pivoted_matrix_measurements(doc_text):
+                key = (mm["date"], _normalize_param_key(mm["parameter"]), mm["value"].lower())
+                if key not in seen_meas:
+                    seen_meas.add(key)
+                    measurements.append(mm)
+                    if mm["date"]:
+                        dates_found.add(mm["date"])
+
+            # 1a-extra2. General lab PDF key-value / structured result rows (ERMI, oxidative, toxic panels)
+            for lm in _extract_general_lab_pdf_measurements(doc_text, inferred_doc_date):
+                key = (lm["date"], _normalize_param_key(lm["parameter"]), lm["value"].lower())
+                if key not in seen_meas:
+                    seen_meas.add(key)
+                    measurements.append(lm)
 
         # 1b. Per-document theme & parameter-level evidence extraction (separating measurements vs qualitative vs general)
         detected_themes: dict[str, list[str]] = {}
@@ -264,6 +546,7 @@ def run_step1_document_extraction(
             "status": getattr(doc, "status", ""),
             "from_cache": bool(getattr(doc, "from_cache", False)),
             "ignored_quotes_applied": list(getattr(doc, "ignored_quotes_applied", []) or []),
+            "ignored_sections_applied": list(getattr(doc, "ignored_sections_applied", []) or []),
             "dates_found": sorted(dates_found),
             "alsfrs_scores": alsfrs_scores,
             "measurements": measurements,
@@ -629,4 +912,186 @@ def run_step3_evaluate_timeline(
 
     out_path = step3_dir / "timeline_evaluation.json"
     out_path.write_text(json.dumps(evaluation, ensure_ascii=False, indent=2), encoding="utf-8")
+
+    # Also export unified Google Sheets-compatible CSV (comma-separated, UTF-8 with BOM)
+    csv_path = export_timeline_csv(virtual_timeline=virtual_timeline, step3_dir=step3_dir)
+    evaluation["csv_export_path"] = str(csv_path)
+    out_path.write_text(json.dumps(evaluation, ensure_ascii=False, indent=2), encoding="utf-8")
     return evaluation, out_path
+
+
+def _interpolate_alsfrs_integer(
+    target_date: date,
+    known_points: list[tuple[date, float]],
+) -> int | None:
+    """Return rounded integer ALSFRS-R for `target_date` via exact match or linear interpolation between known scores."""
+    if not known_points:
+        return None
+    for d, val in known_points:
+        if d == target_date:
+            return int(round(val))
+    # Find nearest surrounding known points (d0 < target_date < d1)
+    prev_pt: tuple[date, float] | None = None
+    next_pt: tuple[date, float] | None = None
+    for d, val in known_points:
+        if d < target_date:
+            prev_pt = (d, val)
+        elif d > target_date and next_pt is None:
+            next_pt = (d, val)
+            break
+    if prev_pt is None or next_pt is None:
+        return None
+    d0, v0 = prev_pt
+    d1, v1 = next_pt
+    span_days = (d1 - d0).days
+    if span_days <= 0:
+        return int(round(v0))
+    ratio = (target_date - d0).days / span_days
+    interp = v0 + (v1 - v0) * ratio
+    return int(round(interp))
+
+
+def export_timeline_csv(
+    *,
+    virtual_timeline: dict[str, Any],
+    step3_dir: Path,
+) -> Path:
+    """Export unified virtual timeline to a Google Sheets-ready CSV (comma-separated, UTF-8-SIG).
+
+    Columns:
+    1. Datum (YYYY-MM-DD)
+    2. Bron (filename only, without directory path)
+    3. ALSFRS-R (integer; linearly interpolated & rounded to whole integer when other columns are filled)
+    4. Tekstuele zaken (non-quantifiable items / short notes)
+    5..N: Quantified measurements (blood values, pALS metrics, environmental measurements)
+    N+1..M: Period-based columns (treatments / ongoing periods populated with the active value on each day)
+    """
+    entries = virtual_timeline.get("timeline_entries") or []
+
+    # 1. Collect known dated ALSFRS-R scores (sorted by date, averaging multiple on same day if any)
+    alsfrs_by_day: dict[date, list[float]] = {}
+    for e in entries:
+        if e.get("kind") == "alsfrs" and isinstance(e.get("numeric_value"), (int, float)):
+            d = _parse_iso_date(e.get("date"))
+            if d:
+                alsfrs_by_day.setdefault(d, []).append(float(e["numeric_value"]))
+    known_alsfrs: list[tuple[date, float]] = sorted(
+        (d, sum(vals) / len(vals)) for d, vals in alsfrs_by_day.items()
+    )
+
+    # 2. Identify all unique dated rows, measurement columns, and period columns
+    row_dates: set[date] = set()
+    sources_by_day: dict[date, list[str]] = {}
+    text_by_day: dict[date, list[str]] = {}
+    meas_by_day: dict[date, dict[str, str]] = {}
+    measurement_cols: list[str] = []
+    measurement_col_set: set[str] = set()
+
+    # Period records: list of (col_name, start_date, end_date_or_None_if_ongoing, active_value, source_basename)
+    period_records: list[tuple[str, date, date | None, str, str]] = []
+    period_cols: list[str] = []
+    period_col_set: set[str] = set()
+
+    for e in entries:
+        d = _parse_iso_date(e.get("date"))
+        if not d:
+            continue
+        row_dates.add(d)
+        raw_src = str(e.get("source_document") or "").strip()
+        src_basename = Path(raw_src.replace("\\", "/")).name if raw_src else ""
+        if src_basename:
+            src_list = sources_by_day.setdefault(d, [])
+            if src_basename not in src_list:
+                src_list.append(src_basename)
+
+        kind = str(e.get("kind") or "")
+        param = str(e.get("parameter") or "").strip()
+        val = str(e.get("value") or "").strip()
+        status_ref = str(e.get("status_or_ref") or "").strip()
+        end_raw = str(e.get("end_date") or "").strip()
+
+        if kind == "alsfrs":
+            continue
+
+        # Period-driven item (has end_date / ongoing, or is a treatment with duration)
+        if end_raw:
+            is_ongoing = end_raw.lower() in ("ongoing", "now", "heden", "nu", "present", "current")
+            d_end = None if is_ongoing else _parse_iso_date(end_raw)
+            col_name = param or "Periode"
+            if col_name not in period_col_set:
+                period_col_set.add(col_name)
+                period_cols.append(col_name)
+            active_val = val if (val and val.lower() not in ("mentioned / logged", "period")) else "Actief"
+            period_records.append((col_name, d, d_end, active_val, src_basename))
+            if d_end:
+                row_dates.add(d_end)
+            continue
+
+        # Quantified measurement (blood values, pALS metrics, environmental measurements)
+        if kind == "measurement" and param:
+            if _normalize_param_key(param) == "alsfrs-r":
+                continue
+            if param not in measurement_col_set:
+                measurement_col_set.add(param)
+                measurement_cols.append(param)
+            cell_val = val
+            if status_ref and status_ref.lower() not in cell_val.lower():
+                cell_val = f"{cell_val} ({status_ref})" if cell_val else status_ref
+            meas_by_day.setdefault(d, {})[param] = cell_val
+            continue
+
+        # Non-quantifiable textual items (qualitative findings, point events, single-day treatment notes)
+        note_parts = [param] if param else []
+        if val and val.lower() not in ("mentioned / logged", (param or "").lower()):
+            note_parts.append(val)
+        if status_ref and status_ref.lower() not in " ".join(note_parts).lower():
+            note_parts.append(f"({status_ref})")
+        note_text = " ".join(note_parts).strip()
+        if note_text:
+            tlist = text_by_day.setdefault(d, [])
+            if note_text not in tlist:
+                tlist.append(note_text)
+
+    # Deduplicate column names if a period column shares a name with a measurement column
+    final_period_cols: list[tuple[str, str]] = []  # (orig_name, header_name)
+    for pc in period_cols:
+        header = f"{pc} (periode)" if pc in measurement_col_set else pc
+        final_period_cols.append((pc, header))
+
+    headers = ["Datum", "ALSFRS-R", "Tekstuele zaken", *measurement_cols, *[h for _, h in final_period_cols], "Bron"]
+
+    csv_path = step3_dir / "als_timeline_export.csv"
+    with csv_path.open("w", encoding="utf-8-sig", newline="") as fh:
+        writer = csv.writer(fh, delimiter=",", quoting=csv.QUOTE_MINIMAL)
+        writer.writerow(headers)
+
+        for d in sorted(row_dates):
+            day_sources = list(sources_by_day.get(d, []))
+            day_text = " | ".join(text_by_day.get(d, []))
+            day_meas = meas_by_day.get(d, {})
+
+            # Evaluate active period values for this day
+            day_periods: dict[str, str] = {}
+            for col_name, p_start, p_end, active_val, p_src in period_records:
+                if p_start <= d and (p_end is None or d <= p_end):
+                    day_periods[col_name] = active_val
+                    if p_src and p_src not in day_sources:
+                        day_sources.append(p_src)
+
+            has_other_data = bool(day_text or day_meas or day_periods)
+            exact_alsfrs = d in alsfrs_by_day
+            alsfrs_int: int | None = None
+            if exact_alsfrs or has_other_data:
+                alsfrs_int = _interpolate_alsfrs_integer(d, known_alsfrs)
+
+            row = [
+                d.isoformat(),
+                "" if alsfrs_int is None else str(alsfrs_int),
+                day_text,
+                *[day_meas.get(mc, "") for mc in measurement_cols],
+                *[day_periods.get(orig_pc, "") for orig_pc, _ in final_period_cols],
+                "; ".join(day_sources),
+            ]
+            writer.writerow(row)
+
+    return csv_path

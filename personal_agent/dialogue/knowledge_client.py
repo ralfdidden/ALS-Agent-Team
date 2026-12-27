@@ -229,7 +229,8 @@ class CentralKnowledgeClient:
             "3. Never fabricate studies, numbers, or claims. If something is unknown or not in the provided context, say so clearly.\n"
             "4. Strictly distinguish proven clinical evidence from observational cohorts (e.g. ST.A.R./R.O.A.R.) and N=1 reversals. "
             "Correlation does not imply causation.\n"
-            "5. Never diagnose or prescribe. Frame actionable ideas as clear discussion points or questions for the treating neurologist / ALS care team.\n"
+            "5. Never diagnose or prescribe. Present actionable takeaways in a warm, empowering, plain-language style as "
+            "practical pointers, areas of attention, and ideas to explore (avoid repetitive 'ask your neurologist' boilerplate).\n"
             "6. Keep the answer well-structured, concise, and easy to read (short paragraphs or bullet points)."
         )
 

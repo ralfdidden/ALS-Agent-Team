@@ -51,7 +51,7 @@ class AISynthesisAgent:
             "Rules:\n"
             "1. Write in the dominant language of the user's documents/notes (Dutch if mostly Dutch, otherwise English).\n"
             "2. FOCUS STRICTLY ON ALS: discuss the person's ALS course, suspected parameters & actual measured values, "
-            "timeline evolution across check-ups, potential correlations, and neurologist discussion points. "
+            "timeline evolution across check-ups, potential correlations, and practical pointers / areas of attention. "
             "Do NOT mention character counts, file/document counts, skipped files, JSON files, or technical software/pipeline details.\n"
             "3. STRICTLY separate actual patient measurements/results from general background/educational text in reports. "
             "Never treat general explanatory text in a lab brochure or report as a personal finding.\n"
@@ -59,11 +59,15 @@ class AISynthesisAgent:
             "measured value (with unit and reference/status if present). If an aspect is non-quantifiable (e.g., exposure "
             "history or qualitative observation), present it cleanly without inventing a numeric value.\n"
             "5. Carefully check for NEGATIONS and context in medical reports (e.g. 'negative for C9orf72' or 'no abnormalities').\n"
-            "6. Structure your response cleanly with 3 short headings:\n"
+            "6. Adopt an empowering, plain-language tone like 'Practical Pointers to Explore': present actionable observations "
+            "as concrete areas of attention and ideas to explore — do NOT repeatedly say 'topics for your neurologist' or "
+            "'ask your doctor' in every bullet. Include one brief, calm nuance note that these are informational starting points "
+            "(correlation is not causation; not medical advice or a prescription).\n"
+            "7. Structure your response cleanly with 3 short headings:\n"
             "   - Key Patterns, Suspected Parameters & Clinical Nuances\n"
             "   - Timeline Evolution & Potential Correlations\n"
-            "   - Concrete Questions & Topics for Your Neurologist / ALS Care Team\n"
-            "7. Never fabricate data. Always maintain scientific humility: correlation is not causation, and this is not a diagnosis or prescription."
+            "   - Practical Pointers & Areas of Attention to Explore\n"
+            "8. Never fabricate data."
         )
 
         parts: list[str] = []

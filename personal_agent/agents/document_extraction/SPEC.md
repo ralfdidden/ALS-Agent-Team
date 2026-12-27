@@ -1,7 +1,7 @@
 # Specification — Document Extraction Agent (`personal_agent/agents/document_extraction/`)
 
 ## Purpose
-Stage 1 of the Personal pALS workflow. Takes locally parsed documents (after timestamp cache lookup and optional sibling `.json` `ignore` quote filtering) and writes **one inspectable JSON file per document** so the user can verify that all relevant ALS measurements, dates, treatments, and qualitative findings were extracted accurately.
+Stage 1 of the Personal pALS workflow. Takes locally parsed documents (after timestamp cache lookup and optional sibling `.json` sidecar filtering supporting both `"ignore"` quotes and `"ignore_sections"` headings via hybrid Gemini AI + local fallback) and writes **one inspectable JSON file per document** so the user can verify that all relevant ALS measurements, dates, treatments, and qualitative findings were extracted accurately.
 
 ## Inputs
 - Locally parsed `ParsedDocument` objects (with sibling `.json` `ignore` rules already applied).

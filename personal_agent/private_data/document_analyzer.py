@@ -48,6 +48,7 @@ from private_data.pipeline import DEFAULT_PIPELINE_DIR
 from private_data.sidecar_and_cache import (
     FileManifestCache,
     apply_ignore_quotes,
+    apply_ignore_sections,
     find_local_sidecar,
     find_mapped_sidecar,
     is_sidecar_file,
@@ -98,6 +99,7 @@ class ParsedDocument:
     source_url: str = ""
     from_cache: bool = False
     ignored_quotes_applied: list[str] = field(default_factory=list)
+    ignored_sections_applied: list[str] = field(default_factory=list)
 
     def to_summary_dict(self) -> dict[str, Any]:
         return {
@@ -111,6 +113,7 @@ class ParsedDocument:
             "source_url": self.source_url,
             "from_cache": self.from_cache,
             "ignored_quotes_count": len(self.ignored_quotes_applied),
+            "ignored_sections_count": len(self.ignored_sections_applied),
         }
 
 
@@ -731,7 +734,7 @@ SIGNAL_CATALOG: dict[str, tuple[tuple[str, re.Pattern[str]], ...]] = {
         ("Pesticides / herbicides", re.compile(r"\b(?:pesticid\w*|herbicid\w*|agricultural\s+chemical\w*)\b", re.I)),
         ("Heavy metals (lead / mercury)", re.compile(r"\b(?:heavy\s+metal\w*|\blead\s+exposure|mercury|arsenic)\b", re.I)),
         ("Solvents / industrial chemicals", re.compile(r"\b(?:solvents?|benzene|formaldehyde|chemical\s+exposure)\b", re.I)),
-        ("Smoking history", re.compile(r"\b(?:smoking|smoker|cigarette\w*)\b", re.I)),
+        ("Tobacco / smoke mention", re.compile(r"\b(?:smoking|smoker|cigarette\w*)\b", re.I)),
         ("Military service", re.compile(r"\b(?:military|veteran\w*|deployment)\b", re.I)),
         ("BMAA / cyanobacteria", re.compile(r"\b(?:bmaa|cyanobacteri\w*|algal\s+bloom)\b", re.I)),
         ("Head trauma / concussions", re.compile(r"\b(?:head\s+trauma|concussion\w*|traumatic\s+brain\s+injur\w*)\b", re.I)),
@@ -883,6 +886,7 @@ class PersonalDocumentAnalyzer:
                         source_url=source_url or str(pd_data.get("source_url") or ""),
                         from_cache=True,
                         ignored_quotes_applied=list(cached.get("ignored_quotes_applied") or []),
+                        ignored_sections_applied=list(cached.get("ignored_sections_applied") or []),
                     )
                     docs.append(parsed_doc)
                     return True
@@ -915,10 +919,25 @@ class PersonalDocumentAnalyzer:
                 )
                 return False
 
-            # Apply optional `.pals.json` sidecar `ignore` rules before downstream extraction/AI
+            # Apply optional sibling `.json` sidecar `ignore_sections` & `ignore` rules before downstream extraction/AI
             ignored_applied: list[str] = []
+            ignored_sections_applied: list[str] = []
             if sidecar_bytes:
                 rules = parse_sidecar_rules(sidecar_bytes)
+                if rules.get("ignore_sections"):
+                    cleaned_sec, ignored_sections_applied, sec_method = apply_ignore_sections(
+                        parsed_doc.text,
+                        rules["ignore_sections"],
+                        gemini_client=self.gemini_client,
+                        use_ai=use_ai,
+                        api_key_override=gemini_api_key,
+                        model_override=gemini_model,
+                    )
+                    parsed_doc.text = cleaned_sec
+                    parsed_doc.char_count = len(cleaned_sec)
+                    parsed_doc.ignored_sections_applied = ignored_sections_applied
+                    if ignored_sections_applied:
+                        note_prefix = f"{note_prefix}[sidecar .json: ignored {len(ignored_sections_applied)} section(s) via {sec_method}] "
                 if rules.get("ignore"):
                     cleaned_text, ignored_applied = apply_ignore_quotes(parsed_doc.text, rules["ignore"])
                     parsed_doc.text = cleaned_text
@@ -926,7 +945,7 @@ class PersonalDocumentAnalyzer:
                     parsed_doc.ignored_quotes_applied = ignored_applied
                     if ignored_applied:
                         note_prefix = f"{note_prefix}[sidecar .json: ignored {len(ignored_applied)} quote(s)] "
-                elif rules.get("error"):
+                if rules.get("error"):
                     note_prefix = f"{note_prefix}[sidecar .json warning: {rules['error']}] "
 
             if note_prefix:
@@ -952,6 +971,7 @@ class PersonalDocumentAnalyzer:
                         "source_url": parsed_doc.source_url,
                     },
                     ignored_quotes_applied=ignored_applied,
+                    ignored_sections_applied=ignored_sections_applied,
                 )
                 manifest_dirty = True
 
@@ -1314,7 +1334,21 @@ class PersonalDocumentAnalyzer:
         detected_themes: dict[str, list[str]] = {}
         for theme, patterns in SIGNAL_CATALOG.items():
             matched = [label for label, pat in patterns if pat.search(combined_text)]
-            if matched:
+            if not matched:
+                continue
+            # Filter out terms that ONLY appeared in generic lab-brochure background text (e.g. "E.g., cigarette smoke")
+            theme_ev = self._extract_document_evidence_for_theme(theme, docs)
+            personal_ev = [e for e in theme_ev if e.get("evidence_type") in ("measurement", "qualitative_finding")]
+            if personal_ev:
+                personal_blob = " ".join(
+                    f"{e.get('parameter', '')} {e.get('snippet', '')}" for e in personal_ev
+                )
+                filtered = [
+                    lbl for lbl in matched
+                    if any(pat.search(personal_blob) for l2, pat in patterns if l2 == lbl)
+                ]
+                detected_themes[theme] = filtered or matched
+            else:
                 detected_themes[theme] = matched
 
         # Build privacy-minimized topic query for transparency logging (zero raw document text!)
@@ -1491,7 +1525,7 @@ class PersonalDocumentAnalyzer:
         return "other"
 
     _GENERAL_BACKGROUND_RE = re.compile(
-        r"\b(?:"
+        r"(?:\be\.g\.,?|\b(?:"
         r"algemene\s+informatie|achtergrondinformatie|toelichting|wat\s+is\b|"
         r"is\s+een\s+(?:zwaar|giftig|eiwit|gen|stof|enzym|neurotransmitter|belangrijk|veelvoorkomend)|"
         r"kan\s+leiden\s+tot|wordt\s+geassocieerd\s+met|speelt\s+een\s+rol\s+bij|"
@@ -1499,11 +1533,15 @@ class PersonalDocumentAnalyzer:
         r"referentie\s+uitleg|overzicht\s+van|algemeen\s+geldt|"
         r"general\s+information|background\s+information|overview\b|what\s+is\b|"
         r"is\s+a\s+(?:heavy|toxic|protein|gene|substance|enzyme|neurotransmitter|common)|"
-        r"can\s+(?:cause|lead\s+to)|is\s+associated\s+with|plays\s+a\s+role\s+in|"
-        r"in\s+general|for\s+example|studies\s+(?:show|suggest)|literature\s+(?:shows|suggests)"
-        r")\b",
+        r"can\s+(?:cause|lead\s+to|reduce)|is\s+associated\s+with|plays\s+a\s+role\s+in|"
+        r"in\s+general|for\s+example|studies\s+(?:show|suggest)|literature\s+(?:shows|suggests)|"
+        r"sources?\s+of\s+exposure|another\s+potential|byproduct\s+of|outgassing|"
+        r"in\s+smokers|motor\s+vehicle\s+exhaust|smoking\s+cessation|"
+        r"food\s+and\s+cigarette\s+smoke|tobacco\s+and\s+cigarettes|cigarette\s+smoke,\s+gasoline"
+        r")\b)",
         re.I,
     )
+    _GENERIC_SMOKE_ONLY_RE = re.compile(r"^\s*(?:e\.g\.?,?\s*)?(?:cigarette\s+)?smok(?:e|ing)\s*\.?\s*$", re.I)
 
     _UNIT_PATTERN = (
         r"(?:µg/L|ug/L|mcg/L|µg/g|ug/g|µg/dL|ug/dL|µg/m3|ug/m3|µg/m³|ug/m³|"
@@ -1637,8 +1675,10 @@ class PersonalDocumentAnalyzer:
                             param_name = f"{m.group(0).strip()} {qual_paren.group(1)}"
 
                     # 4. Classify: actual measurement vs qualitative finding vs general background text
-                    is_general_prose = bool(cls._GENERAL_BACKGROUND_RE.search(full_line)) or (
-                        len(full_line) > 180 and not measured_val and not m_qual
+                    is_general_prose = (
+                        bool(cls._GENERAL_BACKGROUND_RE.search(full_line))
+                        or bool(cls._GENERIC_SMOKE_ONLY_RE.match(full_line))
+                        or (len(full_line) > 180 and not measured_val and not m_qual)
                     )
 
                     if measured_val and not cls._GENERAL_BACKGROUND_RE.search(full_line):
@@ -2335,22 +2375,22 @@ class PersonalDocumentAnalyzer:
                 }
             )
 
-        # 5. Care-Team Discussion Options & Safety Checks
+        # 5. Practical Pointers & Areas of Attention
         if slowing_suggestions:
             top_sugg = [f"{s.title} ({s.evidence_tier})" for s in slowing_suggestions[:3]]
             refuted = [s.title for s in slowing_suggestions if "refuted" in s.evidence_tier.lower()]
             refuted_note = (
-                f" Safety check: {refuted[0]} is explicitly flagged so unproven or clinically negative protocols are clearly separated from active research."
+                f" Note on safety & evidence: {refuted[0]} is explicitly flagged so disproven or clinically negative claims stay clearly separated from active research."
                 if refuted
                 else ""
             )
             sections.append(
                 {
-                    "heading": "5. Discussion Points for Your Neurologist & ALS Care Team",
+                    "heading": "5. Practical Pointers & Areas of Attention",
                     "body": (
-                        f"Evidence-grounded topics to review with your neurologist or multidisciplinary ALS clinic include: "
-                        f"{'; '.join(top_sugg)}.{refuted_note} Always discuss any medication, supplement, or lifestyle change "
-                        "with your care team before acting on it."
+                        f"Key areas of attention and practical pointers worth exploring further include: "
+                        f"{'; '.join(top_sugg)}.{refuted_note} These pointers are informational starting points "
+                        "for personal exploration—not medical advice or a prescription."
                     ),
                 }
             )

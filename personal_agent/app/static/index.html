@@ -1616,7 +1616,7 @@
                   <span class="badge">${esc(s.category)}</span>
                 </h4>
                 <p>${esc(s.rationale)}</p>
-                <p class="item-prompt"><strong>Discuss with your care team:</strong> ${esc(s.discussion_prompt)}</p>
+                <p class="item-prompt"><strong>Ideas to explore:</strong> ${esc(s.discussion_prompt)}</p>
                 <p class="item-caveat">Caution: ${esc(s.caution)}</p>
               </div>
             `;
@@ -2250,13 +2250,20 @@
         const tlEval = r.timeline_evaluation || {};
         const paramEvos = Array.isArray(tlEval.parameter_evolutions) ? tlEval.parameter_evolutions : [];
         const tempCorrs = Array.isArray(tlEval.temporal_correlations) ? tlEval.temporal_correlations : [];
+        const csvReady = Boolean(tlEval.csv_export_path);
+        const csvBtnHtml = csvReady
+          ? `<a href="/api/export/timeline.csv" download="als_timeline_export.csv" class="btn-secondary" style="text-decoration:none;padding:0.35rem 0.7rem;font-size:0.82rem;font-weight:600;">⬇ Download CSV (Google Sheets)</a>`
+          : '';
         const timelineEvalHtml =
-          paramEvos.length || tempCorrs.length
+          paramEvos.length || tempCorrs.length || csvReady
             ? `
               <article class="result-section result-sources">
                 <div class="card-head">
                   <h3>Combined Timeline Evaluation &amp; Parameter Trends</h3>
-                  <span class="badge badge-teal">Unified Virtual Timeline · Correlation ≠ Causation</span>
+                  <div style="display:flex;flex-wrap:wrap;align-items:center;gap:0.45rem;">
+                    <span class="badge badge-teal">Unified Virtual Timeline · Correlation ≠ Causation</span>
+                    ${csvBtnHtml}
+                  </div>
                 </div>
                 <div class="card-body" style="line-height:1.58;">
                   ${
@@ -2335,8 +2342,8 @@
 
           <article class="result-section result-suggestions">
             <div class="card-head">
-              <h3>2. Suggestions to Potentially Slow ALS (Care-Team Discussion Options)</h3>
-              <span class="badge badge-violet">Not an autonomous prescription</span>
+              <h3>2. Practical Pointers &amp; Suggestions to Explore</h3>
+              <span class="badge badge-violet">Informational pointers · Not medical advice</span>
             </div>
             <div class="card-body">
               ${suggestionsHtml || '<p>No suggestions returned.</p>'}

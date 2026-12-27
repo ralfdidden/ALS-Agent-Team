@@ -33,6 +33,7 @@ API_ENDPOINTS: tuple[str, ...] = (
     "/api/health",
     "/api/ask",
     "/api/analyze",
+    "/api/export/timeline.csv",
     "/api/drive/config",
     "/api/drive/list",
 )
@@ -152,6 +153,23 @@ def make_handler(
                         self._send_json({"error": f"{fname} not found locally"}, status=HTTPStatus.NOT_FOUND)
                         return
                     self._send_json(json.loads(target.read_text(encoding="utf-8")))
+                    return
+                if path == "/api/export/timeline.csv":
+                    csv_path = doc_analyzer.pipeline_dir / "step3_evaluation" / "als_timeline_export.csv"
+                    if not csv_path.is_file():
+                        self._send_json(
+                            {"error": "No timeline CSV export available yet. Run an analysis first."},
+                            status=HTTPStatus.NOT_FOUND,
+                        )
+                        return
+                    body = csv_path.read_bytes()
+                    self.send_response(HTTPStatus.OK)
+                    self.send_header("Content-Type", "text/csv; charset=utf-8")
+                    self.send_header("Content-Disposition", 'attachment; filename="als_timeline_export.csv"')
+                    self.send_header("Content-Length", str(len(body)))
+                    self.send_header("Cache-Control", "no-store")
+                    self.end_headers()
+                    self.wfile.write(body)
                     return
                 if path == "/api/health":
                     self._send_json(

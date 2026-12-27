@@ -80,24 +80,171 @@ def find_mapped_sidecar(
 
 
 def parse_sidecar_rules(raw_bytes: bytes) -> dict[str, Any]:
-    """Parse a `.pals.json` sidecar file safely; returns `{'ignore': [...], 'error': ''}`."""
+    """Parse a `.json` sidecar file safely; returns `{'ignore': [...], 'ignore_sections': [...], 'error': ''}`."""
     if not raw_bytes:
-        return {"ignore": [], "error": ""}
+        return {"ignore": [], "ignore_sections": [], "error": ""}
     try:
         data = json.loads(raw_bytes.decode("utf-8-sig", errors="replace"))
     except (ValueError, json.JSONDecodeError) as exc:
-        return {"ignore": [], "error": f"Invalid .pals.json syntax: {exc}"}
+        return {"ignore": [], "ignore_sections": [], "error": f"Invalid .json sidecar syntax: {exc}"}
     if not isinstance(data, dict):
-        return {"ignore": [], "error": ".pals.json root must be a JSON object."}
-    raw_ignore = data.get("ignore")
-    ignore_list: list[str] = []
-    if isinstance(raw_ignore, list):
-        for item in raw_ignore:
-            if isinstance(item, str) and item.strip():
-                ignore_list.append(item.strip())
-    elif isinstance(raw_ignore, str) and raw_ignore.strip():
-        ignore_list.append(raw_ignore.strip())
-    return {"ignore": ignore_list, "error": ""}
+        return {"ignore": [], "ignore_sections": [], "error": ".json sidecar root must be a JSON object."}
+
+    def _str_list(val: Any) -> list[str]:
+        out: list[str] = []
+        if isinstance(val, list):
+            for item in val:
+                if isinstance(item, str) and item.strip():
+                    out.append(item.strip())
+        elif isinstance(val, str) and val.strip():
+            out.append(val.strip())
+        return out
+
+    return {
+        "ignore": _str_list(data.get("ignore")),
+        "ignore_sections": _str_list(data.get("ignore_sections")),
+        "error": "",
+    }
+
+
+_HEADING_PREFIX_RE = re.compile(r"^\s*(?:#{1,6}\s*|\d+(?:\.\d+)*[\.\)]\s*|[-*•]\s*)")
+
+
+def _normalize_heading_text(line: str) -> str:
+    cleaned = _HEADING_PREFIX_RE.sub("", line or "").strip().rstrip(":").strip()
+    return re.sub(r"\s+", " ", cleaned).lower()
+
+
+def _looks_like_new_heading(line: str, prev_blank: bool) -> bool:
+    s = line.strip()
+    if not s or len(s) > 75:
+        return False
+    # Markdown heading, numbered heading ("2. Results"), ALL-CAPS heading, or short heading ending in ":"
+    if re.match(r"^#{1,6}\s+\S", s):
+        return True
+    if re.match(r"^\d+(?:\.\d+)*[\.\)]\s+[A-Z]", s) and not s.endswith("."):
+        return True
+    if s.startswith("---") and s.endswith("---"):
+        return True
+    alpha = [ch for ch in s if ch.isalpha()]
+    if len(alpha) >= 4 and sum(1 for ch in alpha if ch.isupper()) / len(alpha) >= 0.85 and not re.search(r"\d+[.,]\d+", s):
+        return True
+    if prev_blank and len(s) <= 55 and s[0].isupper() and not s.endswith(".") and not re.search(r"\d+[.,]\d+", s):
+        return True
+    return False
+
+
+def apply_ignore_sections_local(text: str, section_headings: list[str]) -> tuple[str, list[str]]:
+    """Deterministically remove sections starting at matching headings until the next heading."""
+    if not text or not section_headings:
+        return text, []
+    targets = [(orig, _normalize_heading_text(orig)) for orig in section_headings if _normalize_heading_text(orig)]
+    if not targets:
+        return text, []
+
+    lines = text.splitlines()
+    kept: list[str] = []
+    matched: list[str] = []
+    skipping = False
+    prev_blank = True
+
+    for ln in lines:
+        stripped = ln.strip()
+        norm_ln = _normalize_heading_text(stripped)
+
+        # Check if this line matches one of the target headings to ignore
+        hit_orig = None
+        if stripped and len(stripped) <= 95:
+            for orig, norm_t in targets:
+                if norm_ln == norm_t or (len(norm_t) >= 5 and norm_ln.startswith(norm_t)):
+                    hit_orig = orig
+                    break
+
+        if hit_orig is not None:
+            skipping = True
+            if hit_orig not in matched:
+                matched.append(hit_orig)
+            prev_blank = False
+            continue
+
+        if skipping:
+            if not stripped:
+                prev_blank = True
+                continue
+            if _looks_like_new_heading(stripped, prev_blank):
+                skipping = False
+                kept.append(ln)
+                prev_blank = False
+            else:
+                prev_blank = False
+            continue
+
+        kept.append(ln)
+        prev_blank = not bool(stripped)
+
+    return ("\n".join(kept), matched) if matched else (text, [])
+
+
+def apply_ignore_sections(
+    text: str,
+    section_headings: list[str],
+    *,
+    gemini_client: Any = None,
+    use_ai: bool = True,
+    api_key_override: str | None = None,
+    model_override: str | None = None,
+) -> tuple[str, list[str], str]:
+    """Remove ignored sections using Gemini AI when available (linking text to headings), else local fallback.
+
+    Returns `(cleaned_text, matched_sections, method)` where method is `"gemini"`, `"local"`, or `""`.
+    """
+    if not text or not section_headings:
+        return text, [], ""
+
+    # Quick pre-check: only invoke AI/local stripping if at least one requested heading appears in the text
+    low_text = text.lower()
+    present_headings = [h for h in section_headings if _normalize_heading_text(h) in low_text]
+    if not present_headings:
+        return text, [], ""
+
+    if use_ai and gemini_client is not None and len(text) <= 36_000:
+        try:
+            cfg = gemini_client.get_config(
+                api_key_override=api_key_override,
+                model_override=model_override,
+            )
+            if cfg.configured:
+                headings_list = "\n".join(f"- {h}" for h in present_headings)
+                system_instruction = (
+                    "You are a precise document-cleaning filter. "
+                    "Given a document and a list of section headings to IGNORE, remove ONLY those headings and the "
+                    "paragraphs/content that belong under them.\n"
+                    "CRITICAL RULES:\n"
+                    "1. Keep ALL other text, dates, lab measurements, numbers, units, and tables 100% VERBATIM.\n"
+                    "2. Do NOT summarize, rephrase, translate, or add any commentary.\n"
+                    "3. Output ONLY the remaining document text."
+                )
+                user_prompt = (
+                    f"SECTIONS TO REMOVE (heading + all text belonging to that section):\n{headings_list}\n\n"
+                    f"DOCUMENT TEXT:\n{text}"
+                )
+                res = gemini_client.generate(
+                    system_instruction=system_instruction,
+                    user_prompt=user_prompt,
+                    api_key_override=api_key_override,
+                    model_override=model_override,
+                    temperature=0.0,
+                    max_output_tokens=4096,
+                )
+                cleaned = res.text.strip()
+                # Sanity guard: ensure Gemini actually returned meaningful remaining text (or doc was mostly ignored)
+                if cleaned and len(cleaned) <= len(text) + 200:
+                    return cleaned, present_headings, "gemini"
+        except Exception:  # noqa: BLE001
+            pass
+
+    cleaned_local, matched_local = apply_ignore_sections_local(text, present_headings)
+    return cleaned_local, matched_local, ("local" if matched_local else "")
 
 
 def apply_ignore_quotes(text: str, ignore_quotes: list[str]) -> tuple[str, list[str]]:
@@ -172,6 +319,7 @@ class FileManifestCache:
         sidecar_sha256: str,
         parsed_doc_dict: dict[str, Any],
         ignored_quotes_applied: list[str],
+        ignored_sections_applied: list[str] | None = None,
     ) -> None:
         self.entries[cache_key] = {
             "document_name": document_name,
@@ -182,6 +330,7 @@ class FileManifestCache:
             "cached_at": datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S UTC"),
             "parsed_doc": parsed_doc_dict,
             "ignored_quotes_applied": list(ignored_quotes_applied),
+            "ignored_sections_applied": list(ignored_sections_applied or []),
         }
 
     def save(self) -> None:

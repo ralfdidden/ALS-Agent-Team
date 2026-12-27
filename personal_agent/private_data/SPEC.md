@@ -28,7 +28,7 @@ Investigates private pALS documents and folders strictly on the user's local mac
 - **Inspectable 3-stage local pipeline artifacts (strictly local & gitignored under `personal_agent/data/pipeline/`):**
   1. `personal_agent/data/pipeline/step1_documents/<nn>_<doc_name>.json` — One JSON per analyzed document for verifying extracted dates, ALSFRS-R scores, quantified measurements, treatments, qualitative findings, and isolated general mentions.
   2. `personal_agent/data/pipeline/step2_timeline/virtual_timeline.json` — Unified chronological virtual timeline merged from all Stage-1 JSON files, grouping repeated parameters across multiple studies into longitudinal `parameter_series`.
-  3. `personal_agent/data/pipeline/step3_evaluation/timeline_evaluation.json` — Cross-study parameter trends and temporal co-occurrences derived from Stage 2.
+  3. `personal_agent/data/pipeline/step3_evaluation/timeline_evaluation.json` & `als_timeline_export.csv` — Cross-study parameter trends, temporal co-occurrences, and a Google Sheets-compatible comma-separated CSV (`Datum`, integer `ALSFRS-R` with linear interpolation rounded to whole integers, `Tekstuele zaken`, quantified measurement columns, period-based columns populated with the active value per day, and `Bron` filename-only as the last column).
 - **Google Drive folder preview (`DriveFolderListing` for `POST /api/drive/list`):** Included vs. skipped file preview before analysis.
 
 ## Responsibilities / Tasks
