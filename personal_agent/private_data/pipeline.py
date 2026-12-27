@@ -55,9 +55,16 @@ _KV_LAB_ROW_RE = re.compile(
     re.I,
 )
 _NON_LAB_KEY_RE = re.compile(
-    r"\b(?:tel|fax|phone|zip|post|page|pagina|report|requisition|account|client|patient|sample|date|time|age|dob|birth|address|suite|drive|park|street|no\.?|id|code|ref|print|total\s+pages)\b",
+    r"\b(?:tel|fax|phone|zip|post|page|pagina|report|requisition|account|client|patient|sample|date|time|age|dob|birth|address|suite|drive|park|street|no\.?|id|code|ref|print|total\s+pages|phlebotomist|accession|specimen|order|provider|physician|doctor|clinic|npi|clia|normal\s+range|reference\s+range)\b",
     re.I,
 )
+_PROSE_KEY_RE = re.compile(
+    r"(?:\b(?:have\s+been|has\s+been|seen\s+in|associated\s+with|may\s+be|can\s+be|shown\s+to|found\s+in|caused\s+by|lead\s+to|elevations\s+of|levels\s+of|result\s+in|due\s+to)\b|"
+    r"associatedwith|maybeassociated|\b(?:in|with|of|to|by|for|from|and|or|the)\s*$)",
+    re.I,
+)
+_SMASHED_OCR_WORD_RE = re.compile(r"[A-Za-z]{26,}")
+_STRICT_ISO_DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 _NORMAL_RANGE_LINE_RE = re.compile(
     r"^\s*(?:normal|reference)\s+range\s*:\s*(?P<ref>.+)$",
     re.I,
@@ -143,8 +150,11 @@ def _extract_pivoted_matrix_measurements(doc_text: str) -> list[dict[str, Any]]:
         cells = ln.split("\t")
         found_dates: dict[int, str] = {}
         for ci, cell in enumerate(cells):
-            d_iso = _normalize_date(cell.strip())
-            if d_iso:
+            raw_cell = cell.strip()
+            if not raw_cell:
+                continue
+            d_iso = _normalize_date(raw_cell)
+            if d_iso and _STRICT_ISO_DATE_RE.match(d_iso):
                 found_dates[ci] = d_iso
         if len(found_dates) >= 2:
             header_idx = idx
@@ -228,6 +238,8 @@ def _extract_general_lab_pdf_measurements(doc_text: str, default_date: str) -> l
         if not p_clean or len(p_clean) < 2 or len(p_clean) > 60:
             return
         if _NON_LAB_KEY_RE.search(p_clean):
+            return
+        if len(p_clean.split()) >= 6 or _PROSE_KEY_RE.search(p_clean) or _SMASHED_OCR_WORD_RE.search(p_clean):
             return
         key = (_normalize_param_key(p_clean), val_str.lower())
         if key in seen:
@@ -855,7 +867,7 @@ def run_step3_evaluate_timeline(
             }
         )
 
-    # 2. Temporal co-occurrences between ALSFRS-R changes and concurrent treatments/measurements/events
+    # 2. Separate constant / ongoing background treatments from period-specific changes
     alsfrs_entries = [
         e for e in entries
         if e.get("kind") == "alsfrs" and isinstance(e.get("numeric_value"), (int, float)) and _parse_iso_date(e.get("date"))
@@ -865,6 +877,29 @@ def run_step3_evaluate_timeline(
         if e.get("kind") != "alsfrs" and _parse_iso_date(e.get("date"))
     ]
 
+    background_treatments: list[dict[str, str]] = []
+    seen_bg: set[str] = set()
+    for other in non_alsfrs:
+        end_raw = str(other.get("end_date") or "").strip()
+        is_ongoing = end_raw.lower() == "ongoing"
+        d_start = _parse_iso_date(other.get("date"))
+        d_end = _parse_iso_date(end_raw) if end_raw and not is_ongoing else None
+        is_long_standing = is_ongoing or (d_start and d_end and (d_end - d_start).days > 180)
+        if is_long_standing:
+            lbl = str(other.get("parameter") or "").strip()
+            val = str(other.get("value") or "").strip()
+            tag = f"{lbl} ({val})" if val and val.lower() not in lbl.lower() else lbl
+            if tag and tag.lower() not in seen_bg:
+                seen_bg.add(tag.lower())
+                background_treatments.append(
+                    {
+                        "label": tag,
+                        "started": str(other.get("date") or ""),
+                        "end_date": "ongoing" if is_ongoing else end_raw,
+                    }
+                )
+
+    # 3. Temporal co-occurrences between ALSFRS-R changes and concurrent changes/events
     temporal_correlations: list[dict[str, Any]] = []
     for idx in range(1, len(alsfrs_entries)):
         prev_e, curr_e = alsfrs_entries[idx - 1], alsfrs_entries[idx]
@@ -881,24 +916,38 @@ def run_step3_evaluate_timeline(
             d_other = _parse_iso_date(other.get("date"))
             if not d_other:
                 continue
-            d_end = _parse_iso_date(other.get("end_date")) if other.get("end_date") and other.get("end_date") != "ongoing" else None
-            is_ongoing = str(other.get("end_date") or "").lower() == "ongoing"
-            overlaps = False
-            if is_ongoing and d_other <= d_curr:
-                overlaps = True
-            elif d_end and d_other <= d_curr and d_end >= d_prev:
-                overlaps = True
-            elif abs((d_curr - d_other).days) <= 90 or (d_prev <= d_other <= d_curr):
-                overlaps = True
+            end_raw = str(other.get("end_date") or "").strip()
+            is_ongoing = end_raw.lower() == "ongoing"
+            d_end = _parse_iso_date(end_raw) if end_raw and not is_ongoing else None
+            is_long_standing = is_ongoing or (d_end is not None and (d_end - d_other).days > 180)
 
-            if overlaps:
-                lbl = str(other.get("parameter") or "").strip()
-                val = str(other.get("value") or "").strip()
-                tag = f"{lbl} ({val})" if val and val.lower() not in lbl.lower() else lbl
-                if tag and tag not in co_items:
-                    co_items.append(tag)
-                if len(co_items) >= 5:
-                    break
+            lbl = str(other.get("parameter") or "").strip()
+            val = str(other.get("value") or "").strip()
+            base_tag = f"{lbl} ({val})" if val and val.lower() not in lbl.lower() else lbl
+            if not base_tag:
+                continue
+
+            matched_tag = ""
+            if is_long_standing:
+                # Constant/ongoing background factors are only relevant to a specific ALSFRS-R change
+                # when they actually STARTED or STOPPED around that period (not repeated on every later step).
+                started_near = (d_prev <= d_other <= d_curr) or (0 <= (d_curr - d_other).days <= 60)
+                stopped_near = d_end is not None and ((d_prev <= d_end <= d_curr) or (0 <= (d_curr - d_end).days <= 60))
+                if started_near:
+                    matched_tag = f"Started: {base_tag}"
+                elif stopped_near:
+                    matched_tag = f"Stopped: {base_tag}"
+            elif d_end is not None:
+                if d_other <= d_curr and d_end >= d_prev:
+                    matched_tag = base_tag
+            else:
+                if (d_prev <= d_other <= d_curr) or abs((d_curr - d_other).days) <= 45:
+                    matched_tag = base_tag
+
+            if matched_tag and matched_tag not in co_items:
+                co_items.append(matched_tag)
+            if len(co_items) >= 5:
+                break
 
         direction = "upward_step" if step > 0 else "notable_drop"
         temporal_correlations.append(
@@ -918,6 +967,7 @@ def run_step3_evaluate_timeline(
         "parameter_evolutions": parameter_evolutions[:15],
         "multi_point_parameter_count": sum(1 for p in parameter_evolutions if p["measurement_count"] >= 2),
         "cross_study_parameter_count": sum(1 for p in parameter_evolutions if p["cross_study"]),
+        "background_treatments": background_treatments[:10],
         "temporal_correlations": temporal_correlations[:10],
     }
 

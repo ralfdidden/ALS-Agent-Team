@@ -2213,8 +2213,12 @@
                 `<div style="margin-bottom:0.25rem;"><span class="badge badge-teal">ALSFRS-R Increase (+${esc(String(stepDelta).replace(/\.0$/, ''))} pts)</span> ${causeHtml}</div>`
               );
             } else if (isNotableDrop) {
+              const proximate = findProximateFactorsForDate(row.sortDate);
+              const causeHtml = proximate.length
+                ? `Possible associated factor in data (observational): <strong>${esc(proximate.join('; '))}</strong>`
+                : `Possible cause in data: <em>Unknown (no concurrent event/treatment found in loaded files)</em>`;
               eventParts.push(
-                `<div style="margin-bottom:0.25rem;"><span class="badge badge-amber">Notable ALSFRS-R Drop (${esc(String(stepDelta).replace(/\.0$/, ''))} pts)</span></div>`
+                `<div style="margin-bottom:0.25rem;"><span class="badge badge-amber">Notable ALSFRS-R Drop (${esc(String(stepDelta).replace(/\.0$/, ''))} pts)</span> ${causeHtml}</div>`
               );
             }
 
@@ -2358,13 +2362,14 @@
         // 0b. Cross-Study Parameter Evolution & Timeline Co-Occurrences (from 3-stage virtual timeline)
         const tlEval = r.timeline_evaluation || {};
         const paramEvos = Array.isArray(tlEval.parameter_evolutions) ? tlEval.parameter_evolutions : [];
+        const bgTreatments = Array.isArray(tlEval.background_treatments) ? tlEval.background_treatments : [];
         const tempCorrs = Array.isArray(tlEval.temporal_correlations) ? tlEval.temporal_correlations : [];
         const csvReady = Boolean(tlEval.csv_export_path);
         const csvBtnHtml = csvReady
           ? `<a href="/api/export/timeline.csv" download="als_timeline_export.csv" class="btn-secondary" style="text-decoration:none;padding:0.35rem 0.7rem;font-size:0.82rem;font-weight:600;">⬇ Download CSV (Google Sheets)</a>`
           : '';
         const timelineEvalHtml =
-          paramEvos.length || tempCorrs.length || csvReady
+          paramEvos.length || bgTreatments.length || tempCorrs.length || csvReady
             ? `
               <article class="result-section result-sources">
                 <div class="card-head">
@@ -2402,6 +2407,23 @@
                       : ''
                   }
                   ${
+                    bgTreatments.length
+                      ? `<div style="margin-bottom:${tempCorrs.length ? '0.85rem' : '0'};">
+                           <div style="font-weight:700;font-size:0.9rem;margin-bottom:0.35rem;">Ongoing / Constant Background Treatments <span style="font-weight:400;font-size:0.8rem;color:var(--muted);">(not repeated on each ALSFRS-R step unless started or stopped)</span></div>
+                           <ul class="bullet-list" style="margin:0 0 0 1.1rem;">
+                             ${bgTreatments
+                               .map((bt) => {
+                                 const span = bt.started
+                                   ? ` <span style="color:var(--muted);font-size:0.84rem;">(${esc(bt.started)} → ${esc(bt.end_date || 'ongoing')})</span>`
+                                   : '';
+                                 return `<li><strong>${esc(bt.label || '')}</strong>${span}</li>`;
+                               })
+                               .join('')}
+                           </ul>
+                         </div>`
+                      : ''
+                  }
+                  ${
                     tempCorrs.length
                       ? `<div>
                            <div style="font-weight:700;font-size:0.9rem;margin-bottom:0.35rem;">Timeline Co-Occurrences with ALSFRS-R Changes</div>
@@ -2414,7 +2436,7 @@
                                      : '<span class="badge badge-amber">Notable decline</span>';
                                  const factors = (tc.concurrent_factors || []).length
                                    ? esc(tc.concurrent_factors.join(', '))
-                                   : '<em>no concurrent logged factors</em>';
+                                   : '<em>no concurrent new events or changes logged</em>';
                                  return `<li>${dirBadge} <strong>${esc(tc.period || '')}</strong> (ALSFRS-R ${esc(tc.alsfrs_change || '')}): ${factors}</li>`;
                                })
                                .join('')}
