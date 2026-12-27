@@ -235,21 +235,70 @@ def _extract_pivoted_matrix_measurements(doc_text: str) -> list[dict[str, Any]]:
     return results
 
 
+_LAB_UNIT_TOKEN = (
+    r"(?:Zellen/nl|zellen/nl|/nl|/pl|µg/L|ug/L|mcg/L|µg/g|ug/g|mcg/g|µg/dL|ug/dL|"
+    r"ng/mL|ng/L|ng/g|mg/L|mg/l|mg/dL|mg/dl|mg/kg|mmol/L|mmol/l|µmol/L|umol/L|umol/l|µmol/l|"
+    r"nmol/L|nmol/l|pmol/L|pmol/l|pg/mL|pg/mg\*?|g/L|g/l|g/dL|g/dl(?:\s+Ery\.?)?|"
+    r"fL|fl|pg|U/L|U/l|U/mL|IU/L|mEq/L|ppb|ppm|%|μM|uM|µM|kPa|mmHg|Bq/m3|Bq/m³)"
+)
+_VAL_UNIT_LINE_RE = re.compile(
+    r"^\s*(?P<val>(?:<=|>=|<|>|≤|≥)?\s*-?\d+(?:[.,]\d+)?)\s*(?:[VHL\+\-]\s+)?(?P<unit>"
+    + _LAB_UNIT_TOKEN
+    + r")\s*$",
+    re.I,
+)
+_SPACE_LAB_ROW_RE = re.compile(
+    r"^\s*(?P<param>[A-Za-zÄÖÜäöüß][A-Za-zÄÖÜäöüß0-9\s\(\)\-\/\+]{1,48}?)\s+"
+    r"(?P<val>(?:<=|>=|<|>|≤|≥)?\s*-?\d+(?:[.,]\d+)?)\s*(?:[VHL]\s+)?"
+    r"(?P<unit>" + _LAB_UNIT_TOKEN + r")"
+    r"(?:\s+(?P<rest>.+))?$",
+    re.I,
+)
+_REF_BOUNDS_RE = re.compile(
+    r"(?:(?P<low>\d+(?:[.,]\d+)?)\s*[-–]\s*(?P<high>\d+(?:[.,]\d+)?)|"
+    r"(?:<=|<|≤)\s*(?P<lt>\d+(?:[.,]\d+)?)|"
+    r"(?:>=|>|≥)\s*(?P<gt>\d+(?:[.,]\d+)?))"
+)
+
+
+def _parse_ref_bounds(text: str) -> tuple[float | None, float | None]:
+    m = _REF_BOUNDS_RE.search(str(text or ""))
+    if not m:
+        return None, None
+    if m.group("low") and m.group("high"):
+        return _parse_float(m.group("low")), _parse_float(m.group("high"))
+    if m.group("lt"):
+        return 0.0, _parse_float(m.group("lt"))
+    if m.group("gt"):
+        return _parse_float(m.group("gt")), None
+    return None, None
+
+
 def _extract_general_lab_pdf_measurements(doc_text: str, default_date: str) -> list[dict[str, Any]]:
-    """Extract general key-value & structured lab measurements from PDF reports (ERMI, oxidative, toxic panels)."""
+    """Extract general key-value & structured lab measurements from PDF reports (ERMI, oxidative, toxic panels, EU/US labs)."""
     if not doc_text.strip() or not default_date:
         return []
     lines = [ln.strip() for ln in doc_text.splitlines() if ln.strip()]
     results: list[dict[str, Any]] = []
     seen: set[tuple[str, str]] = set()
 
-    def _add(param: str, val_str: str, num_val: float | None, status_ref: str, snippet: str) -> None:
+    def _add(
+        param: str,
+        val_str: str,
+        num_val: float | None,
+        status_ref: str,
+        snippet: str,
+        ref_low: float | None = None,
+        ref_high: float | None = None,
+    ) -> None:
         p_clean = re.sub(r"\s+", " ", param).strip(" :|-")
         if not p_clean or len(p_clean) < 2 or len(p_clean) > 60:
             return
         if _NON_LAB_KEY_RE.search(p_clean):
             return
         if len(p_clean.split()) >= 6 or _PROSE_KEY_RE.search(p_clean) or _SMASHED_OCR_WORD_RE.search(p_clean):
+            return
+        if not any(ch.isalpha() for ch in p_clean):
             return
         key = (_normalize_param_key(p_clean), val_str.lower())
         if key in seen:
@@ -262,6 +311,8 @@ def _extract_general_lab_pdf_measurements(doc_text: str, default_date: str) -> l
                 "parameter": p_clean,
                 "value": val_str,
                 "numeric_value": num_val,
+                "ref_low": ref_low,
+                "ref_high": ref_high,
                 "status_or_ref": status_ref,
                 "theme": "lab_report",
                 "snippet": snippet[:140],
@@ -324,6 +375,48 @@ def _extract_general_lab_pdf_measurements(doc_text: str, default_date: str) -> l
             val = m_g2.group("val")
             param = m_g2.group("param")
             _add(param, f"{val} µg/g", _parse_float(val), "", ln)
+            continue
+
+        # Pattern D: Multi-line European lab triplet (e.g. Ganzimmun: "Leukozyten" / "4,7 Zellen/nl" / "4,2 - 11,2")
+        m_vu = _VAL_UNIT_LINE_RE.match(ln)
+        if m_vu and i >= 1:
+            prev_ln = lines[i - 1]
+            if (
+                2 <= len(prev_ln) <= 55
+                and not _PURE_NUM_RE.match(prev_ln)
+                and not _VAL_UNIT_LINE_RE.match(prev_ln)
+                and not _REF_BOUNDS_RE.match(prev_ln)
+                and not prev_ln.endswith(":")
+                and any(ch.isalpha() for ch in prev_ln)
+            ):
+                raw_val = m_vu.group("val").strip()
+                raw_unit = re.sub(r"\s+Ery\.?$", "", m_vu.group("unit").strip(), flags=re.I)
+                num_val = _parse_float(raw_val)
+                ref_low: float | None = None
+                ref_high: float | None = None
+                ref_status = ""
+                if i + 1 < len(lines) and _REF_BOUNDS_RE.match(lines[i + 1]):
+                    ref_low, ref_high = _parse_ref_bounds(lines[i + 1])
+                    ref_status = f"Ref: {lines[i + 1]}"
+                val_str = f"{raw_val.replace(',', '.')} {raw_unit}".strip()
+                _add(prev_ln, val_str, num_val, ref_status, f"{prev_ln}: {val_str}", ref_low=ref_low, ref_high=ref_high)
+                continue
+
+        # Pattern E: Single-line space-separated lab row (e.g. Biovis: "Aluminium 16,5 ppm < 25 HA *ICP-MS")
+        m_sp = _SPACE_LAB_ROW_RE.match(ln)
+        if m_sp:
+            param = m_sp.group("param").strip()
+            raw_val = m_sp.group("val").strip()
+            raw_unit = re.sub(r"\s+Ery\.?$", "", m_sp.group("unit").strip(), flags=re.I)
+            rest = (m_sp.group("rest") or "").strip()
+            # Avoid matching narrative sentences that happen to contain a percentage ("Bei 65% der Patienten...")
+            if raw_unit == "%" and not _REF_BOUNDS_RE.search(rest) and len(rest.split()) >= 3:
+                continue
+            num_val = _parse_float(raw_val)
+            ref_low, ref_high = _parse_ref_bounds(rest)
+            ref_status = f"Ref: {rest[:35]}" if (ref_low is not None or ref_high is not None) else ""
+            val_str = f"{raw_val.replace(',', '.')} {raw_unit}".strip()
+            _add(param, val_str, num_val, ref_status, ln, ref_low=ref_low, ref_high=ref_high)
             continue
 
     return results
@@ -432,6 +525,13 @@ _MULTILINGUAL_PARAM_ALIASES: dict[str, str] = {
     "monocytes": "monocytes",
     "monocyten": "monocytes",
     "monozyten": "monocytes",
+    "neutrofile granulocytes abs": "neutrophils (abs)",
+    "neutrophile": "neutrophils",
+    "neutrophils": "neutrophils",
+    "neutrophile (absolut)": "neutrophils (abs)",
+    "basofile granulocytes abs": "basophils (abs)",
+    "basophile (absolut)": "basophils (abs)",
+    "eosinophile (absolut)": "eosinophils (abs)",
     "ferritin": "ferritin",
     "ferritine": "ferritin",
     "homocysteine": "homocysteine",
@@ -517,9 +617,14 @@ _UNIT_CONVERSIONS: dict[str, tuple[str, dict[str, float]]] = {
     "vitamin b12": ("pmol/L", {"pmol/l": 1.0, "ng/l": 0.7378, "pg/ml": 0.7378}),
     "vitamin d": ("nmol/L", {"nmol/l": 1.0, "ng/ml": 2.496, "ug/l": 2.496, "µg/l": 2.496}),
     "folate": ("nmol/L", {"nmol/l": 1.0, "ng/ml": 2.266, "ug/l": 2.266, "µg/l": 2.266}),
+    "ferritin": ("µg/L", {"ug/l": 1.0, "µg/l": 1.0, "ng/ml": 1.0}),
     "hemoglobin": ("mmol/L", {"mmol/l": 1.0, "g/dl": 0.6206, "g/l": 0.06206}),
     "hematocrit": ("%", {"%": 1.0, "l/l": 100.0}),
-    "leukocytes": ("×10⁹/L", {"x10e9/l": 1.0, "10^9/l": 1.0, "×10⁹/l": 1.0, "/mm3": 0.001, "/ul": 0.001, "/µl": 0.001, "/nl": 1.0}),
+    "leukocytes": ("×10⁹/L", {"x10e9/l": 1.0, "10^9/l": 1.0, "×10⁹/l": 1.0, "zellen/nl": 1.0, "/nl": 1.0, "/mm3": 0.001, "/ul": 0.001, "/µl": 0.001}),
+    "erythrocytes": ("×10¹²/L", {"x10e12/l": 1.0, "10^12/l": 1.0, "×10¹²/l": 1.0, "/pl": 1.0}),
+    "thrombocytes": ("×10⁹/L", {"x10e9/l": 1.0, "10^9/l": 1.0, "×10⁹/l": 1.0, "/nl": 1.0, "zellen/nl": 1.0}),
+    "neutrophils (abs)": ("×10⁹/L", {"x10e9/l": 1.0, "×10⁹/l": 1.0, "zellen/nl": 1.0, "/nl": 1.0}),
+    "monocytes": ("×10⁹/L", {"x10e9/l": 1.0, "×10⁹/l": 1.0, "zellen/nl": 1.0, "/nl": 1.0}),
     "urea": ("mmol/L", {"mmol/l": 1.0, "mg/dl": 0.357}),
     "homocysteine": ("µmol/L", {"umol/l": 1.0, "µmol/l": 1.0, "μmol/l": 1.0, "mg/l": 7.397}),
     "copper": ("µmol/L", {"umol/l": 1.0, "µmol/l": 1.0, "ug/dl": 0.1574, "µg/dl": 0.1574}),
@@ -572,14 +677,21 @@ def _normalize_param_key(name: str, ai_alias_map: dict[str, str] | None = None) 
         mapped = str(ai_alias_map[raw_clean]).strip().lower()
         if mapped:
             return _MULTILINGUAL_PARAM_ALIASES.get(mapped, mapped)
+    is_abs = bool(re.search(r"\b(?:abs|absolut|absolute)\b", raw_clean, re.I))
     low = re.sub(r"\([^)]*\)", "", raw_clean).strip().lower()
     low = re.sub(r"\s+", " ", low)
     if low in _MULTILINGUAL_PARAM_ALIASES:
-        return _MULTILINGUAL_PARAM_ALIASES[low]
+        canon = _MULTILINGUAL_PARAM_ALIASES[low]
+        if is_abs and not canon.endswith("(abs)"):
+            return f"{canon} (abs)"
+        return canon
     for alias, canon in _MULTILINGUAL_PARAM_ALIASES.items():
         if len(alias) >= 4 and low.startswith(alias + " "):
+            if is_abs and not canon.endswith("(abs)"):
+                return f"{canon} (abs)"
             return canon
-    return low or "unnamed parameter"
+    base = low or "unnamed parameter"
+    return f"{base} (abs)" if (is_abs and not base.endswith("(abs)")) else base
 
 
 def _canonicalize_parameter_names_with_ai(
