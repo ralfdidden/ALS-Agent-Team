@@ -1395,12 +1395,21 @@ class PersonalDocumentAnalyzer:
         )
         combined_text = "\n".join(d.text for d in docs if d.text)
         detected_themes: dict[str, list[str]] = {}
+        precomputed_theme_ev: dict[str, list[dict[str, str]]] = {}
         for theme, patterns in SIGNAL_CATALOG.items():
             matched = [label for label, pat in patterns if pat.search(combined_text)]
             if not matched:
                 continue
             # Filter out terms that ONLY appeared in generic lab-brochure background text (e.g. "E.g., cigarette smoke")
             theme_ev = self._extract_document_evidence_for_theme(theme, docs)
+            if theme == "genetic" and theme_ev:
+                theme_ev = self._verify_genetic_evidence_with_ai(
+                    theme_ev,
+                    use_ai=use_ai,
+                    api_key_override=gemini_api_key,
+                    model_override=gemini_model,
+                )
+            precomputed_theme_ev[theme] = theme_ev
             personal_ev = [e for e in theme_ev if e.get("evidence_type") in ("measurement", "qualitative_finding")]
             if not personal_ev:
                 continue
@@ -1434,7 +1443,12 @@ class PersonalDocumentAnalyzer:
             loaded_reports.append("central/output/correlation_analysis.json")
         central_mode = "central_local_hook" if loaded_reports else "local_stub"
 
-        probable_causes = self._build_probable_causes(detected_themes, causes_report, docs)
+        probable_causes = self._build_probable_causes(
+            detected_themes,
+            causes_report,
+            docs,
+            precomputed_evidence=precomputed_theme_ev,
+        )
         slowing_suggestions = self._build_slowing_suggestions(detected_themes, reversals_report, correlations_report)
         sources = self._collect_sources(causes_report, reversals_report, correlations_report)
 
@@ -1493,8 +1507,21 @@ class PersonalDocumentAnalyzer:
         timeline_payload = {k: v for k, v in timeline_bundle.items() if k != "contextual_suggestions"}
         contextual_suggestions = timeline_bundle.get("contextual_suggestions", [])
         all_tl_events = timeline_payload.get("events", [])
+        genetic_ev_by_doc: dict[str, list[dict[str, str]]] = {}
+        for ge in precomputed_theme_ev.get("genetic", []):
+            genetic_ev_by_doc.setdefault(str(ge.get("name") or ""), []).append(ge)
         for d in docs:
-            d.content_summary = self._summarize_document(d, all_tl_events)
+            d.content_summary = self._summarize_document(
+                d,
+                all_tl_events,
+                precomputed_genetic_ev=genetic_ev_by_doc.get(d.name),
+            )
+
+        def _verified_evidence_extractor(theme: str, target_docs: list[ParsedDocument]) -> list[dict[str, str]]:
+            if theme == "genetic" and "genetic" in precomputed_theme_ev:
+                names = {td.name for td in target_docs}
+                return [e for e in precomputed_theme_ev["genetic"] if e.get("name") in names]
+            return self._extract_document_evidence_for_theme(theme, target_docs)
 
         # 4-Agent Local Pipeline (strictly local & gitignored under personal_agent/data/pipeline/):
         # Stage 1: DocumentExtractionAgent -> Stage 2: VirtualTimelineAgent -> Stage 3: TimelineEvaluationAgent
@@ -1510,7 +1537,7 @@ class PersonalDocumentAnalyzer:
             self.extraction_agent.run(
                 docs=docs,
                 signal_catalog=SIGNAL_CATALOG,
-                evidence_extractor=self._extract_document_evidence_for_theme,
+                evidence_extractor=_verified_evidence_extractor,
             )
             _emit(
                 phase="pipeline_step2",
@@ -1643,6 +1670,38 @@ class PersonalDocumentAnalyzer:
     _EXPLICIT_NEGATION_RE = re.compile(
         r"(?:\b(?:roken|smoking|tobacco|sigaretten|cigarettes?)\s*[:=-]?\s*(?:niet|geen|nee|nooit|no|none|never|negative)\b|"
         r"\b(?:non[- ]?smoker|never\s+smoked|does\s+not\s+smoke|no\s+smoking|niet[- ]?roker|rookt\s+niet)\b)",
+        re.I,
+    )
+    _GENETIC_POSITIVE_RE = re.compile(
+        r"(?:\b(?:"
+        r"positive|positief|positiv|positif|positivo|"
+        r"detected|aangetoond|nachgewiesen|détecté|detectado|"
+        r"pathogenic|pathogeen|pathogen|pathogène|patogénico|"
+        r"heterozygous|heterozygoot|heterozygot|hétérozygote|"
+        r"homozygous|homozygoot|homozygot|homozygote|"
+        r"carrier|drager|träger|porteur|portador|"
+        r"repeat\s+expansion\s+(?:found|present|detected|confirmed)|"
+        r"mutatie\s+(?:vastgesteld|gevonden|aangetoond)|"
+        r"mutation\s+(?:detected|identified|found|confirmed)"
+        r")\b|(?<![A-Za-z0-9])\+/[\+-](?![A-Za-z0-9])|(?<![A-Za-z0-9])-/\+(?![A-Za-z0-9]))",
+        re.I,
+    )
+    _GENETIC_NEGATIVE_RE = re.compile(
+        r"(?:\b(?:"
+        r"not\s+detected|negative|negatief|negativ|négatif|negativo|"
+        r"uitgesloten|ausgeschlossen|exclu|excluded|"
+        r"niet\s+aangetoond|nicht\s+nachgewiesen|non\s+détecté|no\s+detectado|"
+        r"wild[- ]?type|geen\s+mutatie|no\s+mutation|keine\s+mutation|aucune\s+mutation|sin\s+mutaci[oó]n|"
+        r"unauffällig|normal\s+(?:allele|genotype|result|repeat)"
+        r")\b|(?<![A-Za-z0-9])-/-?(?=\s|$|[.,;)\]]))",
+        re.I,
+    )
+    _GENETIC_EDUCATIONAL_RE = re.compile(
+        r"\b(?:"
+        r"belangrijkste\s+gen|mogelijkheid\s+van\s+dna|familie\s+voor|familiaire\s+pati|"
+        r"cellular\s+health|present\s+in\s+the\s+cytosol|present\s+in\s+the\s+mitochondria|"
+        r"changes\s+in\s+the\s+sod\s+enzyme|genetic\s+counseling|preimplantatie"
+        r")\b",
         re.I,
     )
 
@@ -1790,7 +1849,25 @@ class PersonalDocumentAnalyzer:
                         or (len(full_line) > 180 and not measured_val and not m_qual)
                     )
 
-                    if measured_val and not is_negated and not cls._GENERAL_BACKGROUND_RE.search(full_line):
+                    genetic_status = ""
+                    if theme == "genetic":
+                        # For genetic ALS markers (SOD1, C9orf72, FUS, TARDBP, etc.), a bare gene name
+                        # without an explicit positive result on the SAME line/clause (or with negation/educational
+                        # context) must NOT be promoted to a personal positive mutation finding.
+                        # Note: we do NOT pull distant lines (e.g. "*heterozygous for MTHFR") into positive matching.
+                        if cls._GENETIC_NEGATIVE_RE.search(full_line):
+                            ev_type = "general_mention"
+                            genetic_status = "negative"
+                        elif cls._GENETIC_EDUCATIONAL_RE.search(full_line) or cls._GENETIC_EDUCATIONAL_RE.search(surrounding_ctx) or is_general_prose:
+                            ev_type = "general_mention"
+                            genetic_status = "educational"
+                        elif cls._GENETIC_POSITIVE_RE.search(full_line):
+                            ev_type = "qualitative_finding"
+                            genetic_status = "positive"
+                        else:
+                            ev_type = "general_mention"
+                            genetic_status = "unreadable_result"
+                    elif measured_val and not is_negated and not cls._GENERAL_BACKGROUND_RE.search(full_line):
                         ev_type = "measurement"
                     elif not is_general_prose:
                         ev_type = "qualitative_finding"
@@ -1820,6 +1897,10 @@ class PersonalDocumentAnalyzer:
                     elif ev_type == "qualitative_finding":
                         qual_part = f"{param_name} ({status_or_ref})" if status_or_ref else f"{param_name} (qualitative / non-quantifiable)"
                         indication = f"{qual_part} — “{snippet}”"
+                    elif genetic_status == "negative":
+                        indication = f"{param_name} [tested negative / excluded] — “{snippet}”"
+                    elif genetic_status == "unreadable_result":
+                        indication = f"{param_name} [gene listed without readable result — check original PDF] — “{snippet}”"
                     else:
                         indication = f"{param_name} [general background text, no personal measurement] — “{snippet}”"
 
@@ -1831,6 +1912,8 @@ class PersonalDocumentAnalyzer:
                         "measured_value": measured_val,
                         "status_or_ref": status_or_ref,
                         "evidence_type": ev_type,
+                        "genetic_status": genetic_status,
+                        "context_window": surrounding_ctx[:260],
                         "snippet": snippet,
                         "indication": indication,
                     }
@@ -1852,11 +1935,104 @@ class PersonalDocumentAnalyzer:
         combined = measurements + qualitative + general
         return combined[:10]
 
+    def _verify_genetic_evidence_with_ai(
+        self,
+        genetic_ev: list[dict[str, str]],
+        *,
+        use_ai: bool = True,
+        api_key_override: str | None = None,
+        model_override: str | None = None,
+    ) -> list[dict[str, str]]:
+        """Optionally verify genetic mention snippets with one bounded multilingual Gemini call.
+
+        Handles any language (NL, EN, DE, FR, ES, IT, PL, etc.) and distinguishes:
+        - positive (actual mutation/variant/expansion detected in the patient)
+        - negative (tested negative / excluded / normal / wild-type)
+        - unreadable_result (gene listed in panel/table without readable result text)
+        - educational (general background/brochure text or discussion of DNA testing)
+
+        Falls back silently to the deterministic multilingual rule classification when AI is disabled or unavailable.
+        """
+        if not genetic_ev or not use_ai:
+            return genetic_ev
+        cfg = self.gemini_client.get_config(
+            api_key_override=api_key_override,
+            model_override=model_override,
+        )
+        if not cfg.configured:
+            return genetic_ev
+
+        items_for_prompt = [
+            {
+                "id": idx,
+                "document": e.get("name", ""),
+                "gene": e.get("matched_label") or e.get("parameter") or "",
+                "context": e.get("context_window") or e.get("snippet") or "",
+            }
+            for idx, e in enumerate(genetic_ev[:12])
+        ]
+        system_instruction = (
+            "You are a multilingual clinical genetics text classifier for an ALS personal document tool.\n"
+            "For each snippet mentioning an ALS-related gene (in ANY language), classify whether the snippet shows:\n"
+            "- \"positive\": the patient actually tested POSITIVE / carries / has a pathogenic mutation, variant, or repeat expansion.\n"
+            "- \"negative\": the patient tested NEGATIVE / normal / wild-type / mutation excluded.\n"
+            "- \"unreadable_result\": a lab panel/table lists the gene name, but the actual result value/symbol is missing or graphical.\n"
+            "- \"educational\": general background/brochure/statistics text or merely discussing the option of DNA testing.\n"
+            "Never treat a bare gene name in a table or general educational sentence as \"positive\".\n"
+            "Return ONLY valid JSON: {\"items\": [{\"id\": 0, \"status\": \"positive\"|\"negative\"|\"unreadable_result\"|\"educational\", \"reason\": \"brief reason\"}]}"
+        )
+        user_prompt = json.dumps({"items": items_for_prompt}, ensure_ascii=False)
+        try:
+            res = self.gemini_client.generate(
+                system_instruction=system_instruction,
+                user_prompt=user_prompt,
+                api_key_override=api_key_override,
+                model_override=model_override,
+                temperature=0.0,
+                max_output_tokens=600,
+            )
+            raw = res.text.strip()
+            if raw.startswith("```"):
+                raw = re.sub(r"^```(?:json)?\s*", "", raw)
+                raw = re.sub(r"\s*```$", "", raw)
+            parsed = json.loads(raw)
+            verdicts = {
+                int(it["id"]): str(it.get("status") or "").strip().lower()
+                for it in (parsed.get("items") or [])
+                if isinstance(it, dict) and "id" in it
+            }
+        except Exception:  # noqa: BLE001
+            return genetic_ev
+
+        verified: list[dict[str, str]] = []
+        for idx, e in enumerate(genetic_ev):
+            updated = dict(e)
+            status = verdicts.get(idx)
+            if status in ("positive", "negative", "unreadable_result", "educational"):
+                updated["genetic_status"] = status
+                param_name = updated.get("parameter") or updated.get("matched_label") or "Genetic marker"
+                snippet = updated.get("snippet") or ""
+                if status == "positive":
+                    updated["evidence_type"] = "qualitative_finding"
+                    updated["indication"] = f"{param_name} (positive genetic finding) — “{snippet}”"
+                elif status == "negative":
+                    updated["evidence_type"] = "general_mention"
+                    updated["indication"] = f"{param_name} [tested negative / excluded] — “{snippet}”"
+                elif status == "unreadable_result":
+                    updated["evidence_type"] = "general_mention"
+                    updated["indication"] = f"{param_name} [gene listed without readable result — check original PDF] — “{snippet}”"
+                else:
+                    updated["evidence_type"] = "general_mention"
+                    updated["indication"] = f"{param_name} [general educational text, no personal mutation finding] — “{snippet}”"
+            verified.append(updated)
+        return verified
+
     def _build_probable_causes(
         self,
         detected_themes: dict[str, list[str]],
         causes_report: dict[str, Any] | None,
         docs: list[ParsedDocument] | None = None,
+        precomputed_evidence: dict[str, list[dict[str, str]]] | None = None,
     ) -> list[CauseHypothesisMatch]:
         central_causes = causes_report.get("top_causes", []) if causes_report else [
             {
@@ -1906,7 +2082,13 @@ class PersonalDocumentAnalyzer:
         for c in central_causes:
             theme = self._theme_for_cause_name(c.get("name", ""))
             matched_terms = detected_themes.get(theme, [])
-            doc_evidence = self._extract_document_evidence_for_theme(theme, doc_list) if matched_terms else []
+            if matched_terms:
+                if precomputed_evidence is not None and theme in precomputed_evidence:
+                    doc_evidence = precomputed_evidence[theme]
+                else:
+                    doc_evidence = self._extract_document_evidence_for_theme(theme, doc_list)
+            else:
+                doc_evidence = []
             meas_ev = [e for e in doc_evidence if e.get("evidence_type") == "measurement"]
             qual_ev = [e for e in doc_evidence if e.get("evidence_type") == "qualitative_finding"]
             has_personal_finding = bool(meas_ev or qual_ev)
@@ -2211,7 +2393,11 @@ class PersonalDocumentAnalyzer:
         return citations
 
     @staticmethod
-    def _summarize_document(doc: ParsedDocument, timeline_events: list[dict[str, Any]]) -> list[str]:
+    def _summarize_document(
+        doc: ParsedDocument,
+        timeline_events: list[dict[str, Any]],
+        precomputed_genetic_ev: list[dict[str, str]] | None = None,
+    ) -> list[str]:
         """Generate 2–3 short, factual summary lines describing what information was found in a document."""
         if doc.status in ("unreadable", "metadata_only") or not doc.text.strip():
             return [doc.note or "No readable text extracted from this file."]
@@ -2263,7 +2449,10 @@ class PersonalDocumentAnalyzer:
             matched = [label for label, pat in patterns if pat.search(doc.text)]
             if not matched:
                 continue
-            theme_ev = PersonalDocumentAnalyzer._extract_document_evidence_for_theme(theme, [doc])
+            if theme == "genetic" and precomputed_genetic_ev is not None:
+                theme_ev = precomputed_genetic_ev
+            else:
+                theme_ev = PersonalDocumentAnalyzer._extract_document_evidence_for_theme(theme, [doc])
             personal_ev = [e for e in theme_ev if e.get("evidence_type") in ("measurement", "qualitative_finding")]
             if not personal_ev:
                 continue
