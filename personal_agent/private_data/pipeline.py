@@ -1268,6 +1268,7 @@ def run_step3_evaluate_timeline(
                     "date": d_str,
                     "value": str(p.get("value") or num_v),
                     "numeric_value": round(float(num_v), 4),
+                    "source_document": str(p.get("source_document") or ""),
                 }
         if len(by_date) >= 2:
             clean_pts = [by_date[d] for d in sorted(by_date.keys())]

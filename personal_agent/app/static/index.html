@@ -96,27 +96,50 @@
     }
 
     .tabs {
+      position: sticky;
+      top: 0;
+      z-index: 50;
       display: flex;
-      flex-wrap: wrap;
-      gap: 0.5rem;
-      margin-bottom: 1.25rem;
+      align-items: flex-end;
+      gap: 0.35rem;
+      padding: 0.55rem 0.25rem 0;
+      margin: 0 0 0;
+      background: rgba(245, 247, 250, 0.96);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      border-bottom: 2px solid var(--border);
     }
     .tab-btn {
+      position: relative;
       border: 1px solid var(--border);
-      background: var(--surface);
+      border-bottom: none;
+      background: #e9eef5;
       color: var(--ink-secondary);
-      padding: 0.6rem 1.15rem;
-      border-radius: 999px;
+      padding: 0.65rem 1.25rem;
+      border-radius: 10px 10px 0 0;
       font-size: 0.9rem;
       font-weight: 700;
       cursor: pointer;
-      transition: all 0.15s ease;
+      transition: background 0.15s ease, color 0.15s ease;
     }
-    .tab-btn:hover { background: var(--surface-soft); }
+    .tab-btn:hover {
+      background: #f1f5f9;
+      color: var(--ink);
+    }
     .tab-btn.active {
-      background: var(--ink);
-      color: #ffffff;
-      border-color: var(--ink);
+      background: var(--surface);
+      color: var(--ink);
+      border-color: var(--border);
+      border-top: 3px solid var(--violet);
+      margin-bottom: -2px;
+      padding-bottom: calc(0.65rem + 2px);
+      box-shadow: 0 -2px 6px rgba(15, 23, 42, 0.04);
+      z-index: 2;
+    }
+    #tab-analyze > .panel:first-child,
+    #tab-qa > .panel:first-child {
+      border-top-left-radius: 0;
+      border-top: none;
     }
 
     .panel {
@@ -912,13 +935,18 @@
 
   <script>
     (function () {
-      // Tab switching
+      // Tab switching with per-tab scroll position memory
       const tabButtons = document.querySelectorAll('[data-tab]');
       const tabQa = document.getElementById('tab-qa');
       const tabAnalyze = document.getElementById('tab-analyze');
+      let activeTab = 'analyze';
+      const tabScrollY = { analyze: 0, qa: 0 };
       tabButtons.forEach((btn) => {
         btn.addEventListener('click', () => {
           const target = btn.getAttribute('data-tab');
+          if (!target || target === activeTab) return;
+          tabScrollY[activeTab] = window.scrollY;
+          activeTab = target;
           tabButtons.forEach((b) => {
             const active = b === btn;
             b.classList.toggle('active', active);
@@ -926,6 +954,10 @@
           });
           tabQa.hidden = target !== 'qa';
           tabAnalyze.hidden = target !== 'analyze';
+          const restoreY = tabScrollY[target] || 0;
+          requestAnimationFrame(() => {
+            window.scrollTo({ top: restoreY, behavior: 'instant' });
+          });
         });
       });
 
@@ -2461,6 +2493,7 @@
                 y: yOf(rawNorm),
                 date: p.date,
                 value: p.value,
+                source: p.source_document || '',
                 clamped,
                 refNote,
               };
@@ -2470,9 +2503,10 @@
             const strokeW = s.is_alsfrs ? '3' : '1.8';
             const circles = coords
               .map((c) => {
-                const titleTxt = c.refNote
+                const baseTitle = c.refNote
                   ? `${s.parameter}: ${c.value} (${c.date}) · ${c.refNote}`
                   : `${s.parameter}: ${c.value} (${c.date})`;
+                const titleTxt = c.source ? `${baseTitle}\nSource: ${c.source}` : baseTitle;
                 return `
                   <circle
                     class="mp-point"
@@ -2486,6 +2520,7 @@
                     data-date="${esc(c.date)}"
                     data-val="${esc(c.value)}"
                     data-ref="${esc(c.refNote)}"
+                    data-src="${esc(c.source)}"
                   ><title>${esc(titleTxt)}</title></circle>
                 `;
               })
@@ -2762,6 +2797,8 @@
             </div>
           </article>
 
+          ${aiSynthesisHtml}
+
           <article class="result-section result-sources">
             <div class="card-head">
               <h3>3. Source Citations &amp; Central Knowledge Comparison</h3>
@@ -2825,8 +2862,6 @@
               </div>
             </div>
           </article>
-
-          ${aiSynthesisHtml}
         `;
 
         const toggleRoutineBtn = document.getElementById('toggle-routine-timeline-btn');
@@ -2868,8 +2903,10 @@
                 const pDate = pt.getAttribute('data-date') || '';
                 const pVal = pt.getAttribute('data-val') || '';
                 const pRef = pt.getAttribute('data-ref') || '';
+                const pSrc = pt.getAttribute('data-src') || '';
                 const refPart = pRef ? ` <span style="color:var(--muted);">(${esc(pRef)})</span>` : '';
-                readout.innerHTML = `<strong>${esc(pName)}</strong> · ${esc(pDate)}: <strong>${esc(pVal)}</strong>${refPart}`;
+                const srcPart = pSrc ? ` · <span style="color:var(--muted);">Source: <code>${esc(pSrc)}</code></span>` : '';
+                readout.innerHTML = `<strong>${esc(pName)}</strong> · ${esc(pDate)}: <strong>${esc(pVal)}</strong>${refPart}${srcPart}`;
               });
             });
           };
