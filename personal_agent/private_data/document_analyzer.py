@@ -23,7 +23,7 @@ from html.parser import HTMLParser
 from pathlib import Path, PurePosixPath
 from typing import Any
 
-from dialogue.gemini_client import GeminiClient, GeminiError, truncate_text
+from dialogue.gemini_client import GeminiClient
 from dialogue.knowledge_client import (
     DEFAULT_CENTRAL_OUTPUT_DIR,
     MEDICAL_DISCLAIMER,
@@ -44,12 +44,7 @@ from private_data.file_rules import (
     classify_file,
     is_hidden_or_system_dir,
 )
-from private_data.pipeline import (
-    DEFAULT_PIPELINE_DIR,
-    run_step1_document_extraction,
-    run_step2_build_virtual_timeline,
-    run_step3_evaluate_timeline,
-)
+from private_data.pipeline import DEFAULT_PIPELINE_DIR
 from private_data.sidecar_and_cache import (
     FileManifestCache,
     apply_ignore_quotes,
@@ -784,10 +779,21 @@ class PersonalDocumentAnalyzer:
         central_output_dir: Path = DEFAULT_CENTRAL_OUTPUT_DIR,
         drive_client: GoogleDriveReadOnlyClient | None = None,
         gemini_client: GeminiClient | None = None,
+        pipeline_dir: Path = DEFAULT_PIPELINE_DIR,
     ) -> None:
+        from agents.ai_synthesis.agent import AISynthesisAgent
+        from agents.document_extraction.agent import DocumentExtractionAgent
+        from agents.timeline_evaluation.agent import TimelineEvaluationAgent
+        from agents.virtual_timeline.agent import VirtualTimelineAgent
+
         self.central_output_dir = central_output_dir
         self.drive_client = drive_client
         self.gemini_client = gemini_client or GeminiClient()
+        self.pipeline_dir = pipeline_dir
+        self.extraction_agent = DocumentExtractionAgent(pipeline_dir=pipeline_dir)
+        self.timeline_agent = VirtualTimelineAgent(pipeline_dir=pipeline_dir)
+        self.evaluation_agent = TimelineEvaluationAgent(pipeline_dir=pipeline_dir)
+        self.ai_synthesis_agent = AISynthesisAgent(gemini_client=self.gemini_client)
 
     def analyze(
         self,
@@ -1392,18 +1398,17 @@ class PersonalDocumentAnalyzer:
         for d in docs:
             d.content_summary = self._summarize_document(d, all_tl_events)
 
-        # 3-Stage Local Pipeline (strictly local & gitignored under personal_agent/data/pipeline/):
-        # Stage 1: per-document JSONs -> Stage 2: unified virtual timeline JSON -> Stage 3: evaluation JSON
+        # 4-Agent Local Pipeline (strictly local & gitignored under personal_agent/data/pipeline/):
+        # Stage 1: DocumentExtractionAgent -> Stage 2: VirtualTimelineAgent -> Stage 3: TimelineEvaluationAgent
         timeline_evaluation: dict[str, Any] = {}
         try:
-            run_step1_document_extraction(
+            self.extraction_agent.run(
                 docs=docs,
                 signal_catalog=SIGNAL_CATALOG,
                 evidence_extractor=self._extract_document_evidence_for_theme,
-                pipeline_dir=DEFAULT_PIPELINE_DIR,
             )
-            run_step2_build_virtual_timeline(pipeline_dir=DEFAULT_PIPELINE_DIR)
-            timeline_evaluation, _ = run_step3_evaluate_timeline(pipeline_dir=DEFAULT_PIPELINE_DIR)
+            self.timeline_agent.run()
+            timeline_evaluation, _ = self.evaluation_agent.run()
         except Exception:  # noqa: BLE001
             timeline_evaluation = {}
 
@@ -1415,24 +1420,19 @@ class PersonalDocumentAnalyzer:
             timeline_evaluation=timeline_evaluation,
         )
 
-        ai_synthesis: dict[str, Any] | None = None
-        if use_ai:
-            cfg = self.gemini_client.get_config(
-                api_key_override=gemini_api_key,
-                model_override=gemini_model,
-            )
-            if cfg.configured:
-                ai_synthesis = self._build_ai_synthesis(
-                    docs=docs,
-                    detected_themes=detected_themes,
-                    probable_causes=probable_causes,
-                    slowing_suggestions=slowing_suggestions,
-                    timeline_payload=timeline_payload,
-                    timeline_evaluation=timeline_evaluation,
-                    executive_summary=executive_summary,
-                    api_key_override=gemini_api_key,
-                    model_override=gemini_model,
-                )
+        # Stage 4: AISynthesisAgent (optional bounded Gemini synthesis)
+        ai_synthesis = self.ai_synthesis_agent.run(
+            docs=docs,
+            detected_themes=detected_themes,
+            probable_causes=probable_causes,
+            slowing_suggestions=slowing_suggestions,
+            timeline_payload=timeline_payload,
+            timeline_evaluation=timeline_evaluation,
+            executive_summary=executive_summary,
+            use_ai=use_ai,
+            api_key_override=gemini_api_key,
+            model_override=gemini_model,
+        )
 
         report = AnalysisReport(
             generated_at=datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S UTC"),
@@ -2356,143 +2356,3 @@ class PersonalDocumentAnalyzer:
             )
 
         return sections
-
-    def _build_ai_synthesis(
-        self,
-        *,
-        docs: list[ParsedDocument],
-        detected_themes: dict[str, list[str]],
-        probable_causes: list[CauseHypothesisMatch],
-        slowing_suggestions: list[SlowingSuggestion],
-        timeline_payload: dict[str, Any],
-        timeline_evaluation: dict[str, Any] | None = None,
-        executive_summary: list[dict[str, str]],
-        api_key_override: str | None,
-        model_override: str | None,
-    ) -> dict[str, Any]:
-        """Generate a compact, cost-bounded Gemini synthesis over parsed documents and central knowledge."""
-        system_instruction = (
-            "You are a careful, empathetic, scientifically rigorous personal ALS assistant writing directly for a person "
-            "living with ALS (pALS) or their family.\n"
-            "Rules:\n"
-            "1. Write in the dominant language of the user's documents/notes (Dutch if mostly Dutch, otherwise English).\n"
-            "2. FOCUS STRICTLY ON ALS: discuss the person's ALS course, suspected parameters & actual measured values, "
-            "timeline evolution across check-ups, potential correlations, and neurologist discussion points. "
-            "Do NOT mention character counts, file/document counts, skipped files, JSON files, or technical software/pipeline details.\n"
-            "3. STRICTLY separate actual patient measurements/results from general background/educational text in reports. "
-            "Never treat general explanatory text in a lab brochure or report as a personal finding.\n"
-            "4. Whenever referencing a suspected cause or biomarker, explicitly name the suspected parameter AND its actual "
-            "measured value (with unit and reference/status if present). If an aspect is non-quantifiable (e.g., exposure "
-            "history or qualitative observation), present it cleanly without inventing a numeric value.\n"
-            "5. Carefully check for NEGATIONS and context in medical reports (e.g. 'negative for C9orf72' or 'no abnormalities').\n"
-            "6. Structure your response cleanly with 3 short headings:\n"
-            "   - Key Patterns, Suspected Parameters & Clinical Nuances\n"
-            "   - Timeline Evolution & Potential Correlations\n"
-            "   - Concrete Questions & Topics for Your Neurologist / ALS Care Team\n"
-            "7. Never fabricate data. Always maintain scientific humility: correlation is not causation, and this is not a diagnosis or prescription."
-        )
-
-        # Build a compact, strictly bounded prompt so even 200+ reports cost < 1 cent
-        parts: list[str] = []
-
-        if executive_summary:
-            exec_lines = [f"- {s.get('heading', '')}: {s.get('body', '')}" for s in executive_summary]
-            parts.append("LOCAL RULE-BASED SUMMARY:\n" + "\n".join(exec_lines))
-
-        if detected_themes:
-            theme_lines = [f"- {k}: {', '.join(v[:8])}" for k, v in detected_themes.items() if v]
-            parts.append("KEYWORD-MATCHED THEMES:\n" + "\n".join(theme_lines))
-
-        alsfrs_pts = timeline_payload.get("alsfrs_points") or []
-        tl_events = timeline_payload.get("events") or []
-        if alsfrs_pts or tl_events:
-            tl_lines: list[str] = []
-            if alsfrs_pts:
-                sample_pts = ", ".join(
-                    f"{p.get('date')}: {p.get('numeric_value')}" for p in alsfrs_pts[:20] if isinstance(p, dict)
-                )
-                tl_lines.append(f"ALSFRS-R points ({len(alsfrs_pts)}): {sample_pts}")
-            other_ev = [e for e in tl_events if isinstance(e, dict) and e.get("track") != "alsfrs"]
-            for e in other_ev[:25]:
-                tl_lines.append(f"- [{e.get('track', 'event')}] {e.get('display_date') or e.get('date')}: {e.get('label')}")
-            parts.append("EXTRACTED TIMELINE:\n" + "\n".join(tl_lines))
-
-        eval_data = timeline_evaluation or {}
-        if eval_data.get("parameter_evolutions") or eval_data.get("temporal_correlations"):
-            ev_lines: list[str] = []
-            for p in (eval_data.get("parameter_evolutions") or [])[:10]:
-                cross = " [across multiple studies]" if p.get("cross_study") else ""
-                ev_lines.append(
-                    f"- Parameter {p.get('parameter')}{cross}: {p.get('first_value')} ({p.get('first_date')}) -> "
-                    f"{p.get('latest_value')} ({p.get('latest_date')}), trend={p.get('trend')}, "
-                    f"flags={', '.join(p.get('status_flags') or []) or 'none'}"
-                )
-            for tc in (eval_data.get("temporal_correlations") or [])[:6]:
-                ev_lines.append(
-                    f"- Co-occurrence {tc.get('period')} (ALSFRS-R {tc.get('alsfrs_change')}): "
-                    f"{', '.join(tc.get('concurrent_factors') or []) or 'none'}"
-                )
-            parts.append("UNIFIED VIRTUAL TIMELINE EVALUATION (STAGE 2 & 3):\n" + "\n".join(ev_lines))
-
-        if probable_causes:
-            cause_lines: list[str] = []
-            for c in probable_causes[:5]:
-                ev_bits = []
-                for e in c.document_evidence[:4]:
-                    etype = e.get("evidence_type", "general_mention")
-                    param = e.get("parameter") or ""
-                    val = e.get("measured_value") or ""
-                    st = e.get("status_or_ref") or ""
-                    if val:
-                        ev_bits.append(f"[{etype}] {param}={val}{f' ({st})' if st else ''} in {e.get('name', '')}")
-                    else:
-                        ev_bits.append(f"[{etype}] {param}{f' ({st})' if st else ''} in {e.get('name', '')}")
-                ev_summary = "; ".join(ev_bits) if ev_bits else "no direct document evidence"
-                cause_lines.append(f"- #{c.rank} {c.cause_name} ({c.match_level}) | {ev_summary}")
-            parts.append("CENTRAL CAUSE HYPOTHESES (SEPARATED BY EVIDENCE TYPE):\n" + "\n".join(cause_lines))
-
-        if slowing_suggestions:
-            sugg_lines = [f"- {s.title} ({s.evidence_tier}): {s.rationale[:180]}" for s in slowing_suggestions[:5]]
-            parts.append("CENTRAL DISCUSSION OPTIONS:\n" + "\n".join(sugg_lines))
-
-        # Distribute a fixed ~22,000-char excerpt budget fairly across readable documents
-        readable_docs = [d for d in docs if d.text and d.text.strip()]
-        if readable_docs:
-            budget = 22_000
-            per_doc_cap = max(450, min(2_500, budget // max(1, len(readable_docs))))
-            doc_blocks: list[str] = []
-            used_chars = 0
-            for d in readable_docs:
-                if used_chars >= budget:
-                    break
-                excerpt = truncate_text(d.text.strip(), per_doc_cap)
-                block = f"### {d.name} ({d.file_format})\n{excerpt}"
-                doc_blocks.append(block)
-                used_chars += len(block)
-            parts.append("BOUNDED PERSONAL DOCUMENT EXCERPTS:\n" + "\n\n".join(doc_blocks))
-
-        user_prompt = "\n\n".join(parts)
-        try:
-            result = self.gemini_client.generate(
-                system_instruction=system_instruction,
-                user_prompt=user_prompt,
-                api_key_override=api_key_override,
-                model_override=model_override,
-                temperature=0.2,
-                max_output_tokens=1600,
-            )
-            return {
-                "used": True,
-                "model": result.usage.model,
-                "summary": result.text,
-                "usage": result.usage.to_dict(),
-                "error": "",
-            }
-        except GeminiError as exc:
-            return {
-                "used": False,
-                "model": "",
-                "summary": "",
-                "usage": None,
-                "error": str(exc),
-            }

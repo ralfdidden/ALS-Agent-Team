@@ -99,10 +99,13 @@ flowchart LR
 
 ### Personal pALS Environment (`personal_agent/`)
 
-| Folder | Component | Specification | Responsibility |
+| Folder | Agent / Component | Specification | Responsibility |
 | --- | --- | --- | --- |
-| `personal_agent/dialogue/` | `CentralKnowledgeClient` & PII Sanitizer | [SPEC.md](../personal_agent/dialogue/SPEC.md) | Handles interactive ALS Q&A prompts, strips common personal identifiers, bridges to `central/output/`, and provides an offline local stub fallback. |
-| `personal_agent/private_data/` | `PersonalDocumentAnalyzer`, `GoogleDriveReadOnlyClient`, `file_rules` | [SPEC.md](../personal_agent/private_data/SPEC.md) | Parses private multi-format files/folders locally (PDF, Word, Excel, OpenDocument, Google Workspace exports, strictly read-only Google Drive folders) and compares detected themes against Central Knowledge. |
+| `personal_agent/agents/document_extraction/` | `DocumentExtractionAgent` | [SPEC.md](../personal_agent/agents/document_extraction/SPEC.md) | Stage 1: Uses timestamp manifest cache (`file_manifest.json`) and sibling `.json` `ignore` sidecars, separates quantified measurements (parameter + value/unit) from general prose, and writes `step1_documents/*.json`. |
+| `personal_agent/agents/virtual_timeline/` | `VirtualTimelineAgent` | [SPEC.md](../personal_agent/agents/virtual_timeline/SPEC.md) | Stage 2: Reads all Stage-1 JSONs, merges dated ALSFRS-R scores, measurements, treatments, and events onto one chronological virtual timeline, and groups repeated cross-study parameters into `step2_timeline/virtual_timeline.json`. |
+| `personal_agent/agents/timeline_evaluation/` | `TimelineEvaluationAgent` | [SPEC.md](../personal_agent/agents/timeline_evaluation/SPEC.md) | Stage 3: Evaluates cross-study parameter trends and temporal co-occurrences alongside ALSFRS-R changes into `step3_evaluation/timeline_evaluation.json`. |
+| `personal_agent/agents/ai_synthesis/` | `AISynthesisAgent` | [SPEC.md](../personal_agent/agents/ai_synthesis/SPEC.md) | Stage 4 (Optional): Runs bounded, pALS-focused Gemini AI synthesis (`gemini-3.5-flash-lite`) over separated findings and the unified timeline with graceful local fallback. |
+| `personal_agent/agents/als_dialogue/` | `ALSDialogueAgent` | [SPEC.md](../personal_agent/agents/als_dialogue/SPEC.md) | Interactive Tab 2 Q&A agent combining PII sanitization, Central Knowledge snapshots, live PubMed/ClinicalTrials.gov search, Tab 1 local context, and optional Gemini AI chat history. |
 | `personal_agent/app/` | Local HTTP Server & Web GUI (`server.py`, `static/index.html`) | [SPEC.md](../personal_agent/app/SPEC.md) | Serves the zero-dependency localhost web UI (`127.0.0.1:8080`) and JSON API endpoints (`/api/health`, `/api/ask`, `/api/analyze`, `/api/drive/config`, `/api/drive/list`). |
 
 ## External Sources & Signals

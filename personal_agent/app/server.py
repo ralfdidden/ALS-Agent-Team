@@ -17,6 +17,7 @@ PERSONAL_ROOT = APP_DIR.parent
 if str(PERSONAL_ROOT) not in sys.path:
     sys.path.insert(0, str(PERSONAL_ROOT))
 
+from agents.als_dialogue.agent import ALSDialogueAgent  # noqa: E402
 from dialogue.knowledge_client import CentralKnowledgeClient, DEFAULT_CENTRAL_OUTPUT_DIR  # noqa: E402
 from private_data.document_analyzer import PersonalDocumentAnalyzer, SUPPORTED_EXTENSIONS  # noqa: E402
 from private_data.drive_client import (  # noqa: E402
@@ -345,10 +346,11 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
 
 def main(argv: list[str] | None = None) -> int:
     args = parse_args(argv)
-    client = CentralKnowledgeClient(
+    dialogue_agent = ALSDialogueAgent(
         central_output_dir=args.central_output,
         central_api_url=args.central_url,
     )
+    client = dialogue_agent.client
     analyzer = PersonalDocumentAnalyzer(central_output_dir=args.central_output)
     status = client.get_status()
     server = ThreadingHTTPServer((args.host, args.port), make_handler(client, analyzer))

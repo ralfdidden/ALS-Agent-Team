@@ -2,7 +2,16 @@
 
 This document defines the component architecture and privacy boundaries of the **Personal pALS Environment**. It separates interactive ALS dialogue, private multi-format file/folder investigation, and the local web GUI into three clean, documented components while keeping all personal data strictly local.
 
-For detailed specifications, see [SPEC.md](SPEC.md), [dialogue/SPEC.md](dialogue/SPEC.md), [private_data/SPEC.md](private_data/SPEC.md), and [app/SPEC.md](app/SPEC.md).
+For detailed specifications, see [SPEC.md](SPEC.md), [agents/document_extraction/SPEC.md](agents/document_extraction/SPEC.md), [agents/virtual_timeline/SPEC.md](agents/virtual_timeline/SPEC.md), [agents/timeline_evaluation/SPEC.md](agents/timeline_evaluation/SPEC.md), [agents/ai_synthesis/SPEC.md](agents/ai_synthesis/SPEC.md), [agents/als_dialogue/SPEC.md](agents/als_dialogue/SPEC.md), and the central [BPMN 2.0 System Process Diagram](../docs/bpmn_process.png).
+
+## Dedicated Workflow Agents (`personal_agent/agents/`)
+
+Mirroring `central/agents/`, the personal workflow is organized into 5 dedicated agents:
+1. **`agents/document_extraction/` (`DocumentExtractionAgent`):** Per-document extraction with timestamp caching (`file_manifest.json`) and sibling `.json` `ignore` sidecars → `data/pipeline/step1_documents/*.json`.
+2. **`agents/virtual_timeline/` (`VirtualTimelineAgent`):** Merges all Stage-1 JSONs onto one chronological virtual timeline with cross-study `parameter_series` → `data/pipeline/step2_timeline/virtual_timeline.json`.
+3. **`agents/timeline_evaluation/` (`TimelineEvaluationAgent`):** Evaluates parameter trends and temporal co-occurrences → `data/pipeline/step3_evaluation/timeline_evaluation.json`.
+4. **`agents/ai_synthesis/` (`AISynthesisAgent`):** Optional bounded Gemini AI synthesis (`gemini-3.5-flash-lite`) strictly focused on ALS for pALS users.
+5. **`agents/als_dialogue/` (`ALSDialogueAgent`):** Interactive Tab 2 dialogue with PII sanitization, Central Knowledge, live web lookup, Tab 1 local context, and optional Gemini AI chat history.
 
 ## Component & Privacy-Boundary Diagram
 
