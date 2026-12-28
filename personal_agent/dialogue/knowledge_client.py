@@ -40,6 +40,7 @@ class QAResponse:
     mode: str  # "central_local_hook" | "local_stub" | "central_http_stub"
     answer: str
     highlights: list[str] = field(default_factory=list)
+    central_highlights_relevant: bool = True
     sources: list[SourceCitation] = field(default_factory=list)
     caveats: list[str] = field(default_factory=list)
     web_search_used: bool = False
@@ -204,6 +205,12 @@ class CentralKnowledgeClient:
                     resp.ai_used = True
                     resp.ai_model = ai_result.usage.model
                     resp.ai_usage = ai_result.usage.to_dict()
+                    if not resp.central_highlights_relevant:
+                        resp.highlights = []
+                    resp.caveats = [
+                        c for c in resp.caveats
+                        if "performs keyword-based routing against central JSON snapshots" not in c
+                    ]
                 except GeminiError as exc:
                     resp.ai_error = str(exc)
                     resp.caveats.insert(0, f"Gemini AI fallback active ({exc}); showing rule-based summary.")
@@ -568,27 +575,25 @@ class CentralKnowledgeClient:
                 "mimicker",
             )
         )
-        wants_causes = any(
-            k in q
-            for k in (
-                "cause",
-                "risk",
-                "why",
-                "genetic",
-                "gene",
-                "c9orf72",
-                "sod1",
-                "tdp-43",
-                "tdp43",
-                "glutamate",
-                "oxidative",
-                "mitochondri",
-                "environment",
-                "pesticide",
-                "toxin",
-                "protein",
-            )
+        specific_cause_keywords = (
+            "genetic",
+            "gene",
+            "c9orf72",
+            "sod1",
+            "tdp-43",
+            "tdp43",
+            "glutamate",
+            "oxidative",
+            "mitochondri",
+            "environment",
+            "pesticide",
+            "toxin",
+            "protein",
         )
+        asks_als_causes = ("als" in q or "mnd" in q) and any(
+            k in q for k in ("cause", "oorzaa", "risk", "risico", "why", "waarom")
+        )
+        wants_causes = asks_als_causes or any(k in q for k in specific_cause_keywords)
 
         # 1. Specific topic: Lunasin (explicit clinical refutation example)
         if wants_lunasin and (correlations_report or reversals_report):
@@ -769,6 +774,7 @@ class CentralKnowledgeClient:
                 "Lunasin), clinical trials, or how causes correlate with recovery."
             ),
             highlights=highlights,
+            central_highlights_relevant=False,
             sources=sources,
             caveats=[
                 "This starter Q&A interface performs keyword-based routing against central JSON snapshots rather than free-form clinical reasoning.",

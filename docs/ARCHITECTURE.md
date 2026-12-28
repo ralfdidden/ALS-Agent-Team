@@ -6,6 +6,8 @@ For detailed per-layer contracts, see [../SPEC.md](../SPEC.md), [../central/SPEC
 
 ## BPMN 2.0 Team Process Diagram
 
+See [BPMN_SPEC.md](BPMN_SPEC.md) for the full BPMN 2.0 notation standard, pool/lane inventory, and the **AI Task Visual Convention** (`Deterministic` vs. `AI+` Hybrid vs. `AI` Driven).
+
 ![ALS-Agent-Team BPMN 2.0 Process Diagram](bpmn_process.png)
 
 ## System Architecture Diagram
