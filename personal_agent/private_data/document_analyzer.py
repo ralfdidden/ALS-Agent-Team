@@ -32,6 +32,17 @@ from dialogue.knowledge_client import (
     SourceCitation,
     sanitize_for_central,
 )
+from private_data.document_types import (
+    DEFAULT_DOCUMENT_TYPE_PRIORITY,
+    classify_and_summarize_document,
+    classify_document_type,
+    get_document_type_catalog,
+    get_document_type_info,
+    normalize_document_type,
+    normalize_enabled_types,
+    normalize_priority_order,
+    priority_rank_map,
+)
 from private_data.drive_client import (
     DriveConfigurationError,
     DriveReadOnlyViolationError,
@@ -101,8 +112,15 @@ class ParsedDocument:
     from_cache: bool = False
     ignored_quotes_applied: list[str] = field(default_factory=list)
     ignored_sections_applied: list[str] = field(default_factory=list)
+    document_type: str = "background_reference"
+    document_type_source: str = "default"  # "sidecar" | "ai" | "heuristic" | "default"
+    document_type_reason: str = ""
+    priority_rank: int = 10
+    excluded_by_type: bool = False
+    ai_content_summary: list[str] = field(default_factory=list)
 
     def to_summary_dict(self) -> dict[str, Any]:
+        dt_info = get_document_type_info(self.document_type)
         return {
             "name": self.name,
             "file_format": self.file_format,
@@ -115,6 +133,13 @@ class ParsedDocument:
             "from_cache": self.from_cache,
             "ignored_quotes_count": len(self.ignored_quotes_applied),
             "ignored_sections_count": len(self.ignored_sections_applied),
+            "document_type": dt_info["id"],
+            "document_type_label": dt_info["label"],
+            "document_type_short_label": dt_info["short_label"],
+            "document_type_source": self.document_type_source,
+            "document_type_reason": self.document_type_reason,
+            "priority_rank": self.priority_rank,
+            "excluded_by_type": self.excluded_by_type,
         }
 
 
@@ -163,6 +188,7 @@ class AnalysisReport:
     contextual_suggestions: list[dict[str, Any]] = field(default_factory=list)
     executive_summary: list[dict[str, str]] = field(default_factory=list)
     ai_synthesis: dict[str, Any] | None = None
+    document_type_priority: dict[str, Any] = field(default_factory=dict)
 
     def to_dict(self) -> dict[str, Any]:
         return asdict(self)
@@ -813,9 +839,15 @@ class PersonalDocumentAnalyzer:
         use_ai: bool = True,
         gemini_api_key: str | None = None,
         gemini_model: str | None = None,
+        document_type_priority: list[str] | None = None,
+        enabled_document_types: list[str] | None = None,
         progress_callback: Callable[[dict[str, Any]], None] | None = None,
     ) -> AnalysisReport:
         """Ingest personal files/folder/Drive folder locally and compare against central research knowledge."""
+        priority_order = normalize_priority_order(document_type_priority)
+        enabled_types = normalize_enabled_types(enabled_document_types)
+        rank_map = priority_rank_map(priority_order)
+        disabled_types = [t for t in priority_order if t not in enabled_types]
         def _emit(
             *,
             phase: str,
@@ -902,6 +934,35 @@ class PersonalDocumentAnalyzer:
                 )
                 if cached is not None:
                     pd_data = cached["parsed_doc"]
+                    cached_dt = normalize_document_type(pd_data.get("document_type"))
+                    cached_dt_src = str(pd_data.get("document_type_source") or "")
+                    cached_dt_reason = str(pd_data.get("document_type_reason") or "")
+                    cached_ai_sum = [str(x).strip() for x in (pd_data.get("ai_content_summary") or []) if str(x).strip()]
+                    cached_text = str(pd_data.get("text") or "")
+                    needs_ai_summary_backfill = use_ai and bool(cached_text.strip()) and not cached_ai_sum
+                    if not cached_dt or needs_ai_summary_backfill:
+                        # Backfill document type and/or AI content summary for older manifest entries
+                        sc_dt_raw = parse_sidecar_rules(sidecar_bytes).get("document_type", "") if sidecar_bytes else ""
+                        dt_new, src_new, reason_new, sum_new = classify_and_summarize_document(
+                            name=str(pd_data.get("name") or fname),
+                            text=cached_text,
+                            origin=str(pd_data.get("origin") or origin),
+                            sidecar_document_type=sc_dt_raw or cached_dt or None,
+                            gemini_client=self.gemini_client,
+                            use_ai=use_ai,
+                            api_key_override=gemini_api_key,
+                            model_override=gemini_model,
+                        )
+                        if not cached_dt:
+                            cached_dt, cached_dt_src, cached_dt_reason = dt_new, src_new, reason_new
+                            pd_data["document_type"] = cached_dt
+                            pd_data["document_type_source"] = cached_dt_src
+                            pd_data["document_type_reason"] = cached_dt_reason
+                            manifest_dirty = True
+                        if sum_new:
+                            cached_ai_sum = sum_new
+                            pd_data["ai_content_summary"] = cached_ai_sum
+                            manifest_dirty = True
                     parsed_doc = ParsedDocument(
                         name=str(pd_data.get("name") or fname),
                         file_format=str(pd_data.get("file_format") or ext_label),
@@ -909,11 +970,15 @@ class PersonalDocumentAnalyzer:
                         status=str(pd_data.get("status") or "parsed"),
                         char_count=int(pd_data.get("char_count") or 0),
                         note=str(pd_data.get("note") or "") + " [reused from timestamp cache]",
-                        text=str(pd_data.get("text") or ""),
+                        text=cached_text,
                         source_url=source_url or str(pd_data.get("source_url") or ""),
                         from_cache=True,
                         ignored_quotes_applied=list(cached.get("ignored_quotes_applied") or []),
                         ignored_sections_applied=list(cached.get("ignored_sections_applied") or []),
+                        document_type=cached_dt,
+                        document_type_source=cached_dt_src or "default",
+                        document_type_reason=cached_dt_reason,
+                        ai_content_summary=cached_ai_sum,
                     )
                     docs.append(parsed_doc)
                     return True
@@ -946,11 +1011,20 @@ class PersonalDocumentAnalyzer:
                 )
                 return False
 
-            # Apply optional sibling `.json` sidecar `ignore_sections` & `ignore` rules before downstream extraction/AI
+            # Apply optional sibling `.json` sidecar `ignore_sections`, `ignore`, and `document_type` rules
             ignored_applied: list[str] = []
             ignored_sections_applied: list[str] = []
+            sidecar_doc_type = ""
             if sidecar_bytes:
                 rules = parse_sidecar_rules(sidecar_bytes)
+                raw_sc_dt = str(rules.get("document_type") or "").strip()
+                if raw_sc_dt:
+                    norm_sc_dt = normalize_document_type(raw_sc_dt)
+                    if norm_sc_dt:
+                        sidecar_doc_type = norm_sc_dt
+                        note_prefix = f"{note_prefix}[sidecar .json: document_type={norm_sc_dt}] "
+                    else:
+                        note_prefix = f"{note_prefix}[sidecar .json warning: unknown document_type '{raw_sc_dt}'] "
                 if rules.get("ignore_sections"):
                     cleaned_sec, ignored_sections_applied, sec_method = apply_ignore_sections(
                         parsed_doc.text,
@@ -975,6 +1049,22 @@ class PersonalDocumentAnalyzer:
                 if rules.get("error"):
                     note_prefix = f"{note_prefix}[sidecar .json warning: {rules['error']}] "
 
+            # Classify document source type AND generate a 1–2 line factual AI summary in one call
+            dt_id, dt_source, dt_reason, ai_summary_lines = classify_and_summarize_document(
+                name=parsed_doc.name,
+                text=parsed_doc.text,
+                origin=parsed_doc.origin,
+                sidecar_document_type=sidecar_doc_type or None,
+                gemini_client=self.gemini_client,
+                use_ai=use_ai,
+                api_key_override=gemini_api_key,
+                model_override=gemini_model,
+            )
+            parsed_doc.document_type = dt_id
+            parsed_doc.document_type_source = dt_source
+            parsed_doc.document_type_reason = dt_reason
+            parsed_doc.ai_content_summary = ai_summary_lines
+
             if note_prefix:
                 parsed_doc.note = f"{note_prefix}{parsed_doc.note}"
 
@@ -996,6 +1086,10 @@ class PersonalDocumentAnalyzer:
                         "note": parsed_doc.note,
                         "text": parsed_doc.text,
                         "source_url": parsed_doc.source_url,
+                        "document_type": parsed_doc.document_type,
+                        "document_type_source": parsed_doc.document_type_source,
+                        "document_type_reason": parsed_doc.document_type_reason,
+                        "ai_content_summary": parsed_doc.ai_content_summary,
                     },
                     ignored_quotes_applied=ignored_applied,
                     ignored_sections_applied=ignored_sections_applied,
@@ -1384,16 +1478,52 @@ class PersonalDocumentAnalyzer:
                 "Please provide at least one file, a local folder path, a Google Drive folder, a Google link, or pasted notes to analyze."
             )
 
-        # Extract signals strictly from parsed local text
+        # Assign priority ranks and apply user's document type enable/disable filter
+        for d in docs:
+            if d.origin in ("google_link", "pasted_note") and d.document_type_source == "default" and not d.document_type_reason:
+                dt_id, dt_source, dt_reason = classify_document_type(
+                    name=d.name,
+                    text=d.text,
+                    origin=d.origin,
+                    gemini_client=self.gemini_client,
+                    use_ai=False,
+                )
+                d.document_type = dt_id
+                d.document_type_source = dt_source
+                d.document_type_reason = dt_reason
+            d.document_type = normalize_document_type(d.document_type) or "background_reference"
+            d.priority_rank = rank_map.get(d.document_type, len(priority_order))
+            d.excluded_by_type = d.document_type not in enabled_types
+            if d.excluded_by_type:
+                dt_lbl = get_document_type_info(d.document_type)["label"]
+                excl_tag = f"[excluded by document type filter: {dt_lbl}]"
+                if excl_tag not in d.note:
+                    d.note = f"{excl_tag} {d.note}".strip()
+
+        # Sort active documents by configured priority rank (1 = highest) so downstream stages prefer higher-priority sources
+        active_docs = sorted(
+            [d for d in docs if not d.excluded_by_type],
+            key=lambda d: (d.priority_rank, d.name.lower()),
+        )
+        excluded_by_type_count = len(docs) - len(active_docs)
+        doc_type_priority_meta: dict[str, Any] = {
+            "priority_order": priority_order,
+            "enabled_types": [t for t in priority_order if t in enabled_types],
+            "disabled_types": disabled_types,
+            "excluded_documents_count": excluded_by_type_count,
+            "catalog": get_document_type_catalog(),
+        }
+
+        # Extract signals strictly from active parsed local text
         _emit(
             phase="signals",
-            message=f"Comparing {len(docs)} document(s) against central ALS knowledge...",
+            message=f"Comparing {len(active_docs)} active document(s) against central ALS knowledge...",
             current_document="",
             completed=len(docs),
             total=len(docs),
             percent=82,
         )
-        combined_text = "\n".join(d.text for d in docs if d.text)
+        combined_text = "\n".join(d.text for d in active_docs if d.text)
         detected_themes: dict[str, list[str]] = {}
         precomputed_theme_ev: dict[str, list[dict[str, str]]] = {}
         for theme, patterns in SIGNAL_CATALOG.items():
@@ -1401,7 +1531,7 @@ class PersonalDocumentAnalyzer:
             if not matched:
                 continue
             # Filter out terms that ONLY appeared in generic lab-brochure background text (e.g. "E.g., cigarette smoke")
-            theme_ev = self._extract_document_evidence_for_theme(theme, docs)
+            theme_ev = self._extract_document_evidence_for_theme(theme, active_docs)
             if theme == "genetic" and theme_ev:
                 theme_ev = self._verify_genetic_evidence_with_ai(
                     theme_ev,
@@ -1446,7 +1576,7 @@ class PersonalDocumentAnalyzer:
         probable_causes = self._build_probable_causes(
             detected_themes,
             causes_report,
-            docs,
+            active_docs,
             precomputed_evidence=precomputed_theme_ev,
         )
         slowing_suggestions = self._build_slowing_suggestions(detected_themes, reversals_report, correlations_report)
@@ -1494,6 +1624,8 @@ class PersonalDocumentAnalyzer:
         cached_count = sum(1 for d in docs if d.from_cache)
         file_summary = {
             "included_count": len(docs),
+            "active_count": len(active_docs),
+            "excluded_by_type_count": excluded_by_type_count,
             "skipped_count": len(skipped),
             "total_seen": len(docs) + len(skipped),
             "cached_count": cached_count,
@@ -1501,7 +1633,7 @@ class PersonalDocumentAnalyzer:
         }
 
         timeline_bundle = extract_timeline_and_suggestions(
-            [(d.name, d.text) for d in docs if d.text],
+            [(d.name, d.text) for d in active_docs if d.text],
             correlations_report=correlations_report,
         )
         timeline_payload = {k: v for k, v in timeline_bundle.items() if k != "contextual_suggestions"}
@@ -1535,7 +1667,7 @@ class PersonalDocumentAnalyzer:
                 percent=85,
             )
             self.extraction_agent.run(
-                docs=docs,
+                docs=active_docs,
                 signal_catalog=SIGNAL_CATALOG,
                 evidence_extractor=_verified_evidence_extractor,
             )
@@ -1580,13 +1712,14 @@ class PersonalDocumentAnalyzer:
             percent=94,
         )
         ai_synthesis = self.ai_synthesis_agent.run(
-            docs=docs,
+            docs=active_docs,
             detected_themes=detected_themes,
             probable_causes=probable_causes,
             slowing_suggestions=slowing_suggestions,
             timeline_payload=timeline_payload,
             timeline_evaluation=timeline_evaluation,
             executive_summary=executive_summary,
+            document_type_priority=doc_type_priority_meta,
             use_ai=use_ai,
             api_key_override=gemini_api_key,
             model_override=gemini_model,
@@ -1611,6 +1744,7 @@ class PersonalDocumentAnalyzer:
             contextual_suggestions=contextual_suggestions,
             executive_summary=executive_summary,
             ai_synthesis=ai_synthesis,
+            document_type_priority=doc_type_priority_meta,
         )
 
         # Optionally save a local JSON report ONLY inside gitignored personal_agent/data/analyses/
@@ -1909,9 +2043,14 @@ class PersonalDocumentAnalyzer:
                     else:
                         indication = f"{param_name} [general background text, no personal measurement] — “{snippet}”"
 
+                    dt_info = get_document_type_info(getattr(doc, "document_type", None))
                     entry = {
                         "name": doc.name,
                         "url": doc.source_url,
+                        "document_type": dt_info["id"],
+                        "document_type_label": dt_info["label"],
+                        "document_type_short_label": dt_info["short_label"],
+                        "priority_rank": str(getattr(doc, "priority_rank", 10)),
                         "parameter": param_name,
                         "matched_label": label,
                         "measured_value": measured_val,
@@ -1937,6 +2076,9 @@ class PersonalDocumentAnalyzer:
             elif doc_gen:
                 general.append(doc_gen[0])
 
+        measurements.sort(key=lambda e: int(e.get("priority_rank") or 10))
+        qualitative.sort(key=lambda e: int(e.get("priority_rank") or 10))
+        general.sort(key=lambda e: int(e.get("priority_rank") or 10))
         combined = measurements + qualitative + general
         return combined[:10]
 
@@ -2082,7 +2224,7 @@ class PersonalDocumentAnalyzer:
             },
         ]
 
-        scored: list[tuple[int, int, float, CauseHypothesisMatch]] = []
+        scored: list[tuple[int, int, int, float, CauseHypothesisMatch]] = []
         doc_list = docs or []
         for c in central_causes:
             theme = self._theme_for_cause_name(c.get("name", ""))
@@ -2097,6 +2239,10 @@ class PersonalDocumentAnalyzer:
             meas_ev = [e for e in doc_evidence if e.get("evidence_type") == "measurement"]
             qual_ev = [e for e in doc_evidence if e.get("evidence_type") == "qualitative_finding"]
             has_personal_finding = bool(meas_ev or qual_ev)
+            best_priority_bonus = 0
+            if has_personal_finding:
+                ranks = [int(e.get("priority_rank") or 10) for e in (meas_ev + qual_ev)]
+                best_priority_bonus = max(0, 11 - min(ranks)) if ranks else 0
             score = c.get("evidence_score")
             if matched_terms and has_personal_finding:
                 evidence_tier_rank = 3 if meas_ev else 2
@@ -2140,6 +2286,7 @@ class PersonalDocumentAnalyzer:
             scored.append(
                 (
                     evidence_tier_rank,
+                    best_priority_bonus,
                     len(matched_terms),
                     float(score or 0.0),
                     CauseHypothesisMatch(
@@ -2164,6 +2311,8 @@ class PersonalDocumentAnalyzer:
             im_meas = [e for e in im_evidence if e.get("evidence_type") == "measurement"]
             im_qual = [e for e in im_evidence if e.get("evidence_type") == "qualitative_finding"]
             im_tier = 3 if im_meas else (2 if im_qual else 1)
+            im_ranks = [int(e.get("priority_rank") or 10) for e in (im_meas + im_qual)]
+            im_priority_bonus = max(0, 11 - min(im_ranks)) if im_ranks else 0
             im_level = (
                 "Measured parameter overlap"
                 if im_meas
@@ -2172,6 +2321,7 @@ class PersonalDocumentAnalyzer:
             scored.append(
                 (
                     im_tier,
+                    im_priority_bonus,
                     len(im_terms) + 1,
                     80.0,
                     CauseHypothesisMatch(
@@ -2193,9 +2343,9 @@ class PersonalDocumentAnalyzer:
                 )
             )
 
-        scored.sort(key=lambda item: (item[0], item[1], item[2]), reverse=True)
+        scored.sort(key=lambda item: (item[0], item[1], item[2], item[3]), reverse=True)
         results: list[CauseHypothesisMatch] = []
-        for idx, (_, _, _, obj) in enumerate(scored[:5], start=1):
+        for idx, (_, _, _, _, obj) in enumerate(scored[:5], start=1):
             obj.rank = idx
             results.append(obj)
         return results
@@ -2408,12 +2558,17 @@ class PersonalDocumentAnalyzer:
             return [doc.note or "No readable text extracted from this file."]
 
         lines_out: list[str] = []
+        # 0. Prefer cached Gemini AI factual content summary when available
+        ai_sum = [str(s).strip() for s in (getattr(doc, "ai_content_summary", None) or []) if str(s).strip()]
+        if ai_sum:
+            lines_out.extend(ai_sum[:2])
+
         doc_events = [ev for ev in timeline_events if ev.get("source_file") == doc.name]
         alsfrs_evs = [ev for ev in doc_events if ev.get("track") == "alsfrs"]
         other_evs = [ev for ev in doc_events if ev.get("track") != "alsfrs"]
 
         # 1. Timeline / structured findings from this document
-        if alsfrs_evs:
+        if alsfrs_evs and len(lines_out) < 3:
             first_ev, last_ev = alsfrs_evs[0], alsfrs_evs[-1]
             span = f"{first_ev.get('date')} → {last_ev.get('date')}" if len(alsfrs_evs) >= 2 else str(first_ev.get("date"))
             score_span = (
@@ -2424,6 +2579,8 @@ class PersonalDocumentAnalyzer:
                 else str(first_ev.get("value", ""))
             )
             lines_out.append(f"ALSFRS-R trajectory: {len(alsfrs_evs)} score(s) ({span}, {score_span}).")
+        if ai_sum:
+            return lines_out[:3]
         if other_evs:
             sample_labels = []
             for ev in other_evs:
@@ -2488,13 +2645,19 @@ class PersonalDocumentAnalyzer:
                 else:
                     lines_out.append(f"Structured table with ~{len(tab_lines)} rows.")
             else:
-                # Pick first meaningful non-boilerplate line as a short content preview
+                # Pick first meaningful non-boilerplate line (skipping email headers & greetings) as a short preview
                 preview = ""
-                for ln in raw_lines[:15]:
+                for ln in raw_lines[:30]:
                     cleaned = _normalize_text(ln)
                     if len(cleaned) < 12:
                         continue
-                    if re.match(r"^(?:https?://|www\.|page\s+\d+|\d+$)", cleaned, re.IGNORECASE):
+                    if re.match(
+                        r"^(?:https?://|www\.|page\s+\d+|\d+$|"
+                        r"(?:van|aan|verzonden|onderwerp|datum|afzender|cc|bcc|from|to|sent|date|subject|re|fw|fwd)\s*:|"
+                        r"(?:beste|geachte|hoi|hallo|dear|hi|hello)\b)",
+                        cleaned,
+                        re.IGNORECASE,
+                    ):
                         continue
                     preview = cleaned[:115] + ("…" if len(cleaned) > 115 else "")
                     break

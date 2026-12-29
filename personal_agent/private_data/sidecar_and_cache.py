@@ -80,15 +80,18 @@ def find_mapped_sidecar(
 
 
 def parse_sidecar_rules(raw_bytes: bytes) -> dict[str, Any]:
-    """Parse a `.json` sidecar file safely; returns `{'ignore': [...], 'ignore_sections': [...], 'error': ''}`."""
+    """Parse a `.json` sidecar file safely.
+
+    Returns `{'ignore': [...], 'ignore_sections': [...], 'document_type': str, 'error': ''}`.
+    """
     if not raw_bytes:
-        return {"ignore": [], "ignore_sections": [], "error": ""}
+        return {"ignore": [], "ignore_sections": [], "document_type": "", "error": ""}
     try:
         data = json.loads(raw_bytes.decode("utf-8-sig", errors="replace"))
     except (ValueError, json.JSONDecodeError) as exc:
-        return {"ignore": [], "ignore_sections": [], "error": f"Invalid .json sidecar syntax: {exc}"}
+        return {"ignore": [], "ignore_sections": [], "document_type": "", "error": f"Invalid .json sidecar syntax: {exc}"}
     if not isinstance(data, dict):
-        return {"ignore": [], "ignore_sections": [], "error": ".json sidecar root must be a JSON object."}
+        return {"ignore": [], "ignore_sections": [], "document_type": "", "error": ".json sidecar root must be a JSON object."}
 
     def _str_list(val: Any) -> list[str]:
         out: list[str] = []
@@ -100,9 +103,13 @@ def parse_sidecar_rules(raw_bytes: bytes) -> dict[str, Any]:
             out.append(val.strip())
         return out
 
+    raw_doc_type = data.get("document_type")
+    doc_type_str = raw_doc_type.strip() if isinstance(raw_doc_type, str) else ""
+
     return {
         "ignore": _str_list(data.get("ignore")),
         "ignore_sections": _str_list(data.get("ignore_sections")),
+        "document_type": doc_type_str,
         "error": "",
     }
 

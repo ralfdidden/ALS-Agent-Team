@@ -31,6 +31,7 @@ class AISynthesisAgent:
         timeline_payload: dict[str, Any],
         timeline_evaluation: dict[str, Any] | None = None,
         executive_summary: list[dict[str, str]],
+        document_type_priority: dict[str, Any] | None = None,
         use_ai: bool = True,
         api_key_override: str | None = None,
         model_override: str | None = None,
@@ -63,14 +64,31 @@ class AISynthesisAgent:
             "as concrete areas of attention and ideas to explore — do NOT repeatedly say 'topics for your neurologist' or "
             "'ask your doctor' in every bullet. Include one brief, calm nuance note that these are informational starting points "
             "(correlation is not causation; not medical advice or a prescription).\n"
-            "7. Structure your response cleanly with 3 short headings:\n"
+            "7. Respect the user's configured DOCUMENT SOURCE PRIORITY ORDER (#1 = highest priority). Ground primary "
+            "clinical conclusions and key patterns in higher-priority sources; when referencing findings from "
+            "lower-priority or alternative/experimental sources, explicitly note the source type and never let "
+            "lower-priority findings override higher-priority clinical evidence.\n"
+            "8. Structure your response cleanly with 3 short headings:\n"
             "   - Key Patterns, Suspected Parameters & Clinical Nuances\n"
             "   - Timeline Evolution & Potential Correlations\n"
             "   - Practical Pointers & Areas of Attention to Explore\n"
-            "8. Never fabricate data."
+            "9. Never fabricate data."
         )
 
         parts: list[str] = []
+        if document_type_priority and isinstance(document_type_priority.get("priority_order"), list):
+            cat_by_id = {
+                str(c.get("id")): str(c.get("label") or c.get("id"))
+                for c in (document_type_priority.get("catalog") or [])
+                if isinstance(c, dict)
+            }
+            enabled_set = set(document_type_priority.get("enabled_types") or [])
+            prio_lines = []
+            for idx, tid in enumerate(document_type_priority["priority_order"], start=1):
+                lbl = cat_by_id.get(str(tid), str(tid))
+                state = "enabled" if (not enabled_set or tid in enabled_set) else "excluded"
+                prio_lines.append(f"#{idx} {lbl} ({tid}) [{state}]")
+            parts.append("USER DOCUMENT SOURCE PRIORITY ORDER (#1 = HIGHEST):\n" + "\n".join(prio_lines))
         if executive_summary:
             exec_lines = [f"- {s.get('heading', '')}: {s.get('body', '')}" for s in executive_summary]
             parts.append("LOCAL RULE-BASED SUMMARY:\n" + "\n".join(exec_lines))
@@ -124,10 +142,13 @@ class AISynthesisAgent:
                     param = e.get("parameter") or ""
                     val = e.get("measured_value") or ""
                     st = e.get("status_or_ref") or ""
+                    dt_lbl = e.get("document_type_short_label") or e.get("document_type_label") or ""
+                    prk = e.get("priority_rank") or ""
+                    src_tag = f" [#{prk} {dt_lbl}]" if (prk and dt_lbl) else ""
                     if val:
-                        ev_bits.append(f"[{etype}] {param}={val}{f' ({st})' if st else ''} in {e.get('name', '')}")
+                        ev_bits.append(f"[{etype}] {param}={val}{f' ({st})' if st else ''} in {e.get('name', '')}{src_tag}")
                     else:
-                        ev_bits.append(f"[{etype}] {param}{f' ({st})' if st else ''} in {e.get('name', '')}")
+                        ev_bits.append(f"[{etype}] {param}{f' ({st})' if st else ''} in {e.get('name', '')}{src_tag}")
                 ev_summary = "; ".join(ev_bits) if ev_bits else "no direct document evidence"
                 cause_lines.append(f"- #{c.rank} {c.cause_name} ({c.match_level}) | {ev_summary}")
             parts.append("CENTRAL CAUSE HYPOTHESES (SEPARATED BY EVIDENCE TYPE):\n" + "\n".join(cause_lines))
@@ -146,7 +167,9 @@ class AISynthesisAgent:
                 if used_chars >= budget:
                     break
                 excerpt = truncate_text(d.text.strip(), per_doc_cap)
-                block = f"### {d.name} ({d.file_format})\n{excerpt}"
+                d_rank = getattr(d, "priority_rank", 10)
+                d_type = getattr(d, "document_type", "background_reference")
+                block = f"### {d.name} ({d.file_format} | priority #{d_rank}, type: {d_type})\n{excerpt}"
                 doc_blocks.append(block)
                 used_chars += len(block)
             parts.append("BOUNDED PERSONAL DOCUMENT EXCERPTS:\n" + "\n\n".join(doc_blocks))

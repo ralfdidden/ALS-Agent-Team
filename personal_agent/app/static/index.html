@@ -754,6 +754,118 @@
       flex-shrink: 0;
     }
 
+    .doc-type-priority-box {
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 0.7rem 0.95rem;
+      background: #f8fafc;
+      margin-bottom: 1rem;
+    }
+    .doc-type-priority-box summary {
+      cursor: pointer;
+      font-weight: 600;
+      font-size: 0.9rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+      flex-wrap: wrap;
+      list-style: none;
+    }
+    .doc-type-priority-box summary::-webkit-details-marker { display: none; }
+    .doc-type-priority-head-actions {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+      flex-wrap: wrap;
+      margin: 0.65rem 0 0.5rem;
+      font-size: 0.8rem;
+      color: var(--muted);
+    }
+    .doc-type-list {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 0.35rem;
+    }
+    .doc-type-item {
+      display: flex;
+      align-items: center;
+      gap: 0.55rem;
+      padding: 0.42rem 0.6rem;
+      background: #ffffff;
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      font-size: 0.84rem;
+      cursor: grab;
+      transition: border-color 0.15s, background 0.15s, opacity 0.15s;
+    }
+    .doc-type-item:active { cursor: grabbing; }
+    .doc-type-item.drag-over {
+      border-color: var(--violet);
+      background: #f5f3ff;
+    }
+    .doc-type-item.is-disabled {
+      opacity: 0.55;
+      background: #f1f5f9;
+    }
+    .doc-type-drag {
+      color: var(--muted);
+      font-weight: 700;
+      user-select: none;
+      letter-spacing: -1px;
+    }
+    .doc-type-rank {
+      min-width: 1.9rem;
+      text-align: center;
+      font-weight: 700;
+      font-size: 0.76rem;
+      padding: 0.12rem 0.35rem;
+      border-radius: 999px;
+      background: #e2e8f0;
+      color: #0f172a;
+    }
+    .doc-type-main {
+      flex: 1 1 auto;
+      min-width: 0;
+    }
+    .doc-type-title {
+      font-weight: 600;
+      color: var(--ink);
+    }
+    .doc-type-desc {
+      font-size: 0.75rem;
+      color: var(--muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .doc-type-move {
+      display: flex;
+      gap: 0.2rem;
+      flex-shrink: 0;
+    }
+    .doc-type-move button {
+      border: 1px solid var(--border);
+      background: #ffffff;
+      color: var(--ink);
+      border-radius: 6px;
+      padding: 0.15rem 0.4rem;
+      font-size: 0.72rem;
+      cursor: pointer;
+    }
+    .doc-type-move button:hover:not(:disabled) {
+      border-color: var(--violet);
+      color: var(--violet);
+    }
+    .doc-type-move button:disabled {
+      opacity: 0.35;
+      cursor: default;
+    }
+
     footer {
       margin-top: 2rem;
       font-size: 0.8rem;
@@ -986,6 +1098,24 @@
             ></textarea>
           </div>
 
+          <details id="doc-type-priority-panel" class="doc-type-priority-box">
+            <summary>
+              <span>⚖️ 6. Document Source Type Priority &amp; Filter (configure before analysis)</span>
+              <span id="doc-type-priority-summary" style="font-size:0.8rem;font-weight:500;color:var(--muted);">10/10 types active · Default order</span>
+            </summary>
+            <div class="doc-type-priority-head-actions">
+              <span>
+                Drag rows or use ▲/▼ to set priority (#1 = highest). On same-date conflicts, the highest-priority source wins.
+                Uncheck a type to exclude it. Override any file via <code>"document_type"</code> in its sibling <code>.json</code> sidecar.
+              </span>
+              <div style="display:flex;gap:0.4rem;flex-shrink:0;">
+                <button type="button" class="btn-secondary" id="doc-type-enable-all-btn" style="padding:0.25rem 0.6rem;font-size:0.78rem;">Enable All</button>
+                <button type="button" class="btn-secondary" id="doc-type-reset-btn" style="padding:0.25rem 0.6rem;font-size:0.78rem;">Reset Default Order</button>
+              </div>
+            </div>
+            <ul id="doc-type-priority-list" class="doc-type-list"></ul>
+          </details>
+
           <div class="composer-meta">
             <label class="toggle-label">
               <input type="checkbox" id="save-report-toggle" />
@@ -1057,6 +1187,189 @@
       const aiKeySaveBtn = document.getElementById('ai-key-save-btn');
       const aiKeyClearBtn = document.getElementById('ai-key-clear-btn');
       const staleServerBanner = document.getElementById('stale-server-banner');
+
+      // --- Document Source Type Priority & Filter (10 canonical types, drag/drop + toggle) ---
+      const DOC_TYPE_STORAGE_KEY = 'pals_doc_type_priority_v1';
+      let docTypeCatalog = [
+        { id: 'academic_als_center', label: 'Academic / ALS Center', short_label: 'Academic ALS', description: 'University hospital / specialized ALS center, academic neurology, EMG/MRI/CSF reports' },
+        { id: 'regular_hospital', label: 'Regular Hospital / Specialist', short_label: 'Hospital / MD', description: 'General hospital, neurologist, pulmonologist, rehabilitation center, GP letters' },
+        { id: 'accredited_clinical_lab', label: 'Accredited Clinical Lab', short_label: 'Accredited Lab', description: 'ISO-15189 hospital or diagnostic labs (e.g. Saltro, Star-shl, Certe, clinical genetics)' },
+        { id: 'commercial_dtc_lab', label: 'Commercial / DTC Lab', short_label: 'Commercial Lab', description: 'Self-ordered commercial labs (heavy metals, mycotoxins, microbiome, WGS, ArminLabs, MosaicDX)' },
+        { id: 'paramedical_care', label: 'Paramedical & Supportive Care', short_label: 'Paramedical', description: 'Physiotherapist, occupational/speech therapist, dietitian, respiratory/home care' },
+        { id: 'patient_self_tracking', label: 'Patient Self-Tracking & Wearables', short_label: 'Self-Tracking', description: 'Personal ALSFRS-R logs, symptom diaries, supplement lists, smartwatch/weight/spirometry logs' },
+        { id: 'integrative_clinic', label: 'Integrative / Complementary Clinic', short_label: 'Integrative MD', description: 'Medical doctors practicing functional, orthomolecular, Lyme, or environmental medicine' },
+        { id: 'alternative_practitioner', label: 'Alternative Practitioner', short_label: 'Alternative', description: 'Naturopath, homeopath, acupuncturist, osteopath, kinesiologist' },
+        { id: 'alternative_experimental', label: 'Experimental / Alternative Circuit', short_label: 'Experimental Alt.', description: 'Bioresonance, live blood analysis, energetic/frequency scans, unvalidated protocols' },
+        { id: 'background_reference', label: 'Background / Reference / Other', short_label: 'Background / Other', description: 'Research papers, brochures, protocol PDFs, articles, or unclassified documents' },
+      ];
+      let docTypeOrder = docTypeCatalog.map((t) => t.id);
+      let docTypeEnabled = new Set(docTypeOrder);
+
+      const docTypeListEl = document.getElementById('doc-type-priority-list');
+      const docTypeSummaryEl = document.getElementById('doc-type-priority-summary');
+      const docTypeResetBtn = document.getElementById('doc-type-reset-btn');
+      const docTypeEnableAllBtn = document.getElementById('doc-type-enable-all-btn');
+
+      function saveDocTypePrefs() {
+        try {
+          localStorage.setItem(
+            DOC_TYPE_STORAGE_KEY,
+            JSON.stringify({ order: docTypeOrder, enabled: Array.from(docTypeEnabled) })
+          );
+        } catch (_e) {}
+      }
+
+      function loadDocTypePrefs() {
+        const defaultIds = docTypeCatalog.map((t) => t.id);
+        const validSet = new Set(defaultIds);
+        try {
+          const raw = localStorage.getItem(DOC_TYPE_STORAGE_KEY);
+          if (raw) {
+            const parsed = JSON.parse(raw);
+            if (Array.isArray(parsed.order)) {
+              const cleaned = [];
+              const seen = new Set();
+              for (const id of parsed.order) {
+                if (validSet.has(id) && !seen.has(id)) {
+                  seen.add(id);
+                  cleaned.push(id);
+                }
+              }
+              for (const id of defaultIds) {
+                if (!seen.has(id)) cleaned.push(id);
+              }
+              docTypeOrder = cleaned;
+            }
+            if (Array.isArray(parsed.enabled)) {
+              docTypeEnabled = new Set(parsed.enabled.filter((id) => validSet.has(id)));
+            }
+          }
+        } catch (_e) {}
+      }
+
+      function getDocumentTypeRequestOptions() {
+        return {
+          document_type_priority: [...docTypeOrder],
+          enabled_document_types: docTypeOrder.filter((id) => docTypeEnabled.has(id)),
+        };
+      }
+
+      function renderDocTypePriorityList() {
+        if (!docTypeListEl) return;
+        const byId = Object.fromEntries(docTypeCatalog.map((t) => [t.id, t]));
+        const defaultIds = docTypeCatalog.map((t) => t.id);
+        const isDefaultOrder = docTypeOrder.every((id, idx) => id === defaultIds[idx]);
+        if (docTypeSummaryEl) {
+          docTypeSummaryEl.textContent = `${docTypeEnabled.size}/${docTypeOrder.length} types active · ${
+            isDefaultOrder ? 'Default order' : 'Custom order'
+          }`;
+        }
+
+        let dragSrcId = null;
+        docTypeListEl.innerHTML = docTypeOrder
+          .map((id, idx) => {
+            const info = byId[id] || { id, label: id, description: '' };
+            const checked = docTypeEnabled.has(id);
+            return `
+              <li class="doc-type-item${checked ? '' : ' is-disabled'}" draggable="true" data-type-id="${esc(id)}">
+                <span class="doc-type-drag" title="Drag to reorder">⋮⋮</span>
+                <span class="doc-type-rank">#${idx + 1}</span>
+                <input type="checkbox" class="doc-type-check" data-type-id="${esc(id)}" ${checked ? 'checked' : ''} title="Include or exclude this document type" />
+                <div class="doc-type-main" title="${esc(info.description || '')}">
+                  <div class="doc-type-title">${esc(info.label)} <code style="font-size:0.74rem;font-weight:500;color:var(--muted);">${esc(id)}</code></div>
+                  <div class="doc-type-desc">${esc(info.description || '')}</div>
+                </div>
+                <div class="doc-type-move">
+                  <button type="button" class="doc-type-up" data-idx="${idx}" ${idx === 0 ? 'disabled' : ''} title="Move higher priority">▲</button>
+                  <button type="button" class="doc-type-down" data-idx="${idx}" ${idx === docTypeOrder.length - 1 ? 'disabled' : ''} title="Move lower priority">▼</button>
+                </div>
+              </li>
+            `;
+          })
+          .join('');
+
+        docTypeListEl.querySelectorAll('.doc-type-check').forEach((cb) => {
+          cb.addEventListener('change', () => {
+            const tid = cb.getAttribute('data-type-id');
+            if (!tid) return;
+            if (cb.checked) docTypeEnabled.add(tid);
+            else docTypeEnabled.delete(tid);
+            saveDocTypePrefs();
+            renderDocTypePriorityList();
+          });
+        });
+
+        docTypeListEl.querySelectorAll('.doc-type-up').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const idx = Number(btn.getAttribute('data-idx'));
+            if (idx > 0) {
+              [docTypeOrder[idx - 1], docTypeOrder[idx]] = [docTypeOrder[idx], docTypeOrder[idx - 1]];
+              saveDocTypePrefs();
+              renderDocTypePriorityList();
+            }
+          });
+        });
+
+        docTypeListEl.querySelectorAll('.doc-type-down').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const idx = Number(btn.getAttribute('data-idx'));
+            if (idx < docTypeOrder.length - 1) {
+              [docTypeOrder[idx + 1], docTypeOrder[idx]] = [docTypeOrder[idx], docTypeOrder[idx + 1]];
+              saveDocTypePrefs();
+              renderDocTypePriorityList();
+            }
+          });
+        });
+
+        docTypeListEl.querySelectorAll('.doc-type-item').forEach((li) => {
+          li.addEventListener('dragstart', (ev) => {
+            dragSrcId = li.getAttribute('data-type-id');
+            if (ev.dataTransfer) {
+              ev.dataTransfer.effectAllowed = 'move';
+              ev.dataTransfer.setData('text/plain', dragSrcId || '');
+            }
+          });
+          li.addEventListener('dragover', (ev) => {
+            ev.preventDefault();
+            li.classList.add('drag-over');
+          });
+          li.addEventListener('dragleave', () => {
+            li.classList.remove('drag-over');
+          });
+          li.addEventListener('drop', (ev) => {
+            ev.preventDefault();
+            li.classList.remove('drag-over');
+            const targetId = li.getAttribute('data-type-id');
+            const srcId = dragSrcId || (ev.dataTransfer ? ev.dataTransfer.getData('text/plain') : '');
+            if (!srcId || !targetId || srcId === targetId) return;
+            const fromIdx = docTypeOrder.indexOf(srcId);
+            const toIdx = docTypeOrder.indexOf(targetId);
+            if (fromIdx < 0 || toIdx < 0) return;
+            docTypeOrder.splice(fromIdx, 1);
+            docTypeOrder.splice(toIdx, 0, srcId);
+            saveDocTypePrefs();
+            renderDocTypePriorityList();
+          });
+        });
+      }
+
+      if (docTypeResetBtn) {
+        docTypeResetBtn.addEventListener('click', () => {
+          docTypeOrder = docTypeCatalog.map((t) => t.id);
+          docTypeEnabled = new Set(docTypeOrder);
+          saveDocTypePrefs();
+          renderDocTypePriorityList();
+        });
+      }
+      if (docTypeEnableAllBtn) {
+        docTypeEnableAllBtn.addEventListener('click', () => {
+          docTypeEnabled = new Set(docTypeOrder);
+          saveDocTypePrefs();
+          renderDocTypePriorityList();
+        });
+      }
+      loadDocTypePrefs();
+      renderDocTypePriorityList();
 
       const AI_STORAGE_KEY = 'pals_gemini_api_key';
       const AI_STORAGE_MODEL = 'pals_gemini_model';
@@ -1237,6 +1550,11 @@
             aiModelSelect.value = serverAiModel;
           }
           updateAiStatusUi();
+          if (Array.isArray(data.document_types) && data.document_types.length) {
+            docTypeCatalog = data.document_types;
+            loadDocTypePrefs();
+            renderDocTypePriorityList();
+          }
           const endpoints = Array.isArray(data.api_endpoints) ? data.api_endpoints : [];
           if (staleServerBanner) {
             staleServerBanner.hidden = endpoints.includes('/api/analyze');
@@ -1956,12 +2274,24 @@
           lines.push('');
         }
 
-        // 9. Included Files
+        // 9. Included Files & Source Priority
+        const prioMeta = r.document_type_priority || null;
+        if (prioMeta && Array.isArray(prioMeta.priority_order) && prioMeta.priority_order.length) {
+          const enabledSet = new Set(prioMeta.enabled_types || []);
+          lines.push('## Document Source Priority Order (#1 = Highest)');
+          prioMeta.priority_order.forEach((tid, idx) => {
+            const state = !enabledSet.size || enabledSet.has(tid) ? 'enabled' : 'excluded';
+            lines.push(`${idx + 1}. \`${tid}\` (${state})`);
+          });
+          lines.push('');
+        }
         const docs = Array.isArray(r.documents_processed) ? r.documents_processed : [];
         if (docs.length) {
           lines.push(`## Included Documents (${docs.length})`);
           for (const d of docs) {
-            lines.push(`- ${d.name} (${d.file_format || ''}, ${d.status || ''})`);
+            const dtPart = d.document_type ? ` | #${d.priority_rank || '?'} ${d.document_type} (${d.document_type_source || 'default'})` : '';
+            const exclPart = d.excluded_by_type ? ' [EXCLUDED BY TYPE]' : '';
+            lines.push(`- ${d.name} (${d.file_format || ''}, ${d.status || ''}${dtPart})${exclPart}`);
           }
           lines.push('');
         }
@@ -2423,10 +2753,32 @@
           return { label: cat || 'Skipped', cls: 'badge-amber' };
         };
 
+        const docTypeBadgeClass = (rank, excluded) => {
+          if (excluded) return 'badge-rose';
+          if (rank <= 3) return 'badge-teal';
+          if (rank <= 6) return 'badge-blue';
+          return 'badge-amber';
+        };
+
         const docRows = includedDocs
           .map((d) => {
             const cls =
               d.status === 'parsed' ? 'badge-teal' : d.status === 'partial' ? 'badge-blue' : 'badge-amber';
+            const dtRank = Number(d.priority_rank || 10);
+            const dtExcluded = Boolean(d.excluded_by_type);
+            const dtShort = d.document_type_short_label || d.document_type_label || d.document_type || 'Unknown';
+            const dtCode = d.document_type || 'background_reference';
+            const dtSrc = d.document_type_source || 'default';
+            const dtReason = d.document_type_reason || '';
+            const dtCls = docTypeBadgeClass(dtRank, dtExcluded);
+            const typeCellHtml = `
+              <div title="${esc(dtReason)}">
+                <span class="badge ${dtCls}">#${esc(dtRank)} ${esc(dtShort)}${dtExcluded ? ' (Excluded)' : ''}</span>
+                <div style="font-size:0.74rem;color:var(--muted);margin-top:0.18rem;">
+                  <code>${esc(dtCode)}</code> · ${esc(dtSrc)}
+                </div>
+              </div>
+            `;
             const summaryLines = Array.isArray(d.content_summary) ? d.content_summary : [];
             const summaryHtml = summaryLines.length
               ? summaryLines
@@ -2435,10 +2787,9 @@
                   .join('')
               : '<span style="color:var(--muted);">—</span>';
             return `
-              <tr>
+              <tr${dtExcluded ? ' style="opacity:0.65;"' : ''}>
                 <td><strong>${esc(d.name)}</strong></td>
-                <td>${esc(originLabel(d.origin))}</td>
-                <td><code>${esc(d.file_format)}</code></td>
+                <td style="min-width:175px;">${typeCellHtml}</td>
                 <td><span class="badge ${cls}">${esc(d.status)}</span></td>
                 <td style="min-width:240px;max-width:420px;font-size:0.84rem;">${summaryHtml}</td>
                 <td>${esc(d.char_count)}</td>
@@ -3421,9 +3772,9 @@
                 <div style="overflow-x:auto;">
                   <table class="doc-table">
                     <thead>
-                      <tr><th>Source</th><th>Origin</th><th>Format</th><th>Status</th><th>Content Summary</th><th>Chars</th><th>Extraction Note</th></tr>
+                      <tr><th>Source</th><th>Type</th><th>Status</th><th>Content Summary</th><th>Chars</th><th>Extraction Note</th></tr>
                     </thead>
-                    <tbody>${docRows || '<tr><td colspan="7">No supported files were included in this run.</td></tr>'}</tbody>
+                    <tbody>${docRows || '<tr><td colspan="6">No supported files were included in this run.</td></tr>'}</tbody>
                   </table>
                 </div>
               </div>
@@ -3763,6 +4114,7 @@
             google_links: googleLinks,
             pasted_notes: pastedNotes,
             save_local_report: saveReportToggle.checked,
+            ...getDocumentTypeRequestOptions(),
             ...getAiRequestOptions(),
           });
 

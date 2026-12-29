@@ -24,6 +24,7 @@ if str(PERSONAL_ROOT) not in sys.path:
 from agents.als_dialogue.agent import ALSDialogueAgent  # noqa: E402
 from dialogue.knowledge_client import CentralKnowledgeClient, DEFAULT_CENTRAL_OUTPUT_DIR  # noqa: E402
 from private_data.document_analyzer import PersonalDocumentAnalyzer, SUPPORTED_EXTENSIONS  # noqa: E402
+from private_data.document_types import get_document_type_catalog  # noqa: E402
 from private_data.drive_client import (  # noqa: E402
     DriveConfigurationError,
     DriveReadOnlyViolationError,
@@ -79,6 +80,10 @@ def make_handler(
         uploaded_files = files_raw if isinstance(files_raw, list) else []
         links_raw = data.get("google_links")
         google_links = links_raw if isinstance(links_raw, list) else []
+        prio_raw = data.get("document_type_priority")
+        doc_type_priority = [str(x) for x in prio_raw] if isinstance(prio_raw, list) else None
+        enabled_raw = data.get("enabled_document_types")
+        enabled_doc_types = [str(x) for x in enabled_raw] if isinstance(enabled_raw, list) else None
         return {
             "uploaded_files": uploaded_files,
             "folder_path": str(data.get("folder_path") or "").strip() or None,
@@ -92,6 +97,8 @@ def make_handler(
             "use_ai": bool(data.get("use_ai", True)),
             "gemini_api_key": str(data.get("gemini_api_key") or "").strip() or None,
             "gemini_model": str(data.get("gemini_model") or "").strip() or None,
+            "document_type_priority": doc_type_priority,
+            "enabled_document_types": enabled_doc_types,
         }
 
     class PersonalAgentHandler(BaseHTTPRequestHandler):
@@ -218,6 +225,7 @@ def make_handler(
                             "api_endpoints": list(API_ENDPOINTS),
                             "supported_extensions": list(SUPPORTED_EXTENSIONS),
                             "drive_readonly_scope": READONLY_SCOPE,
+                            "document_types": get_document_type_catalog(),
                             **client.get_status(),
                         }
                     )

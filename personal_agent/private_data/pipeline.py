@@ -28,6 +28,7 @@ from datetime import date, datetime, timezone
 from pathlib import Path
 from typing import Any
 
+from private_data.document_types import get_document_type_info
 from private_data.timeline_extractor import (
     DATE_RE,
     MONTH_MAP,
@@ -970,6 +971,7 @@ def run_step1_document_extraction(
                             }
                         )
 
+        dt_info = get_document_type_info(getattr(doc, "document_type", None))
         payload = {
             "schema_version": "1.0",
             "stage": "step1_document_extraction",
@@ -979,6 +981,10 @@ def run_step1_document_extraction(
             "origin": getattr(doc, "origin", ""),
             "source_url": getattr(doc, "source_url", ""),
             "status": getattr(doc, "status", ""),
+            "document_type": dt_info["id"],
+            "document_type_label": dt_info["label"],
+            "document_type_source": getattr(doc, "document_type_source", "default"),
+            "priority_rank": int(getattr(doc, "priority_rank", 10) or 10),
             "from_cache": bool(getattr(doc, "from_cache", False)),
             "ignored_quotes_applied": list(getattr(doc, "ignored_quotes_applied", []) or []),
             "ignored_sections_applied": list(getattr(doc, "ignored_sections_applied", []) or []),
@@ -1052,6 +1058,9 @@ def run_step2_build_virtual_timeline(
         snippet: str,
         ref_low: float | None = None,
         ref_high: float | None = None,
+        document_type: str = "background_reference",
+        document_type_label: str = "Background / Reference / Other",
+        priority_rank: int = 10,
     ) -> None:
         canon = _normalize_param_key(param_display, ai_alias_map=ai_alias_map)
         conv_num, canon_unit, was_converted = _convert_to_canonical_unit(canon, numeric_value, value)
@@ -1105,12 +1114,19 @@ def run_step2_build_virtual_timeline(
                 "unit_converted": was_converted,
                 "status_or_ref": status_or_ref,
                 "source_document": source_doc,
+                "document_type": document_type,
+                "document_type_label": document_type_label,
+                "priority_rank": int(priority_rank),
                 "snippet": snippet,
             }
         )
 
     for doc_name, doc_data in loaded_docs:
         source_docs.append(doc_name)
+        dt_info = get_document_type_info(doc_data.get("document_type"))
+        doc_type_id = dt_info["id"]
+        doc_type_label = dt_info["label"]
+        doc_priority_rank = int(doc_data.get("priority_rank") or 10)
 
         for sc in doc_data.get("alsfrs_scores") or []:
             d_str = str(sc.get("date") or "")
@@ -1125,6 +1141,9 @@ def run_step2_build_virtual_timeline(
                 "numeric_value": num_val,
                 "status_or_ref": "",
                 "source_document": doc_name,
+                "document_type": doc_type_id,
+                "document_type_label": doc_type_label,
+                "priority_rank": doc_priority_rank,
                 "snippet": sc.get("excerpt") or "",
             }
             if d_str:
@@ -1141,6 +1160,9 @@ def run_step2_build_virtual_timeline(
                 snippet=sc.get("excerpt") or "",
                 ref_low=0.0,
                 ref_high=48.0,
+                document_type=doc_type_id,
+                document_type_label=doc_type_label,
+                priority_rank=doc_priority_rank,
             )
 
         for meas in doc_data.get("measurements") or []:
@@ -1159,6 +1181,9 @@ def run_step2_build_virtual_timeline(
                 "status_or_ref": status_ref,
                 "theme": meas.get("theme") or "",
                 "source_document": doc_name,
+                "document_type": doc_type_id,
+                "document_type_label": doc_type_label,
+                "priority_rank": doc_priority_rank,
                 "snippet": meas.get("snippet") or "",
             }
             if d_str:
@@ -1175,6 +1200,9 @@ def run_step2_build_virtual_timeline(
                 snippet=meas.get("snippet") or "",
                 ref_low=meas.get("ref_low"),
                 ref_high=meas.get("ref_high"),
+                document_type=doc_type_id,
+                document_type_label=doc_type_label,
+                priority_rank=doc_priority_rank,
             )
 
         for tr in doc_data.get("treatments") or []:
@@ -1234,17 +1262,53 @@ def run_step2_build_virtual_timeline(
             else:
                 undated_findings.append(entry)
 
-    timeline_entries.sort(key=lambda e: (e.get("date") or "9999-99-99", e.get("kind") or "", e.get("parameter") or ""))
+    # Resolve same-date conflicts for ALSFRS-R and measurements by keeping only the highest-priority document type
+    best_rank_by_date_param: dict[tuple[str, str, str], int] = {}
+    for entry in timeline_entries:
+        kind = str(entry.get("kind") or "")
+        d_str = str(entry.get("date") or "")
+        if kind in ("alsfrs", "measurement") and d_str:
+            canon_p = "alsfrs_r" if kind == "alsfrs" else _normalize_param_key(str(entry.get("parameter") or ""), ai_alias_map=ai_alias_map)
+            rk = int(entry.get("priority_rank") or 10)
+            key = (kind, canon_p, d_str)
+            if key not in best_rank_by_date_param or rk < best_rank_by_date_param[key]:
+                best_rank_by_date_param[key] = rk
 
-    # Build finalized parameter_series with trend calculation
+    resolved_timeline_entries: list[dict[str, Any]] = []
+    priority_conflicts_resolved = 0
+    for entry in timeline_entries:
+        kind = str(entry.get("kind") or "")
+        d_str = str(entry.get("date") or "")
+        if kind in ("alsfrs", "measurement") and d_str:
+            canon_p = "alsfrs_r" if kind == "alsfrs" else _normalize_param_key(str(entry.get("parameter") or ""), ai_alias_map=ai_alias_map)
+            rk = int(entry.get("priority_rank") or 10)
+            if rk > best_rank_by_date_param[(kind, canon_p, d_str)]:
+                priority_conflicts_resolved += 1
+                continue
+        resolved_timeline_entries.append(entry)
+    timeline_entries = resolved_timeline_entries
+    timeline_entries.sort(key=lambda e: (e.get("date") or "9999-99-99", int(e.get("priority_rank") or 10), e.get("kind") or "", e.get("parameter") or ""))
+
+    # Build finalized parameter_series with priority-based conflict resolution and trend calculation
     parameter_series: list[dict[str, Any]] = []
     for bucket in series_buckets.values():
-        pts = sorted(bucket["points"], key=lambda p: p.get("date") or "9999-99-99")
-        # Deduplicate identical (date, value, source_document) points
+        pts = sorted(bucket["points"], key=lambda p: (p.get("date") or "9999-99-99", int(p.get("priority_rank") or 10)))
+        # Same-date conflict resolution: keep only points from the highest-priority document type per date
+        best_rank_per_date: dict[str, int] = {}
+        for p in pts:
+            d_str = str(p.get("date") or "")
+            if d_str:
+                rk = int(p.get("priority_rank") or 10)
+                if d_str not in best_rank_per_date or rk < best_rank_per_date[d_str]:
+                    best_rank_per_date[d_str] = rk
+
         dedup_pts: list[dict[str, Any]] = []
         seen_p: set[tuple[str, str, str]] = set()
         for p in pts:
-            pk = (str(p.get("date") or ""), str(p.get("value") or "").lower(), str(p.get("source_document") or ""))
+            d_str = str(p.get("date") or "")
+            if d_str and int(p.get("priority_rank") or 10) > best_rank_per_date[d_str]:
+                continue
+            pk = (d_str, str(p.get("value") or "").lower(), str(p.get("source_document") or ""))
             if pk not in seen_p:
                 seen_p.add(pk)
                 dedup_pts.append(p)
@@ -1311,6 +1375,7 @@ def run_step2_build_virtual_timeline(
         "stage": "step2_virtual_timeline",
         "generated_at": datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S UTC"),
         "source_documents": source_docs,
+        "priority_conflicts_resolved": priority_conflicts_resolved,
         "dated_entry_count": len(timeline_entries),
         "undated_finding_count": len(undated_findings),
         "parameter_series": parameter_series,

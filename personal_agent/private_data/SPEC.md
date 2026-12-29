@@ -8,12 +8,13 @@ Investigates private pALS documents and folders strictly on the user's local mac
 - **Local folder path (`folder_path`):** Directory or single file read directly on the local machine (recursive subfolders enabled by default; capped at 100 files and depth 10).
 - **Google Drive folder (`drive_folder`, optional `drive_access_token`):** Folder URL or Folder ID accessed strictly read-only via `drive.readonly` with `nextPageToken` pagination and recursive subfolder support (capped at 100 files, 50 folders, depth 10, 25 pages/folder).
 - **Google links & pasted notes (`google_links`, `pasted_notes`):** Cloud links recorded as metadata only (never fetched externally); pasted notes normalized locally in memory.
-- **Options:** `include_subfolders` (default `True`), `save_local_report` (default `False`).
+- **Options:** `include_subfolders` (default `True`), `save_local_report` (default `False`), `document_type_priority` (ordered list of the 10 canonical document source type IDs), `enabled_document_types` (optional allowlist of active source types; disabled types are excluded from analysis while still shown in `documents_processed`).
 - **Central snapshots (read-only):** `central/output/als_causes.json`, `als_reversals.json`, and `correlation_analysis.json`.
 
 ## Outputs
 - **`AnalysisReport` dataclass (serialized to JSON for `POST /api/analyze`):**
-  - `documents_processed` — Table of included files (`name`, `file_format`, `origin`, `status`, `char_count`, `note`).
+  - `documents_processed` — Table of included files (`name`, `file_format`, `origin`, `status`, `char_count`, `note`, `document_type`, `document_type_label`, `document_type_source`, `priority_rank`, `excluded_by_type`).
+  - `document_type_priority` — Effective priority order, enabled/disabled type lists, excluded document count, and canonical 10-type catalog (`academic_als_center` through `background_reference`, with `alternative_experimental` as #9).
   - `skipped_files` — Structured list of `SkippedFile` items (`temporary_file`, `hidden_or_system_file`, `unsupported_format`, `file_too_large`, `read_or_parse_error`) skipped cleanly without aborting the batch.
   - `file_summary` — Counts of included, skipped, and total seen items.
   - `detected_themes` — Domain signal categories matched in extracted text (`genetic`, `environmental`, `climate_indoor`, `geographic_regional`, `oxidative`, `glutamate`, `protein`, `immune_mimicker`, `supplements_lifestyle`).
