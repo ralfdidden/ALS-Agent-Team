@@ -290,6 +290,28 @@ class FileManifestCache:
         except (OSError, json.JSONDecodeError):
             self.entries = {}
 
+    def lookup_by_timestamp(
+        self,
+        *,
+        cache_key: str,
+        file_timestamp: str,
+        sidecar_timestamp: str = "",
+        force_reanalyze: bool = False,
+    ) -> dict[str, Any] | None:
+        """Fast metadata-only cache check (used before downloading unchanged Google Drive files)."""
+        if force_reanalyze or not file_timestamp:
+            return None
+        rec = self.entries.get(cache_key)
+        if not isinstance(rec, dict):
+            return None
+        if (
+            str(rec.get("file_timestamp") or "") == str(file_timestamp)
+            and str(rec.get("sidecar_timestamp") or "") == str(sidecar_timestamp)
+            and isinstance(rec.get("parsed_doc"), dict)
+        ):
+            return rec
+        return None
+
     def lookup(
         self,
         *,

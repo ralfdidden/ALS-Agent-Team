@@ -394,6 +394,132 @@ def classify_and_summarize_document(
     return h_type, h_source, h_reason, ai_summary
 
 
+def classify_and_summarize_batch(
+    items: list[dict[str, Any]],
+    *,
+    gemini_client: Any = None,
+    use_ai: bool = True,
+    api_key_override: str | None = None,
+    model_override: str | None = None,
+    batch_size: int = 7,
+) -> dict[str, tuple[str, str, str, list[str]]]:
+    """Classify document source types and generate 1–2 line factual summaries in batches (6–8 docs/call).
+
+    Each item dict in `items` should contain:
+        `{"id": str, "name": str, "text": str, "origin": str, "sidecar_document_type": str | None}`
+
+    Returns `{item_id: (document_type_id, detection_source, reason, ai_summary_lines)}`.
+    """
+    results: dict[str, tuple[str, str, str, list[str]]] = {}
+    if not items:
+        return results
+
+    ai_ready = False
+    if use_ai and gemini_client is not None:
+        try:
+            cfg = gemini_client.get_config(
+                api_key_override=api_key_override,
+                model_override=model_override,
+            )
+            ai_ready = bool(cfg.configured)
+        except Exception:  # noqa: BLE001
+            ai_ready = False
+
+    ai_map: dict[str, tuple[str | None, str, list[str]]] = {}
+    if ai_ready:
+        catalog_lines = "\n".join(
+            f"- {item['id']}: {item['label']} ({item['description']})"
+            for item in DOCUMENT_TYPE_CATALOG
+        )
+        system_instruction = (
+            "You analyze a batch of medical or health-related documents for a person with ALS.\n"
+            "For EACH document in the batch, perform TWO tasks:\n"
+            "1. Classify it into exactly ONE document_type ID from the allowed list:\n"
+            f"{catalog_lines}\n"
+            "2. Write 1 or 2 concise, factual summary bullets (max 140 chars each) capturing the MOST IMPORTANT "
+            "substance (key table values, lab/environmental findings, test results, diagnoses, or main conclusion). "
+            "Write each document's summary in that document's language (Dutch if Dutch, else English).\n\n"
+            "Rules:\n"
+            "- Completely IGNORE boilerplate metadata such as email headers (Van/Aan/Verzonden/From/Sent/Date), "
+            "greetings, signatures, or legal disclaimers.\n"
+            "- Never fabricate measurements or conclusions not present in the excerpt.\n"
+            "- Return ONLY a valid JSON array with one object per input document:\n"
+            "  [{\"id\": \"<exact input id>\", \"document_type\": \"<type_id>\", \"reason\": \"<max 10 words>\", "
+            "\"summary\": [\"<bullet 1>\", \"<bullet 2>\"]}]\n"
+            "- Do NOT include markdown code fences or any extra text."
+        )
+
+        step = max(1, min(batch_size, 10))
+        for start in range(0, len(items), step):
+            chunk = items[start : start + step]
+            doc_blocks: list[str] = []
+            for it in chunk:
+                iid = str(it.get("id") or "")
+                nm = str(it.get("name") or "")
+                orig = str(it.get("origin") or "")
+                excerpt = str(it.get("text") or "").strip()[:1800] or "(no text extracted)"
+                doc_blocks.append(f"=== DOCUMENT id={iid} ===\nFilename: {nm}\nOrigin: {orig}\nExcerpt:\n{excerpt}")
+            user_prompt = "\n\n".join(doc_blocks)
+            try:
+                res = gemini_client.generate(
+                    system_instruction=system_instruction,
+                    user_prompt=user_prompt,
+                    api_key_override=api_key_override,
+                    model_override=model_override,
+                    temperature=0.0,
+                    max_output_tokens=min(2048, 260 * len(chunk)),
+                )
+                raw_out = (res.text or "").strip()
+                raw_out = re.sub(r"^```(?:json)?\s*|\s*```$", "", raw_out, flags=re.I).strip()
+                m_arr = re.search(r"\[.*\]", raw_out, flags=re.S)
+                if m_arr:
+                    parsed_arr = json.loads(m_arr.group(0))
+                    if isinstance(parsed_arr, list):
+                        for entry in parsed_arr:
+                            if not isinstance(entry, dict):
+                                continue
+                            eid = str(entry.get("id") or "").strip()
+                            if not eid:
+                                continue
+                            cand = normalize_document_type(entry.get("document_type"))
+                            reason = str(entry.get("reason") or "Classified by Gemini AI").strip()[:120]
+                            raw_sum = entry.get("summary")
+                            sum_lines: list[str] = []
+                            if isinstance(raw_sum, list):
+                                for s_item in raw_sum:
+                                    s = str(s_item or "").strip().lstrip("-•* ").strip()
+                                    if s:
+                                        sum_lines.append(s[:180])
+                                    if len(sum_lines) >= 2:
+                                        break
+                            elif isinstance(raw_sum, str) and raw_sum.strip():
+                                sum_lines.append(raw_sum.strip()[:180])
+                            ai_map[eid] = (cand, reason, sum_lines)
+            except Exception:  # noqa: BLE001
+                continue
+
+    for it in items:
+        iid = str(it.get("id") or "")
+        nm = str(it.get("name") or "")
+        txt = str(it.get("text") or "")
+        orig = str(it.get("origin") or "")
+        norm_sc = normalize_document_type(it.get("sidecar_document_type"))
+        ai_type, ai_reason, ai_summary = ai_map.get(iid, (None, "", []))
+
+        if norm_sc:
+            results[iid] = (norm_sc, "sidecar", "Explicitly set in .json sidecar", ai_summary)
+        elif orig == "pasted_note":
+            results[iid] = ("patient_self_tracking", "heuristic", "Pasted personal notes", ai_summary)
+        elif ai_type:
+            results[iid] = (ai_type, "ai", ai_reason, ai_summary)
+        else:
+            h_type, h_reason = classify_document_type_heuristic(nm, txt, origin=orig)
+            h_source = "default" if "(default)" in h_reason else "heuristic"
+            results[iid] = (h_type, h_source, h_reason, ai_summary)
+
+    return results
+
+
 def classify_document_type(
     *,
     name: str,

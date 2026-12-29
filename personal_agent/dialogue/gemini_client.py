@@ -14,6 +14,8 @@ from __future__ import annotations
 
 import json
 import os
+import re
+import time
 import urllib.error
 import urllib.request
 from dataclasses import asdict, dataclass
@@ -239,41 +241,52 @@ class GeminiClient:
         used_model = safe_model
         for attempt_idx, candidate_model in enumerate(models_to_try):
             url = f"{GEMINI_API_BASE}/{candidate_model}:generateContent"
-            req = urllib.request.Request(
-                url,
-                data=json.dumps(payload, ensure_ascii=False).encode("utf-8"),
-                headers={
-                    "Content-Type": "application/json; charset=utf-8",
-                    "x-goog-api-key": cfg.api_key,
-                    "User-Agent": "PersonalPALSAgent/1.0",
-                },
-                method="POST",
-            )
-            try:
-                with urllib.request.urlopen(req, timeout=self.timeout) as resp:
-                    raw = resp.read().decode("utf-8", errors="replace")
-                used_model = candidate_model
-                break
-            except urllib.error.HTTPError as exc:
-                err_body = ""
+            rate_limit_retries = 0
+            while True:
+                req = urllib.request.Request(
+                    url,
+                    data=json.dumps(payload, ensure_ascii=False).encode("utf-8"),
+                    headers={
+                        "Content-Type": "application/json; charset=utf-8",
+                        "x-goog-api-key": cfg.api_key,
+                        "User-Agent": "PersonalPALSAgent/1.0",
+                    },
+                    method="POST",
+                )
                 try:
-                    err_body = exc.read().decode("utf-8", errors="ignore")
-                    parsed_err = json.loads(err_body)
-                    msg = (parsed_err.get("error") or {}).get("message") or err_body[:240]
-                except Exception:  # noqa: BLE001
-                    msg = err_body[:240] or str(exc)
-                # If a legacy/deprecated model returns 404, automatically retry once with DEFAULT_GEMINI_MODEL
-                if exc.code == 404 and attempt_idx + 1 < len(models_to_try):
-                    continue
-                if exc.code in (401, 403):
-                    raise GeminiError(f"Gemini API key rejected (HTTP {exc.code}): {msg}") from exc
-                if exc.code == 429:
-                    raise GeminiError(f"Gemini rate limit or quota reached (HTTP 429): {msg}") from exc
-                raise GeminiError(f"Gemini API HTTP {exc.code}: {msg}") from exc
-            except urllib.error.URLError as exc:
-                raise GeminiError(f"Could not reach Gemini API: {exc.reason}") from exc
-            except TimeoutError as exc:
-                raise GeminiError("Gemini API request timed out.") from exc
+                    with urllib.request.urlopen(req, timeout=self.timeout) as resp:
+                        raw = resp.read().decode("utf-8", errors="replace")
+                    used_model = candidate_model
+                    break
+                except urllib.error.HTTPError as exc:
+                    err_body = ""
+                    try:
+                        err_body = exc.read().decode("utf-8", errors="ignore")
+                        parsed_err = json.loads(err_body)
+                        msg = (parsed_err.get("error") or {}).get("message") or err_body[:240]
+                    except Exception:  # noqa: BLE001
+                        msg = err_body[:240] or str(exc)
+                    # If a legacy/deprecated model returns 404, automatically retry once with DEFAULT_GEMINI_MODEL
+                    if exc.code == 404 and attempt_idx + 1 < len(models_to_try):
+                        break
+                    if exc.code in (401, 403):
+                        raise GeminiError(f"Gemini API key rejected (HTTP {exc.code}): {msg}") from exc
+                    if exc.code == 429:
+                        # Automatically wait and retry once on transient per-minute rate limits
+                        m_wait = re.search(r"retry\s+in\s+(\d+(?:\.\d+)?)s", msg, re.I)
+                        wait_s = float(m_wait.group(1)) if m_wait else (15.0 if "per minute" in msg.lower() else 999.0)
+                        if rate_limit_retries < 1 and wait_s <= 35.0:
+                            rate_limit_retries += 1
+                            time.sleep(min(wait_s + 1.0, 36.0))
+                            continue
+                        raise GeminiError(f"Gemini rate limit or quota reached (HTTP 429): {msg}") from exc
+                    raise GeminiError(f"Gemini API HTTP {exc.code}: {msg}") from exc
+                except urllib.error.URLError as exc:
+                    raise GeminiError(f"Could not reach Gemini API: {exc.reason}") from exc
+                except TimeoutError as exc:
+                    raise GeminiError("Gemini API request timed out.") from exc
+            if raw:
+                break
 
         safe_model = used_model
 

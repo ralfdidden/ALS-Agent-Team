@@ -34,8 +34,10 @@ from dialogue.knowledge_client import (
 )
 from private_data.document_types import (
     DEFAULT_DOCUMENT_TYPE_PRIORITY,
+    classify_and_summarize_batch,
     classify_and_summarize_document,
     classify_document_type,
+    classify_document_type_heuristic,
     get_document_type_catalog,
     get_document_type_info,
     normalize_document_type,
@@ -879,6 +881,7 @@ class PersonalDocumentAnalyzer:
         drive_used = False
         manifest_cache = FileManifestCache()
         manifest_dirty = False
+        pending_ai_classify: list[dict[str, Any]] = []
 
         # Pre-collect any uploaded `.pals.json` sidecar files so they apply to sibling uploaded documents
         uploaded_sidecars: dict[str, tuple[bytes, str]] = {}
@@ -939,30 +942,6 @@ class PersonalDocumentAnalyzer:
                     cached_dt_reason = str(pd_data.get("document_type_reason") or "")
                     cached_ai_sum = [str(x).strip() for x in (pd_data.get("ai_content_summary") or []) if str(x).strip()]
                     cached_text = str(pd_data.get("text") or "")
-                    needs_ai_summary_backfill = use_ai and bool(cached_text.strip()) and not cached_ai_sum
-                    if not cached_dt or needs_ai_summary_backfill:
-                        # Backfill document type and/or AI content summary for older manifest entries
-                        sc_dt_raw = parse_sidecar_rules(sidecar_bytes).get("document_type", "") if sidecar_bytes else ""
-                        dt_new, src_new, reason_new, sum_new = classify_and_summarize_document(
-                            name=str(pd_data.get("name") or fname),
-                            text=cached_text,
-                            origin=str(pd_data.get("origin") or origin),
-                            sidecar_document_type=sc_dt_raw or cached_dt or None,
-                            gemini_client=self.gemini_client,
-                            use_ai=use_ai,
-                            api_key_override=gemini_api_key,
-                            model_override=gemini_model,
-                        )
-                        if not cached_dt:
-                            cached_dt, cached_dt_src, cached_dt_reason = dt_new, src_new, reason_new
-                            pd_data["document_type"] = cached_dt
-                            pd_data["document_type_source"] = cached_dt_src
-                            pd_data["document_type_reason"] = cached_dt_reason
-                            manifest_dirty = True
-                        if sum_new:
-                            cached_ai_sum = sum_new
-                            pd_data["ai_content_summary"] = cached_ai_sum
-                            manifest_dirty = True
                     parsed_doc = ParsedDocument(
                         name=str(pd_data.get("name") or fname),
                         file_format=str(pd_data.get("file_format") or ext_label),
@@ -975,12 +954,24 @@ class PersonalDocumentAnalyzer:
                         from_cache=True,
                         ignored_quotes_applied=list(cached.get("ignored_quotes_applied") or []),
                         ignored_sections_applied=list(cached.get("ignored_sections_applied") or []),
-                        document_type=cached_dt,
+                        document_type=cached_dt or "background_reference",
                         document_type_source=cached_dt_src or "default",
                         document_type_reason=cached_dt_reason,
                         ai_content_summary=cached_ai_sum,
                     )
                     docs.append(parsed_doc)
+                    needs_ai_summary_backfill = use_ai and bool(cached_text.strip()) and not cached_ai_sum
+                    if not cached_dt or needs_ai_summary_backfill:
+                        sc_dt_raw = parse_sidecar_rules(sidecar_bytes).get("document_type", "") if sidecar_bytes else ""
+                        pending_ai_classify.append(
+                            {
+                                "doc": parsed_doc,
+                                "cache_key": cache_key,
+                                "preserve_existing_type": bool(cached_dt),
+                                "sidecar_document_type": sc_dt_raw or cached_dt or None,
+                                "pd_data_ref": pd_data,
+                            }
+                        )
                     return True
 
             try:
@@ -1049,24 +1040,34 @@ class PersonalDocumentAnalyzer:
                 if rules.get("error"):
                     note_prefix = f"{note_prefix}[sidecar .json warning: {rules['error']}] "
 
-            # Classify document source type AND generate a 1–2 line factual AI summary in one call
-            dt_id, dt_source, dt_reason, ai_summary_lines = classify_and_summarize_document(
-                name=parsed_doc.name,
-                text=parsed_doc.text,
-                origin=parsed_doc.origin,
-                sidecar_document_type=sidecar_doc_type or None,
-                gemini_client=self.gemini_client,
-                use_ai=use_ai,
-                api_key_override=gemini_api_key,
-                model_override=gemini_model,
-            )
-            parsed_doc.document_type = dt_id
-            parsed_doc.document_type_source = dt_source
-            parsed_doc.document_type_reason = dt_reason
-            parsed_doc.ai_content_summary = ai_summary_lines
+            # Initialize document type locally; batched AI classification + summary runs once after ingestion
+            if sidecar_doc_type:
+                parsed_doc.document_type = sidecar_doc_type
+                parsed_doc.document_type_source = "sidecar"
+                parsed_doc.document_type_reason = "Explicitly set in .json sidecar"
+            else:
+                h_type, h_reason = classify_document_type_heuristic(parsed_doc.name, parsed_doc.text, origin=parsed_doc.origin)
+                parsed_doc.document_type = h_type
+                parsed_doc.document_type_source = "default" if "(default)" in h_reason else "heuristic"
+                parsed_doc.document_type_reason = h_reason
 
             if note_prefix:
                 parsed_doc.note = f"{note_prefix}{parsed_doc.note}"
+
+            pd_cache_dict: dict[str, Any] = {
+                "name": parsed_doc.name,
+                "file_format": parsed_doc.file_format,
+                "origin": parsed_doc.origin,
+                "status": parsed_doc.status,
+                "char_count": parsed_doc.char_count,
+                "note": parsed_doc.note,
+                "text": parsed_doc.text,
+                "source_url": parsed_doc.source_url,
+                "document_type": parsed_doc.document_type,
+                "document_type_source": parsed_doc.document_type_source,
+                "document_type_reason": parsed_doc.document_type_reason,
+                "ai_content_summary": parsed_doc.ai_content_summary,
+            }
 
             # Store in persistent manifest cache for future runs
             if cache_key and file_timestamp:
@@ -1077,24 +1078,24 @@ class PersonalDocumentAnalyzer:
                     file_size=len(raw),
                     sidecar_timestamp=sidecar_timestamp,
                     sidecar_sha256=sidecar_sha256,
-                    parsed_doc_dict={
-                        "name": parsed_doc.name,
-                        "file_format": parsed_doc.file_format,
-                        "origin": parsed_doc.origin,
-                        "status": parsed_doc.status,
-                        "char_count": parsed_doc.char_count,
-                        "note": parsed_doc.note,
-                        "text": parsed_doc.text,
-                        "source_url": parsed_doc.source_url,
-                        "document_type": parsed_doc.document_type,
-                        "document_type_source": parsed_doc.document_type_source,
-                        "document_type_reason": parsed_doc.document_type_reason,
-                        "ai_content_summary": parsed_doc.ai_content_summary,
-                    },
+                    parsed_doc_dict=pd_cache_dict,
                     ignored_quotes_applied=ignored_applied,
                     ignored_sections_applied=ignored_sections_applied,
                 )
                 manifest_dirty = True
+
+            if use_ai and (parsed_doc.text.strip() or not sidecar_doc_type):
+                pending_ai_classify.append(
+                    {
+                        "doc": parsed_doc,
+                        "cache_key": cache_key,
+                        "preserve_existing_type": False,
+                        "sidecar_document_type": sidecar_doc_type or None,
+                        "pd_data_ref": manifest_cache.entries[cache_key]["parsed_doc"]
+                        if (cache_key and cache_key in manifest_cache.entries)
+                        else None,
+                    }
+                )
 
             docs.append(parsed_doc)
             return True
@@ -1377,22 +1378,76 @@ class PersonalDocumentAnalyzer:
             drive_used = True
             client = self.drive_client or GoogleDriveReadOnlyClient()
             try:
+                def _can_skip_drive_download(fid: str, out_name: str, mtime: str, sc_mtime: str) -> bool:
+                    ckey = f"drive:{fid}/{out_name.replace(chr(92), '/')}"
+                    return (
+                        manifest_cache.lookup_by_timestamp(
+                            cache_key=ckey,
+                            file_timestamp=f"mtime:{mtime}",
+                            sidecar_timestamp=sc_mtime,
+                            force_reanalyze=force_reanalyze,
+                        )
+                        is not None
+                    )
+
                 fetch_res = client.fetch_folder_detailed(
                     drive_folder.strip(),
                     access_token_override=drive_access_token,
                     include_subfolders=include_subfolders,
                     progress_callback=progress_callback,
+                    skip_download_fn=_can_skip_drive_download,
                 )
                 drive_warnings.extend(fetch_res.warnings)
                 skipped.extend(fetch_res.skipped)
                 prefix = f"[Google Drive read-only folder {fetch_res.folder_id}] "
+
+                # 2b-i. Restore unchanged Google Drive files directly from manifest cache (0 bytes downloaded!)
+                for cached_fname in fetch_res.skipped_cached_files:
+                    ckey = f"drive:{fetch_res.folder_id}/{cached_fname.replace(chr(92), '/')}"
+                    rec = manifest_cache.entries.get(ckey)
+                    if not isinstance(rec, dict) or not isinstance(rec.get("parsed_doc"), dict):
+                        continue
+                    pd_data = rec["parsed_doc"]
+                    cached_dt = normalize_document_type(pd_data.get("document_type"))
+                    cached_dt_src = str(pd_data.get("document_type_source") or "")
+                    cached_dt_reason = str(pd_data.get("document_type_reason") or "")
+                    cached_ai_sum = [str(x).strip() for x in (pd_data.get("ai_content_summary") or []) if str(x).strip()]
+                    cached_text = str(pd_data.get("text") or "")
+                    parsed_doc = ParsedDocument(
+                        name=str(pd_data.get("name") or cached_fname),
+                        file_format=str(pd_data.get("file_format") or (Path(cached_fname).suffix.lower() or "")),
+                        origin="google_drive_readonly",
+                        status=str(pd_data.get("status") or "parsed"),
+                        char_count=int(pd_data.get("char_count") or 0),
+                        note=str(pd_data.get("note") or "") + " [reused from timestamp cache (Drive download skipped)]",
+                        text=cached_text,
+                        source_url=fetch_res.file_urls.get(cached_fname, "") or str(pd_data.get("source_url") or ""),
+                        from_cache=True,
+                        ignored_quotes_applied=list(rec.get("ignored_quotes_applied") or []),
+                        ignored_sections_applied=list(rec.get("ignored_sections_applied") or []),
+                        document_type=cached_dt or "background_reference",
+                        document_type_source=cached_dt_src or "default",
+                        document_type_reason=cached_dt_reason,
+                        ai_content_summary=cached_ai_sum,
+                    )
+                    docs.append(parsed_doc)
+                    if not cached_dt or (use_ai and bool(cached_text.strip()) and not cached_ai_sum):
+                        pending_ai_classify.append(
+                            {
+                                "doc": parsed_doc,
+                                "cache_key": ckey,
+                                "preserve_existing_type": bool(cached_dt),
+                                "sidecar_document_type": cached_dt if cached_dt_src == "sidecar" else None,
+                                "pd_data_ref": pd_data,
+                            }
+                        )
+
+                # 2b-ii. Process newly downloaded/changed Google Drive files
                 drive_sidecars: dict[str, tuple[bytes, str]] = {}
                 for fname, raw_bytes in fetch_res.files:
                     if is_sidecar_file(fname):
-                        drive_sidecars[fname.replace("\\", "/").lower()] = (
-                            raw_bytes,
-                            hashlib.sha256(raw_bytes).hexdigest()[:16],
-                        )
+                        sc_mtime = fetch_res.file_modified_times.get(fname, "") or hashlib.sha256(raw_bytes).hexdigest()[:16]
+                        drive_sidecars[fname.replace("\\", "/").lower()] = (raw_bytes, sc_mtime)
                 drive_docs = [(fname, raw_bytes) for fname, raw_bytes in fetch_res.files if not is_sidecar_file(fname)]
                 total_drive_docs = len(drive_docs)
                 for d_idx, (fname, raw_bytes) in enumerate(drive_docs, start=1):
@@ -1402,10 +1457,11 @@ class PersonalDocumentAnalyzer:
                         current_document=fname,
                         completed=d_idx - 1,
                         total=total_drive_docs,
-                        percent=40 + int(40 * (d_idx - 1) / max(1, total_drive_docs)),
+                        percent=40 + int(35 * (d_idx - 1) / max(1, total_drive_docs)),
                     )
                     sc_ts, sc_sha, sc_bytes = find_mapped_sidecar(fname, drive_sidecars)
-                    drive_sig = hashlib.sha256(raw_bytes).hexdigest()[:20]
+                    drive_mtime = fetch_res.file_modified_times.get(fname, "")
+                    drive_sig = f"mtime:{drive_mtime}" if drive_mtime else f"sha256:{hashlib.sha256(raw_bytes).hexdigest()[:20]}"
                     _ingest_bytes(
                         fname,
                         raw_bytes,
@@ -1413,7 +1469,7 @@ class PersonalDocumentAnalyzer:
                         note_prefix=prefix,
                         source_url=fetch_res.file_urls.get(fname, ""),
                         cache_key=f"drive:{fetch_res.folder_id}/{fname.replace(chr(92), '/')}",
-                        file_timestamp=f"sha256:{drive_sig}",
+                        file_timestamp=drive_sig,
                         sidecar_bytes=sc_bytes,
                         sidecar_timestamp=sc_ts,
                         sidecar_sha256=sc_sha,
@@ -1477,6 +1533,56 @@ class PersonalDocumentAnalyzer:
             raise ValueError(
                 "Please provide at least one file, a local folder path, a Google Drive folder, a Google link, or pasted notes to analyze."
             )
+
+        # Batched Gemini AI classification + content summary (7 docs/call -> stays well under Free Tier 15 RPM)
+        if pending_ai_classify:
+            _emit(
+                phase="ai_classify",
+                message=f"Classifying & summarizing {len(pending_ai_classify)} document(s) in batches...",
+                current_document="",
+                completed=0,
+                total=len(pending_ai_classify),
+                percent=78,
+            )
+            batch_inputs = [
+                {
+                    "id": str(idx),
+                    "name": item["doc"].name,
+                    "origin": item["doc"].origin,
+                    "text": item["doc"].text,
+                    "sidecar_document_type": item.get("sidecar_document_type"),
+                }
+                for idx, item in enumerate(pending_ai_classify)
+            ]
+            batch_out = classify_and_summarize_batch(
+                batch_inputs,
+                gemini_client=self.gemini_client,
+                use_ai=use_ai,
+                api_key_override=gemini_api_key,
+                model_override=gemini_model,
+                batch_size=7,
+            )
+            for idx, item in enumerate(pending_ai_classify):
+                res_tuple = batch_out.get(str(idx))
+                if not res_tuple:
+                    continue
+                dt_new, src_new, reason_new, sum_new = res_tuple
+                pdoc = item["doc"]
+                pd_ref = item.get("pd_data_ref")
+                if not item.get("preserve_existing_type"):
+                    pdoc.document_type = dt_new
+                    pdoc.document_type_source = src_new
+                    pdoc.document_type_reason = reason_new
+                    if isinstance(pd_ref, dict):
+                        pd_ref["document_type"] = dt_new
+                        pd_ref["document_type_source"] = src_new
+                        pd_ref["document_type_reason"] = reason_new
+                        manifest_dirty = True
+                if sum_new:
+                    pdoc.ai_content_summary = sum_new
+                    if isinstance(pd_ref, dict):
+                        pd_ref["ai_content_summary"] = sum_new
+                        manifest_dirty = True
 
         # Assign priority ranks and apply user's document type enable/disable filter
         for d in docs:

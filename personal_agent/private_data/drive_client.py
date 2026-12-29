@@ -100,6 +100,7 @@ class DriveFileEntry:
     export_extension: str | None
     supported: bool
     relative_path: str = ""
+    modified_time: str = ""
     skip_category: str | None = None
     skip_reason: str | None = None
 
@@ -130,6 +131,8 @@ class DriveFetchResult:
     folders_scanned: int
     pages_fetched: int
     file_urls: dict[str, str] = field(default_factory=dict)
+    file_modified_times: dict[str, str] = field(default_factory=dict)
+    skipped_cached_files: list[str] = field(default_factory=list)
 
 
 def validate_scope(raw_scope: str | None) -> str:
@@ -314,7 +317,7 @@ class GoogleDriveReadOnlyClient:
 
             param_dict: dict[str, str] = {
                 "q": query,
-                "fields": "nextPageToken,files(id,name,mimeType,size)",
+                "fields": "nextPageToken,files(id,name,mimeType,size,modifiedTime)",
                 "pageSize": str(max(1, min(page_size, 1000))),
                 "supportsAllDrives": "true",
                 "includeItemsFromAllDrives": "true",
@@ -443,6 +446,7 @@ class GoogleDriveReadOnlyClient:
                         export_extension=export_ext,
                         supported=allowed,
                         relative_path=rel_path,
+                        modified_time=str(item.get("modifiedTime") or "").strip(),
                         skip_category=skip_category,
                         skip_reason=skip_reason,
                     )
@@ -499,11 +503,13 @@ class GoogleDriveReadOnlyClient:
         access_token_override: str | None = None,
         include_subfolders: bool = True,
         progress_callback: Callable[[dict[str, Any]], None] | None = None,
+        skip_download_fn: Callable[[str, str, str, str], bool] | None = None,
     ) -> DriveFetchResult:
         """Read-only download/export of allowed files from a Google Drive folder, collecting structured skips.
 
         Never writes to Google Drive; optional local cache stays inside gitignored `personal_agent/data/drive_cache/`.
-        Per-file read/download errors are caught and reported in `skipped` so one bad file never aborts the batch.
+        When `skip_download_fn(folder_id, out_name, modified_time, sidecar_modified_time)` returns True for an
+        unchanged file, downloading from Google Drive is skipped completely.
         """
         def _emit(payload: dict[str, Any]) -> None:
             if progress_callback is not None:
@@ -531,6 +537,8 @@ class GoogleDriveReadOnlyClient:
 
         fetched: list[tuple[str, bytes]] = []
         file_urls: dict[str, str] = {}
+        file_modified_times: dict[str, str] = {}
+        skipped_cached_files: list[str] = []
         skipped: list[SkippedFile] = []
         warnings: list[str] = list(listing.warnings)
 
@@ -546,10 +554,55 @@ class GoogleDriveReadOnlyClient:
                 pages_fetched=listing.pages_fetched,
             )
 
+        # Pre-index `.json` sidecar modifiedTimes so we can verify whether a document's sibling sidecar changed
+        sidecar_mtimes: dict[str, str] = {}
+        for e in entries:
+            rp = (e.relative_path or e.name).replace("\\", "/").strip()
+            if e.supported and rp.lower().endswith(".json"):
+                sidecar_mtimes[rp.lower()] = e.modified_time or ""
+
+        def _sibling_sidecar_mtime(doc_out_name: str) -> str:
+            norm = doc_out_name.replace("\\", "/").strip()
+            p = Path(norm)
+            parent = str(p.parent).replace("\\", "/")
+            prefix = "" if parent in ("", ".") else parent + "/"
+            for cand in (f"{prefix}{p.stem}.json".lower(), f"{prefix}{p.name}.json".lower()):
+                if cand in sidecar_mtimes:
+                    return sidecar_mtimes[cand]
+            return ""
+
         cache_subdir: Path | None = None
         if self.config.local_cache:
             cache_subdir = DRIVE_CACHE_DIR / folder_id
             cache_subdir.mkdir(parents=True, exist_ok=True)
+
+        # Determine which non-sidecar documents can skip downloading, and which sidecars are still needed
+        needed_sidecars: set[str] = set()
+        skip_doc_paths: set[str] = set()
+        if skip_download_fn is not None:
+            for e in entries:
+                if not e.supported:
+                    continue
+                disp = e.relative_path or e.name
+                if disp.lower().endswith(".json"):
+                    continue
+                if e.mime_type in GOOGLE_WORKSPACE_EXPORTS:
+                    ext, _ = GOOGLE_WORKSPACE_EXPORTS[e.mime_type]
+                    out_n = disp if disp.lower().endswith(ext) else f"{disp}{ext}"
+                else:
+                    out_n = disp
+                sc_mt = _sibling_sidecar_mtime(out_n)
+                if e.modified_time and skip_download_fn(folder_id, out_n, e.modified_time, sc_mt):
+                    skip_doc_paths.add(out_n)
+                else:
+                    # Need sibling sidecar if present
+                    norm = out_n.replace("\\", "/").strip()
+                    p = Path(norm)
+                    parent = str(p.parent).replace("\\", "/")
+                    prefix = "" if parent in ("", ".") else parent + "/"
+                    for cand in (f"{prefix}{p.stem}.json".lower(), f"{prefix}{p.name}.json".lower()):
+                        if cand in sidecar_mtimes:
+                            needed_sidecars.add(cand)
 
         total_supported = sum(1 for e in entries if e.supported)
         downloaded_idx = 0
@@ -569,16 +622,6 @@ class GoogleDriveReadOnlyClient:
                 )
                 continue
 
-            downloaded_idx += 1
-            _emit({
-                "phase": "drive_download",
-                "message": f"Downloading from Google Drive ({downloaded_idx}/{total_supported})...",
-                "current_document": display_name,
-                "completed": downloaded_idx - 1,
-                "total": total_supported,
-                "percent": 5 + int(35 * (downloaded_idx - 1) / max(1, total_supported)),
-            })
-
             if entry.mime_type in GOOGLE_WORKSPACE_EXPORTS:
                 ext, export_mime = GOOGLE_WORKSPACE_EXPORTS[entry.mime_type]
                 export_params = urllib.parse.urlencode({"mimeType": export_mime})
@@ -587,6 +630,37 @@ class GoogleDriveReadOnlyClient:
             else:
                 url = f"https://{DRIVE_API_HOST}/drive/v3/files/{entry.file_id}?alt=media&supportsAllDrives=true"
                 out_name = display_name
+
+            file_urls[out_name] = f"https://drive.google.com/file/d/{entry.file_id}/view"
+            if entry.modified_time:
+                file_modified_times[out_name] = entry.modified_time
+
+            downloaded_idx += 1
+            if out_name in skip_doc_paths:
+                skipped_cached_files.append(out_name)
+                _emit({
+                    "phase": "drive_download",
+                    "message": f"Reusing cached Drive file ({downloaded_idx}/{total_supported})...",
+                    "current_document": display_name,
+                    "completed": downloaded_idx,
+                    "total": total_supported,
+                    "percent": 5 + int(35 * downloaded_idx / max(1, total_supported)),
+                })
+                continue
+
+            # Skip downloading sidecar `.json` if all its sibling documents were served from cache
+            if skip_download_fn is not None and display_name.lower().endswith(".json"):
+                if display_name.replace("\\", "/").strip().lower() not in needed_sidecars:
+                    continue
+
+            _emit({
+                "phase": "drive_download",
+                "message": f"Downloading from Google Drive ({downloaded_idx}/{total_supported})...",
+                "current_document": display_name,
+                "completed": downloaded_idx - 1,
+                "total": total_supported,
+                "percent": 5 + int(35 * (downloaded_idx - 1) / max(1, total_supported)),
+            })
 
             try:
                 content = self._readonly_get(url, token)
@@ -618,7 +692,6 @@ class GoogleDriveReadOnlyClient:
                     warnings.append(f"Could not cache '{display_name}' locally: {exc}")
 
             fetched.append((out_name, content))
-            file_urls[out_name] = f"https://drive.google.com/file/d/{entry.file_id}/view"
 
         return DriveFetchResult(
             folder_id=folder_id,
@@ -628,6 +701,8 @@ class GoogleDriveReadOnlyClient:
             folders_scanned=listing.folders_scanned,
             pages_fetched=listing.pages_fetched,
             file_urls=file_urls,
+            file_modified_times=file_modified_times,
+            skipped_cached_files=skipped_cached_files,
         )
 
     def fetch_folder_files(
