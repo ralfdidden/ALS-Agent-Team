@@ -14,7 +14,7 @@ Provides a standalone, strictly local, privacy-first personal assistant for a pe
   - On-demand personal analysis generated strictly in browser/local memory (personal reports are **never** committed to Git).
   - **Conditional Timeline** (rendered when dated records are present): ALSFRS-R disease course chart & events, Treatments/Medications, and Measurements (FVC, weight, climate/indoor sensors, sleep/HRV, labs).
   - **Context-Aware Practical Suggestions** (cross-referenced with `correlation_analysis.json`): Climate & Indoor Environment, Geographic/Regional Factors, Medication & Supplements, Nutrition & Weight, Sleep/Breathing/Stress, and Labs/Genetics.
-  - File audit table (analyzed vs. skipped/unreadable), live Q&A cards, and local Print/Save PDF option.
+  - File audit table (analyzed vs. skipped/unreadable), live Q&A cards, **Copy results to clipboard** AI-ready Markdown export on Tab 1, Google Sheets CSV download, and local Print/Save PDF option.
 - **Optional saved local reports (`personal_agent/data/analyses/analysis_<timestamp>.json`, gitignored):** Written only when the user opts in via UI toggle.
 - **Optional Drive cache (`personal_agent/data/drive_cache/`, gitignored):** Written only when `GOOGLE_DRIVE_LOCAL_CACHE=true`.
 
@@ -30,7 +30,7 @@ Organizes personal assistance cleanly into three documented components:
   - [private_data/SPEC.md](private_data/SPEC.md) — Private multi-format document & read-only Drive investigation.
   - [app/SPEC.md](app/SPEC.md) — Local web GUI & HTTP server.
   - [ARCHITECTURE.md](ARCHITECTURE.md) — Component & privacy-boundary Mermaid overview.
-- **Launch entry points:** `personal_agent/run_personal_agent.bat` (Windows) or `python personal_agent/app/server.py` (cross-platform).
+- **Launch entry points:** `personal_agent/run_personal_agent.bat` (Windows), `personal_agent/run_personal_agent.sh` (Linux/macOS), or `python personal_agent/app/server.py` (cross-platform).
 - **Dependencies:** Zero required third-party packages (Python 3.10+ standard library only; optional `pypdf` acceleration if installed).
 
 ## Guardrails / Privacy Rules

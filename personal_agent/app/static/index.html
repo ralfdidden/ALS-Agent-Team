@@ -666,6 +666,93 @@
       background: var(--violet);
       color: #ffffff;
     }
+    .chart-zoom-bar {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.2rem;
+      background: #ffffff;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 0.14rem 0.25rem;
+    }
+    .chart-tool-btn {
+      border: none;
+      background: transparent;
+      color: var(--ink-secondary);
+      padding: 0.2rem 0.48rem;
+      border-radius: 6px;
+      font-size: 0.78rem;
+      font-weight: 700;
+      cursor: pointer;
+      line-height: 1.25;
+      transition: background 0.12s ease, color 0.12s ease;
+      white-space: nowrap;
+    }
+    .chart-tool-btn:hover:not(:disabled) {
+      background: var(--surface-soft);
+      color: var(--violet);
+    }
+    .chart-tool-btn:disabled {
+      opacity: 0.38;
+      cursor: default;
+    }
+    .chart-zoom-label {
+      font-size: 0.74rem;
+      color: var(--muted);
+      font-variant-numeric: tabular-nums;
+      padding: 0 0.3rem;
+      white-space: nowrap;
+    }
+    .chart-svg-wrap {
+      position: relative;
+      overflow: hidden;
+      border-radius: 10px;
+    }
+    .chart-svg-interactive {
+      cursor: grab;
+      user-select: none;
+      touch-action: none;
+    }
+    .chart-svg-interactive.is-dragging {
+      cursor: grabbing;
+    }
+    .chart-fullscreen-card.is-fullscreen,
+    .chart-fullscreen-card:fullscreen {
+      position: fixed !important;
+      inset: 0 !important;
+      z-index: 9999 !important;
+      margin: 0 !important;
+      border-radius: 0 !important;
+      border: none !important;
+      width: 100vw !important;
+      height: 100vh !important;
+      max-width: none !important;
+      display: flex !important;
+      flex-direction: column !important;
+      padding: 1rem 1.35rem !important;
+      background: #ffffff !important;
+      overflow: hidden !important;
+    }
+    .chart-fullscreen-card.is-fullscreen .chart-svg-wrap,
+    .chart-fullscreen-card:fullscreen .chart-svg-wrap {
+      flex: 1 1 auto;
+      min-height: 0;
+      display: flex;
+      align-items: stretch;
+      justify-content: center;
+    }
+    .chart-fullscreen-card.is-fullscreen .chart-svg-wrap svg,
+    .chart-fullscreen-card:fullscreen .chart-svg-wrap svg {
+      width: 100% !important;
+      height: 100% !important;
+      max-width: none !important;
+    }
+    .chart-fullscreen-card.is-fullscreen .mp-chart-controls,
+    .chart-fullscreen-card:fullscreen .mp-chart-controls {
+      max-height: 92px;
+      overflow-y: auto;
+      flex-shrink: 0;
+    }
 
     footer {
       margin-top: 2rem;
@@ -1748,7 +1835,487 @@
         });
       }
 
+      function formatAnalysisReportForAI(r) {
+        const lines = [];
+        lines.push('# Personal ALS Investigation Results (Local Summary)');
+        lines.push('');
+        lines.push('> **Context for AI:** Structured longitudinal summary generated locally by the Personal pALS Environment.');
+        lines.push('> Observational hypotheses & data patterns only (correlation ≠ causation; not medical advice or diagnosis).');
+        if (r.generated_at) {
+          lines.push(`> Generated: ${r.generated_at}`);
+        }
+        lines.push('');
+
+        // 1. Executive Summary
+        const execSecs = Array.isArray(r.executive_summary) ? r.executive_summary : [];
+        if (execSecs.length) {
+          lines.push('## Executive Investigation Summary');
+          for (const sec of execSecs) {
+            lines.push(`- **${sec.heading || 'Summary'}:** ${sec.body || ''}`);
+          }
+          lines.push('');
+        }
+
+        // 2. ALSFRS-R Trajectory & Co-Occurrences
+        const tl = r.timeline || {};
+        const alsPts = Array.isArray(tl.alsfrs_points) ? tl.alsfrs_points : [];
+        const tlEval = r.timeline_evaluation || {};
+        if (alsPts.length) {
+          const first = alsPts[0];
+          const last = alsPts[alsPts.length - 1];
+          lines.push('## ALSFRS-R Trajectory');
+          lines.push(`- **Points recorded:** ${alsPts.length} (${first.date || '?'} → ${last.date || '?'})`);
+          lines.push(`- **Score span:** ${first.numeric_value ?? first.value} / 48 → ${last.numeric_value ?? last.value} / 48`);
+          const tempCorrs = Array.isArray(tlEval.temporal_correlations) ? tlEval.temporal_correlations : [];
+          if (tempCorrs.length) {
+            lines.push('');
+            lines.push('### Notable ALSFRS-R Changes & Co-Occurring Factors');
+            for (const tc of tempCorrs) {
+              const kind = tc.direction === 'upward_step' ? 'Upward step' : 'Notable decline';
+              const factors = (tc.concurrent_factors || []).length
+                ? tc.concurrent_factors.join('; ')
+                : 'No concurrent new events, treatments, or lab measurements logged';
+              lines.push(`- **${kind} (${tc.period || ''} · ALSFRS-R ${tc.alsfrs_change || ''}):** ${factors}`);
+            }
+          }
+          lines.push('');
+        }
+
+        // 3. Statistical Trend Correlations (Spearman rho)
+        const paramCorrs = Array.isArray(tlEval.parameter_alsfrs_correlations) ? tlEval.parameter_alsfrs_correlations : [];
+        if (paramCorrs.length) {
+          lines.push('## Statistical Trend Correlations with ALSFRS-R (Spearman ρ, Exploratory Only)');
+          for (const pc of paramCorrs) {
+            const rho = Number(pc.rho || 0);
+            const rhoStr = `${rho >= 0 ? '+' : ''}${rho.toFixed(2)}`;
+            const dir = pc.direction === 'positive' ? 'moves with ALSFRS-R' : 'moves opposite to ALSFRS-R';
+            lines.push(`- **${pc.parameter}:** ρ = ${rhoStr} (${pc.strength}, ${dir}; n=${pc.n_points}, ${pc.period || ''})`);
+          }
+          lines.push('');
+        }
+
+        // 4. Ongoing / Constant Background Treatments
+        const bgTreatments = Array.isArray(tlEval.background_treatments) ? tlEval.background_treatments : [];
+        if (bgTreatments.length) {
+          lines.push('## Ongoing / Constant Background Treatments');
+          for (const bt of bgTreatments) {
+            lines.push(`- **${bt.label || ''}** (${bt.started || '?'} → ${bt.end_date || 'ongoing'})`);
+          }
+          lines.push('');
+        }
+
+        // 5. Measured Parameters Over Time
+        const paramEvos = Array.isArray(tlEval.parameter_evolutions) ? tlEval.parameter_evolutions : [];
+        if (paramEvos.length) {
+          lines.push('## Measured Parameters Over Time');
+          for (const p of paramEvos) {
+            const span = p.measurement_count >= 2
+              ? `${p.first_value} (${p.first_date}) → ${p.latest_value} (${p.latest_date}) [${p.trend || ''}]`
+              : `${p.latest_value} (${p.latest_date})`;
+            const flags = (p.status_flags || []).length ? ` · flags: ${p.status_flags.join(', ')}` : '';
+            const warn = p.unit_warning ? ` · warning: ${p.unit_warning}` : '';
+            lines.push(`- **${p.parameter}:** ${span}${flags}${warn}`);
+          }
+          lines.push('');
+        }
+
+        // 6. Probable Cause / Pattern Comparison
+        const causes = Array.isArray(r.probable_causes) ? r.probable_causes : [];
+        if (causes.length) {
+          lines.push('## Probable Cause / Pattern Comparison (Hypotheses Only)');
+          for (const c of causes) {
+            const terms = (c.matched_terms || []).length ? ` | matched: ${c.matched_terms.join(', ')}` : '';
+            lines.push(`### #${c.rank} ${c.cause_name} (${c.match_level || ''}${terms})`);
+            if (c.summary) lines.push(c.summary);
+            const evs = (c.document_evidence || []).filter(
+              (e) => e.evidence_type === 'measurement' || e.evidence_type === 'qualitative_finding'
+            );
+            for (const e of evs.slice(0, 6)) {
+              const val = e.measured_value ? `: ${e.measured_value}` : '';
+              lines.push(`  - [${e.evidence_type}] **${e.parameter || ''}**${val} (${e.name || ''})`);
+            }
+            lines.push('');
+          }
+        }
+
+        // 7. Practical Pointers & Suggestions
+        const suggs = Array.isArray(r.slowing_suggestions) ? r.slowing_suggestions : [];
+        if (suggs.length) {
+          lines.push('## Practical Pointers & Suggestions to Explore');
+          for (const s of suggs) {
+            lines.push(`- **${s.title}** (${s.evidence_tier || ''}): ${s.rationale || ''}`);
+          }
+          lines.push('');
+        }
+
+        // 8. Optional Gemini AI Document Synthesis
+        const aiSyn = r.ai_synthesis || null;
+        if (aiSyn && aiSyn.used && aiSyn.summary) {
+          lines.push('## Local Gemini AI Document Synthesis');
+          lines.push(aiSyn.summary.trim());
+          lines.push('');
+        }
+
+        // 9. Included Files
+        const docs = Array.isArray(r.documents_processed) ? r.documents_processed : [];
+        if (docs.length) {
+          lines.push(`## Included Documents (${docs.length})`);
+          for (const d of docs) {
+            lines.push(`- ${d.name} (${d.file_format || ''}, ${d.status || ''})`);
+          }
+          lines.push('');
+        }
+
+        return lines.join('\n');
+      }
+
+      const activeChartCleanups = [];
+
+      function cleanupChartInteractions() {
+        while (activeChartCleanups.length) {
+          const fn = activeChartCleanups.pop();
+          try { fn(); } catch (_) {}
+        }
+      }
+
+      function buildSmartTimeTicksForRange(viewMinMs, viewMaxMs, padL, plotW, timeToX) {
+        const DAY_MS = 24 * 60 * 60 * 1000;
+        const spanMs = viewMaxMs - viewMinMs;
+        const fmtIsoMonth = (d) =>
+          `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}`;
+        const fmtIsoDate = (d) =>
+          `${fmtIsoMonth(d)}-${String(d.getUTCDate()).padStart(2, '0')}`;
+
+        if (!Number.isFinite(viewMinMs) || !Number.isFinite(viewMaxMs) || spanMs <= 0) {
+          return [];
+        }
+        const spanDays = spanMs / DAY_MS;
+        const MIN_TICK_PX = 78;
+        const maxTicks = Math.max(2, Math.floor(plotW / MIN_TICK_PX));
+        const rawTicks = [];
+
+        if (spanDays <= 100) {
+          const dayCandidates = [1, 2, 3, 5, 7, 14, 30];
+          const stepDays = dayCandidates.find((d) => spanDays / d <= maxTicks) || 30;
+          const startDayMs = Math.ceil(viewMinMs / DAY_MS) * DAY_MS;
+          for (let t = startDayMs; t <= viewMaxMs; t += stepDays * DAY_MS) {
+            rawTicks.push({ x: timeToX(t), label: fmtIsoDate(new Date(t)) });
+          }
+        } else {
+          const spanMonths = spanDays / 30.4375;
+          const candidates = [1, 2, 3, 6, 12, 24, 36];
+          const stepMonths = candidates.find((m) => spanMonths / m <= maxTicks) || 36;
+          const startD = new Date(viewMinMs);
+          let y = startD.getUTCFullYear();
+          let m = startD.getUTCMonth();
+          if (stepMonths >= 12) {
+            m = 0;
+          } else if (stepMonths > 1) {
+            m = Math.floor(m / stepMonths) * stepMonths;
+          }
+          let cur = Date.UTC(y, m, 1);
+          if (cur < viewMinMs) {
+            const nextD = new Date(cur);
+            nextD.setUTCMonth(nextD.getUTCMonth() + stepMonths);
+            cur = nextD.getTime();
+          }
+          while (cur <= viewMaxMs) {
+            const d = new Date(cur);
+            const lbl = stepMonths >= 12 ? String(d.getUTCFullYear()) : fmtIsoMonth(d);
+            rawTicks.push({ x: timeToX(cur), label: lbl });
+            const nextD = new Date(cur);
+            nextD.setUTCMonth(nextD.getUTCMonth() + stepMonths);
+            cur = nextD.getTime();
+          }
+        }
+
+        const spaced = [];
+        for (const tk of rawTicks) {
+          if (tk.x < padL - 2 || tk.x > padL + plotW + 2) continue;
+          if (!spaced.length || tk.x - spaced[spaced.length - 1].x >= 74) {
+            spaced.push(tk);
+          }
+        }
+        if (spaced.length < 2) {
+          const d0 = new Date(viewMinMs);
+          const d1 = new Date(viewMaxMs);
+          const fmt = spanDays > 180 ? fmtIsoMonth : fmtIsoDate;
+          return [
+            { x: padL, label: fmt(d0) },
+            { x: padL + plotW, label: fmt(d1) },
+          ];
+        }
+        return spaced;
+      }
+
+      function attachChartInteractions(opts) {
+        const {
+          cardEl,
+          svgEl,
+          svgWrapEl,
+          fullMinMs,
+          fullMaxMs,
+          canZoom,
+          padL,
+          padR,
+          renderFn,
+          zoomInBtn,
+          zoomOutBtn,
+          panLeftBtn,
+          panRightBtn,
+          resetBtn,
+          zoomLabelEl,
+          fullscreenBtn,
+        } = opts;
+        if (!cardEl || !svgEl) return null;
+
+        const DAY_MS = 24 * 60 * 60 * 1000;
+        const fullSpanMs = Math.max(1, fullMaxMs - fullMinMs);
+        const minSpanMs = Math.min(fullSpanMs, Math.max(DAY_MS, fullSpanMs / 120));
+        let viewMinMs = fullMinMs;
+        let viewMaxMs = fullMaxMs;
+        let isFs = false;
+        let currentW = 760;
+
+        const fmtShort = (ms) => {
+          const d = new Date(ms);
+          if (Number.isNaN(d.getTime())) return '';
+          return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}-${String(d.getUTCDate()).padStart(2, '0')}`;
+        };
+
+        const clampWindow = (lo, hi) => {
+          let span = hi - lo;
+          if (span >= fullSpanMs) return [fullMinMs, fullMaxMs];
+          if (span < minSpanMs) {
+            const mid = (lo + hi) / 2;
+            lo = mid - minSpanMs / 2;
+            hi = mid + minSpanMs / 2;
+            span = minSpanMs;
+          }
+          if (lo < fullMinMs) {
+            lo = fullMinMs;
+            hi = fullMinMs + span;
+          }
+          if (hi > fullMaxMs) {
+            hi = fullMaxMs;
+            lo = fullMaxMs - span;
+          }
+          return [lo, hi];
+        };
+
+        const getTargetDims = () => {
+          if (!isFs || !svgWrapEl) return null;
+          const rect = svgWrapEl.getBoundingClientRect();
+          if (rect.width < 100 || rect.height < 100) return null;
+          return {
+            W: Math.max(760, Math.round(rect.width)),
+            H: Math.max(270, Math.round(rect.height)),
+          };
+        };
+
+        const updateToolbar = () => {
+          const curSpan = viewMaxMs - viewMinMs;
+          const isFull = !canZoom || curSpan >= fullSpanMs - 1;
+          const isMaxZoom = !canZoom || curSpan <= minSpanMs + 1;
+          if (zoomInBtn) zoomInBtn.disabled = isMaxZoom;
+          if (zoomOutBtn) zoomOutBtn.disabled = isFull;
+          if (resetBtn) resetBtn.disabled = isFull;
+          if (panLeftBtn) panLeftBtn.disabled = !canZoom || viewMinMs <= fullMinMs + 1;
+          if (panRightBtn) panRightBtn.disabled = !canZoom || viewMaxMs >= fullMaxMs - 1;
+          if (zoomLabelEl) {
+            if (!canZoom) {
+              zoomLabelEl.textContent = '100%';
+            } else if (isFull) {
+              zoomLabelEl.textContent = '100%';
+            } else {
+              const zoomFactor = fullSpanMs / Math.max(1, curSpan);
+              zoomLabelEl.textContent = `${fmtShort(viewMinMs)} → ${fmtShort(viewMaxMs)} (${zoomFactor.toFixed(1)}×)`;
+            }
+          }
+        };
+
+        const redraw = () => {
+          const dims = getTargetDims();
+          const out = renderFn(viewMinMs, viewMaxMs, dims);
+          if (out && typeof out.W === 'number') {
+            currentW = out.W;
+          }
+          updateToolbar();
+        };
+
+        const zoomAt = (factor, anchorFrac) => {
+          if (!canZoom) return;
+          const frac = Math.max(0, Math.min(1, anchorFrac));
+          const curSpan = viewMaxMs - viewMinMs;
+          const anchorMs = viewMinMs + frac * curSpan;
+          const newSpan = Math.max(minSpanMs, Math.min(fullSpanMs, curSpan * factor));
+          const newMin = anchorMs - frac * newSpan;
+          const newMax = newMin + newSpan;
+          [viewMinMs, viewMaxMs] = clampWindow(newMin, newMax);
+          redraw();
+        };
+
+        const panByFraction = (frac) => {
+          if (!canZoom) return;
+          const delta = (viewMaxMs - viewMinMs) * frac;
+          [viewMinMs, viewMaxMs] = clampWindow(viewMinMs + delta, viewMaxMs + delta);
+          redraw();
+        };
+
+        const resetZoom = () => {
+          if (!canZoom) return;
+          viewMinMs = fullMinMs;
+          viewMaxMs = fullMaxMs;
+          redraw();
+        };
+
+        if (zoomInBtn) zoomInBtn.addEventListener('click', () => zoomAt(0.65, 0.5));
+        if (zoomOutBtn) zoomOutBtn.addEventListener('click', () => zoomAt(1 / 0.65, 0.5));
+        if (panLeftBtn) panLeftBtn.addEventListener('click', () => panByFraction(-0.25));
+        if (panRightBtn) panRightBtn.addEventListener('click', () => panByFraction(0.25));
+        if (resetBtn) resetBtn.addEventListener('click', resetZoom);
+
+        if (canZoom) {
+          svgEl.classList.add('chart-svg-interactive');
+
+          svgEl.addEventListener(
+            'wheel',
+            (e) => {
+              e.preventDefault();
+              const rect = svgEl.getBoundingClientRect();
+              if (!rect.width) return;
+              const plotLeftPx = (padL / currentW) * rect.width;
+              const plotWidthPx = ((currentW - padL - padR) / currentW) * rect.width;
+              if (plotWidthPx <= 0) return;
+
+              if (Math.abs(e.deltaX) > Math.abs(e.deltaY)) {
+                const panFrac = e.deltaX / plotWidthPx;
+                panByFraction(panFrac);
+              } else {
+                const anchorFrac = (e.clientX - rect.left - plotLeftPx) / plotWidthPx;
+                const factor = e.deltaY < 0 ? 0.8 : 1.25;
+                zoomAt(factor, anchorFrac);
+              }
+            },
+            { passive: false }
+          );
+
+          let dragging = false;
+          let dragStartX = 0;
+          let dragStartMin = 0;
+          let dragStartMax = 0;
+
+          svgEl.addEventListener('pointerdown', (e) => {
+            if (e.button !== 0) return;
+            dragging = true;
+            dragStartX = e.clientX;
+            dragStartMin = viewMinMs;
+            dragStartMax = viewMaxMs;
+            svgEl.classList.add('is-dragging');
+            try { svgEl.setPointerCapture(e.pointerId); } catch (_) {}
+          });
+
+          svgEl.addEventListener('pointermove', (e) => {
+            if (!dragging) return;
+            const rect = svgEl.getBoundingClientRect();
+            const plotWidthPx = ((currentW - padL - padR) / currentW) * rect.width;
+            if (plotWidthPx <= 0) return;
+            const dx = e.clientX - dragStartX;
+            const dtMs = (dx / plotWidthPx) * (dragStartMax - dragStartMin);
+            [viewMinMs, viewMaxMs] = clampWindow(dragStartMin - dtMs, dragStartMax - dtMs);
+            redraw();
+          });
+
+          const endDrag = (e) => {
+            if (!dragging) return;
+            dragging = false;
+            svgEl.classList.remove('is-dragging');
+            try { svgEl.releasePointerCapture(e.pointerId); } catch (_) {}
+          };
+          svgEl.addEventListener('pointerup', endDrag);
+          svgEl.addEventListener('pointercancel', endDrag);
+          svgEl.addEventListener('dblclick', resetZoom);
+        }
+
+        const syncFsUi = (active) => {
+          isFs = active;
+          cardEl.classList.toggle('is-fullscreen', active);
+          if (!document.fullscreenElement) {
+            document.body.style.overflow = active ? 'hidden' : '';
+          }
+          if (fullscreenBtn) {
+            fullscreenBtn.textContent = active ? '✕ Exit full screen' : '⛶ Full screen';
+            fullscreenBtn.setAttribute('aria-pressed', active ? 'true' : 'false');
+          }
+          requestAnimationFrame(() => redraw());
+        };
+
+        const enterFullscreen = async () => {
+          if (cardEl.requestFullscreen) {
+            try {
+              await cardEl.requestFullscreen();
+              syncFsUi(true);
+              return;
+            } catch (_) {
+              // Fall back to CSS fullscreen overlay
+            }
+          }
+          syncFsUi(true);
+        };
+
+        const exitFullscreen = async () => {
+          if (document.fullscreenElement === cardEl && document.exitFullscreen) {
+            try {
+              await document.exitFullscreen();
+            } catch (_) {}
+          }
+          syncFsUi(false);
+        };
+
+        if (fullscreenBtn) {
+          fullscreenBtn.addEventListener('click', () => {
+            if (isFs) {
+              exitFullscreen();
+            } else {
+              enterFullscreen();
+            }
+          });
+        }
+
+        const onFsChange = () => {
+          const nativeActive = document.fullscreenElement === cardEl;
+          if (nativeActive !== isFs) {
+            syncFsUi(nativeActive);
+          }
+        };
+        const onKeyDown = (e) => {
+          if (e.key === 'Escape' && isFs && document.fullscreenElement !== cardEl) {
+            exitFullscreen();
+          }
+        };
+        const onResize = () => {
+          if (isFs) requestAnimationFrame(() => redraw());
+        };
+
+        document.addEventListener('fullscreenchange', onFsChange);
+        document.addEventListener('keydown', onKeyDown);
+        window.addEventListener('resize', onResize);
+
+        activeChartCleanups.push(() => {
+          document.removeEventListener('fullscreenchange', onFsChange);
+          document.removeEventListener('keydown', onKeyDown);
+          window.removeEventListener('resize', onResize);
+          if (isFs) {
+            document.body.style.overflow = '';
+          }
+        });
+
+        updateToolbar();
+        return { redraw, resetZoom };
+      }
+
       function renderAnalysisReport(r) {
+        cleanupChartInteractions();
         const isLocalCentral = r.central_mode === 'central_local_hook';
 
         // 1. Probable causes / patterns
@@ -1916,111 +2483,19 @@
         const timelineCounts = timeline.counts || { alsfrs: alsfrsPts.length, treatments: 0, measurements: 0 };
 
         let alsfrsChartHtml = '';
+        let alsfrsChartMeta = null;
+        let buildAlsfrsSvg = null;
         if (alsfrsPts.length >= 2) {
-          const W = 760, padL = 46, padR = 28, padT = 26, axisH = 34;
-          const plotW = W - padL - padR, plotH = 165;
-          const axisY = padT + plotH;
-          const DAY_MS = 24 * 60 * 60 * 1000;
-
+          const padL = 46, padR = 28, padT = 26, axisH = 34;
           const parsedTimes = alsfrsPts.map((pt) => Date.parse(pt.date));
           const allValidTimes = parsedTimes.every((t) => !Number.isNaN(t));
           const minT = allValidTimes ? Math.min(...parsedTimes) : 0;
           const maxT = allValidTimes ? Math.max(...parsedTimes) : 0;
           const spanT = maxT - minT;
 
-          const timeToX = (ms) => {
-            if (!allValidTimes || spanT <= 0) return padL;
-            const frac = (ms - minT) / spanT;
-            return padL + Math.max(0, Math.min(1, frac)) * plotW;
-          };
-
-          const pts = alsfrsPts.map((pt, i) => {
-            const frac =
-              allValidTimes && spanT > 0
-                ? (parsedTimes[i] - minT) / spanT
-                : i / (alsfrsPts.length - 1);
-            const x = padL + frac * plotW;
-            const y = padT + (1 - Math.max(0, Math.min(48, pt.numeric_value)) / 48) * plotH;
-            return { ...pt, x, y };
-          });
-
-          const poly = pts.map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' ');
-          const deltaNum = pts[pts.length - 1].numeric_value - pts[0].numeric_value;
+          const deltaNum = alsfrsPts[alsfrsPts.length - 1].numeric_value - alsfrsPts[0].numeric_value;
           const deltaStr = `${deltaNum >= 0 ? '+' : ''}${deltaNum.toFixed(1).replace(/\.0$/, '')}`;
-          const sourceFiles = [...new Set(pts.map((p) => p.source_file).filter(Boolean))];
-
-          // --- Smart, collision-free X-axis tick algorithm ---
-          function buildSmartTimeTicks() {
-            if (!allValidTimes || spanT <= 0) {
-              return [
-                { x: padL, label: pts[0].date },
-                { x: padL + plotW, label: pts[pts.length - 1].date },
-              ];
-            }
-            const spanDays = spanT / DAY_MS;
-            const MIN_TICK_PX = 78;
-            const maxTicks = Math.max(2, Math.floor(plotW / MIN_TICK_PX));
-            const rawTicks = [];
-
-            const fmtIsoMonth = (d) =>
-              `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}`;
-            const fmtIsoDate = (d) =>
-              `${fmtIsoMonth(d)}-${String(d.getUTCDate()).padStart(2, '0')}`;
-
-            if (spanDays <= 100) {
-              // Step in days (7, 14, or 30 days)
-              const stepDays = spanDays / maxTicks <= 7 ? 7 : spanDays / maxTicks <= 14 ? 14 : 30;
-              for (let t = minT; t <= maxT; t += stepDays * DAY_MS) {
-                rawTicks.push({ x: timeToX(t), label: fmtIsoDate(new Date(t)) });
-              }
-            } else {
-              // Choose clean calendar month step: 1, 2, 3, 6, 12, or 24 months
-              const spanMonths = spanDays / 30.4375;
-              const candidates = [1, 2, 3, 6, 12, 24, 36];
-              const stepMonths = candidates.find((m) => spanMonths / m <= maxTicks) || 36;
-              const startD = new Date(minT);
-              let y = startD.getUTCFullYear();
-              let m = startD.getUTCMonth();
-              // Align to clean boundary (e.g. Jan/Jul for 6m, Jan/Apr/Jul/Oct for 3m, Jan for 12m+)
-              if (stepMonths >= 12) {
-                m = 0;
-              } else if (stepMonths > 1) {
-                m = Math.floor(m / stepMonths) * stepMonths;
-              }
-              let cur = Date.UTC(y, m, 1);
-              if (cur < minT) {
-                const nextD = new Date(cur);
-                nextD.setUTCMonth(nextD.getUTCMonth() + stepMonths);
-                cur = nextD.getTime();
-              }
-              while (cur <= maxT) {
-                const d = new Date(cur);
-                const lbl = stepMonths >= 12 ? String(d.getUTCFullYear()) : fmtIsoMonth(d);
-                rawTicks.push({ x: timeToX(cur), label: lbl });
-                const nextD = new Date(cur);
-                nextD.setUTCMonth(nextD.getUTCMonth() + stepMonths);
-                cur = nextD.getTime();
-              }
-            }
-
-            // Ensure start & end are represented if space allows, and enforce strict >= 74px spacing
-            const spaced = [];
-            for (const tk of rawTicks) {
-              if (!spaced.length || tk.x - spaced[spaced.length - 1].x >= 74) {
-                spaced.push(tk);
-              }
-            }
-            // Fallback if fewer than 2 calendar ticks fell inside the span
-            if (spaced.length < 2) {
-              return [
-                { x: padL, label: pts[0].date.slice(0, spanDays > 180 ? 7 : 10) },
-                { x: padL + plotW, label: pts[pts.length - 1].date.slice(0, spanDays > 180 ? 7 : 10) },
-              ];
-            }
-            return spaced;
-          }
-
-          const xTicks = buildSmartTimeTicks();
+          const sourceFiles = [...new Set(alsfrsPts.map((p) => p.source_file).filter(Boolean))];
 
           // --- Period events (horizontal bars below the X-axis) ---
           const periodEvents = timelineEvents.filter((ev) => ev.track !== 'alsfrs' && ev.end_date);
@@ -2046,8 +2521,6 @@
                   sMs,
                   eMs,
                   isOngoing,
-                  clippedLeft: sMs < minT,
-                  clippedRight: isOngoing || eMs > maxT,
                 });
               }
             }
@@ -2056,75 +2529,9 @@
           const BAR_ROW_H = 24;
           const BAR_TOP_PAD = overlappingPeriods.length ? 12 : 0;
           const barsSectionH = overlappingPeriods.length ? BAR_TOP_PAD + overlappingPeriods.length * BAR_ROW_H + 8 : 0;
-          const H = axisY + axisH + barsSectionH;
-
-          const gridLines = [48, 36, 24, 12, 0]
-            .map((v) => {
-              const gy = padT + (1 - v / 48) * plotH;
-              return (
-                `<line x1="${padL}" y1="${gy.toFixed(1)}" x2="${W - padR}" y2="${gy.toFixed(1)}" stroke="#e2e8f0" stroke-dasharray="${v === 0 ? '' : '3,3'}"/>` +
-                `<text x="${padL - 8}" y="${(gy + 3.5).toFixed(1)}" text-anchor="end" font-size="10" fill="#64748b">${v}</text>`
-              );
-            })
-            .join('');
-
-          const xAxisSvg = xTicks
-            .map(
-              (tk) =>
-                `<line x1="${tk.x.toFixed(1)}" y1="${padT}" x2="${tk.x.toFixed(1)}" y2="${axisY}" stroke="#eef2f7" stroke-dasharray="2,3"/>` +
-                `<line x1="${tk.x.toFixed(1)}" y1="${axisY}" x2="${tk.x.toFixed(1)}" y2="${axisY + 5}" stroke="#94a3b8"/>` +
-                `<text x="${tk.x.toFixed(1)}" y="${axisY + 18}" text-anchor="middle" font-size="10" fill="#475569">${esc(tk.label)}</text>`
-            )
-            .join('');
-
-          // Collision-free score labels above dots (prioritize first, last, upward steps, and notable drops)
-          const labelPriority = pts.map((p, i) => {
-            const stepDelta = i > 0 ? Math.round((p.numeric_value - pts[i - 1].numeric_value) * 10) / 10 : 0;
-            const isIncrease = stepDelta > 0;
-            const isNotableDrop = stepDelta <= -2;
-            return {
-              i,
-              x: p.x,
-              stepDelta,
-              isIncrease,
-              isNotableDrop,
-              prio: i === 0 || i === pts.length - 1 ? 3 : isIncrease || isNotableDrop ? 2 : 1,
-            };
-          });
-          const placedLabelXs = [];
-          const showValSet = new Set();
-          for (const item of [...labelPriority].sort((a, b) => b.prio - a.prio || a.i - b.i)) {
-            if (placedLabelXs.every((px) => Math.abs(px - item.x) >= 24)) {
-              placedLabelXs.push(item.x);
-              showValSet.add(item.i);
-            }
-          }
-
-          const dots = pts
-            .map((p, i) => {
-              const stepDelta = i > 0 ? Math.round((p.numeric_value - pts[i - 1].numeric_value) * 10) / 10 : 0;
-              const isIncrease = stepDelta > 0;
-              const isNotableDrop = stepDelta <= -2;
-              const deltaTag = isIncrease
-                ? ` (+${String(stepDelta).replace(/\.0$/, '')} pts · Increase)`
-                : isNotableDrop
-                  ? ` (${String(stepDelta).replace(/\.0$/, '')} pts · Notable drop)`
-                  : '';
-              const showVal = showValSet.has(i);
-              const dotFill = isIncrease ? '#0d9488' : isNotableDrop ? '#dc2626' : '#6d28d9';
-              const valFill = isIncrease ? '#0f766e' : isNotableDrop ? '#b91c1c' : '#4c1d95';
-              const radius = isIncrease || isNotableDrop ? '5.5' : '4.5';
-              return (
-                `<g>` +
-                `<title>${esc(p.date)}: ${esc(p.value)}${esc(deltaTag)} (${esc(p.source_file || 'local')})</title>` +
-                `<circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="${radius}" fill="${dotFill}" stroke="#ffffff" stroke-width="1.5"/>` +
-                (showVal
-                  ? `<text x="${p.x.toFixed(1)}" y="${(p.y - 9).toFixed(1)}" text-anchor="middle" font-size="10.5" font-weight="700" fill="${valFill}">${esc(p.numeric_value)}</text>`
-                  : '') +
-                `</g>`
-              );
-            })
-            .join('');
+          const defaultW = 760;
+          const defaultPlotH = 165;
+          const defaultH = padT + defaultPlotH + axisH + barsSectionH;
 
           const barPalette = [
             { fill: '#ccfbf1', stroke: '#0d9488', text: '#115e59' },
@@ -2133,37 +2540,175 @@
             { fill: '#ede9fe', stroke: '#7c3aed', text: '#5b21b6' },
           ];
 
-          const periodBarsSvg = overlappingPeriods.length
-            ? `<line x1="${padL}" y1="${axisY + axisH - 4}" x2="${W - padR}" y2="${axisY + axisH - 4}" stroke="#e2e8f0"/>` +
-              overlappingPeriods
-                .map((p, idx) => {
-                  const pal = barPalette[idx % barPalette.length];
-                  const bx1 = timeToX(p.sMs);
-                  const bx2 = Math.max(bx1 + 10, timeToX(p.eMs));
-                  const bw = Math.max(10, bx2 - bx1);
-                  const by = axisY + axisH + BAR_TOP_PAD + idx * BAR_ROW_H - 6;
-                  const prefix = p.clippedLeft ? '← ' : '';
-                  const suffix = p.clippedRight ? ' →' : '';
-                  const barLabel = `${prefix}${p.label} (${p.display_date || p.date})${suffix}`;
-                  const maxChars = Math.max(10, Math.floor((bw - 12) / 5.8));
-                  const shortLabel = barLabel.length > maxChars ? barLabel.slice(0, maxChars - 1) + '…' : barLabel;
-                  const labelFitsInside = bw >= 95;
-                  return (
-                    `<g>` +
-                    `<title>${esc(p.detail)} · ${esc(p.display_date || p.date)} (${esc(p.source_file || 'local')})</title>` +
-                    `<rect x="${bx1.toFixed(1)}" y="${by.toFixed(1)}" width="${bw.toFixed(1)}" height="18" rx="4" fill="${pal.fill}" stroke="${pal.stroke}" stroke-width="1"/>` +
-                    (labelFitsInside
-                      ? `<text x="${(bx1 + 6).toFixed(1)}" y="${(by + 12.5).toFixed(1)}" font-size="10" font-weight="600" fill="${pal.text}">${esc(shortLabel)}</text>`
-                      : `<text x="${(bx2 + 6).toFixed(1)}" y="${(by + 12.5).toFixed(1)}" font-size="10" font-weight="600" fill="${pal.text}">${esc(barLabel.slice(0, 48))}</text>`) +
-                    `</g>`
-                  );
-                })
-                .join('')
-            : '';
+          alsfrsChartMeta = {
+            minT,
+            maxT,
+            canZoom: allValidTimes && spanT > 0,
+            padL,
+            padR,
+            defaultW,
+            defaultH,
+          };
+
+          buildAlsfrsSvg = (viewMinMs, viewMaxMs, dims) => {
+            const W = dims && dims.W ? dims.W : defaultW;
+            const H = dims && dims.H ? Math.max(defaultH, dims.H) : defaultH;
+            const plotW = W - padL - padR;
+            const plotH = Math.max(120, H - padT - axisH - barsSectionH);
+            const axisY = padT + plotH;
+            const vSpan = Math.max(1, viewMaxMs - viewMinMs);
+
+            const timeToX = (ms) => {
+              if (!allValidTimes || spanT <= 0) return padL;
+              return padL + ((ms - viewMinMs) / vSpan) * plotW;
+            };
+
+            const pts = alsfrsPts.map((pt, i) => {
+              const x =
+                allValidTimes && spanT > 0
+                  ? timeToX(parsedTimes[i])
+                  : padL + (i / (alsfrsPts.length - 1)) * plotW;
+              const y = padT + (1 - Math.max(0, Math.min(48, pt.numeric_value)) / 48) * plotH;
+              return { ...pt, x, y, i };
+            });
+
+            const poly = pts.map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' ');
+
+            const xTicks =
+              allValidTimes && spanT > 0
+                ? buildSmartTimeTicksForRange(viewMinMs, viewMaxMs, padL, plotW, timeToX)
+                : [
+                    { x: padL, label: pts[0].date },
+                    { x: padL + plotW, label: pts[pts.length - 1].date },
+                  ];
+
+            const gridLines = [48, 36, 24, 12, 0]
+              .map((v) => {
+                const gy = padT + (1 - v / 48) * plotH;
+                return (
+                  `<line x1="${padL}" y1="${gy.toFixed(1)}" x2="${W - padR}" y2="${gy.toFixed(1)}" stroke="#e2e8f0" stroke-dasharray="${v === 0 ? '' : '3,3'}"/>` +
+                  `<text x="${padL - 8}" y="${(gy + 3.5).toFixed(1)}" text-anchor="end" font-size="10" fill="#64748b">${v}</text>`
+                );
+              })
+              .join('');
+
+            const xAxisSvg = xTicks
+              .map(
+                (tk) =>
+                  `<line x1="${tk.x.toFixed(1)}" y1="${padT}" x2="${tk.x.toFixed(1)}" y2="${axisY}" stroke="#eef2f7" stroke-dasharray="2,3"/>` +
+                  `<line x1="${tk.x.toFixed(1)}" y1="${axisY}" x2="${tk.x.toFixed(1)}" y2="${axisY + 5}" stroke="#94a3b8"/>` +
+                  `<text x="${tk.x.toFixed(1)}" y="${axisY + 18}" text-anchor="middle" font-size="10" fill="#475569">${esc(tk.label)}</text>`
+              )
+              .join('');
+
+            // Collision-free score labels above visible dots
+            const visiblePts = pts.filter((p) => p.x >= padL - 6 && p.x <= padL + plotW + 6);
+            const labelPriority = visiblePts.map((p) => {
+              const i = p.i;
+              const stepDelta = i > 0 ? Math.round((p.numeric_value - pts[i - 1].numeric_value) * 10) / 10 : 0;
+              const isIncrease = stepDelta > 0;
+              const isNotableDrop = stepDelta <= -2;
+              return {
+                i,
+                x: p.x,
+                prio: i === 0 || i === pts.length - 1 ? 3 : isIncrease || isNotableDrop ? 2 : 1,
+              };
+            });
+            const placedLabelXs = [];
+            const showValSet = new Set();
+            for (const item of [...labelPriority].sort((a, b) => b.prio - a.prio || a.i - b.i)) {
+              if (placedLabelXs.every((px) => Math.abs(px - item.x) >= 24)) {
+                placedLabelXs.push(item.x);
+                showValSet.add(item.i);
+              }
+            }
+
+            const dots = visiblePts
+              .map((p) => {
+                const i = p.i;
+                const stepDelta = i > 0 ? Math.round((p.numeric_value - pts[i - 1].numeric_value) * 10) / 10 : 0;
+                const isIncrease = stepDelta > 0;
+                const isNotableDrop = stepDelta <= -2;
+                const deltaTag = isIncrease
+                  ? ` (+${String(stepDelta).replace(/\.0$/, '')} pts · Increase)`
+                  : isNotableDrop
+                    ? ` (${String(stepDelta).replace(/\.0$/, '')} pts · Notable drop)`
+                    : '';
+                const showVal = showValSet.has(i);
+                const dotFill = isIncrease ? '#0d9488' : isNotableDrop ? '#dc2626' : '#6d28d9';
+                const valFill = isIncrease ? '#0f766e' : isNotableDrop ? '#b91c1c' : '#4c1d95';
+                const radius = isIncrease || isNotableDrop ? '5.5' : '4.5';
+                return (
+                  `<g>` +
+                  `<title>${esc(p.date)}: ${esc(p.value)}${esc(deltaTag)} (${esc(p.source_file || 'local')})</title>` +
+                  `<circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="${radius}" fill="${dotFill}" stroke="#ffffff" stroke-width="1.5"/>` +
+                  (showVal
+                    ? `<text x="${p.x.toFixed(1)}" y="${(p.y - 9).toFixed(1)}" text-anchor="middle" font-size="10.5" font-weight="700" fill="${valFill}">${esc(p.numeric_value)}</text>`
+                    : '') +
+                  `</g>`
+                );
+              })
+              .join('');
+
+            const periodBarsSvg = overlappingPeriods.length
+              ? `<line x1="${padL}" y1="${axisY + axisH - 4}" x2="${W - padR}" y2="${axisY + axisH - 4}" stroke="#e2e8f0"/>` +
+                overlappingPeriods
+                  .map((p, idx) => {
+                    if (p.eMs < viewMinMs || p.sMs > viewMaxMs) return '';
+                    const pal = barPalette[idx % barPalette.length];
+                    const bx1 = Math.max(padL, timeToX(p.sMs));
+                    const bx2 = Math.min(padL + plotW, Math.max(bx1 + 10, timeToX(p.eMs)));
+                    const bw = Math.max(10, bx2 - bx1);
+                    const by = axisY + axisH + BAR_TOP_PAD + idx * BAR_ROW_H - 6;
+                    const clippedLeft = p.sMs < viewMinMs;
+                    const clippedRight = p.isOngoing || p.eMs > viewMaxMs;
+                    const prefix = clippedLeft ? '← ' : '';
+                    const suffix = clippedRight ? ' →' : '';
+                    const barLabel = `${prefix}${p.label} (${p.display_date || p.date})${suffix}`;
+                    const maxChars = Math.max(10, Math.floor((bw - 12) / 5.8));
+                    const shortLabel = barLabel.length > maxChars ? barLabel.slice(0, maxChars - 1) + '…' : barLabel;
+                    const labelFitsInside = bw >= 95;
+                    return (
+                      `<g>` +
+                      `<title>${esc(p.detail)} · ${esc(p.display_date || p.date)} (${esc(p.source_file || 'local')})</title>` +
+                      `<rect x="${bx1.toFixed(1)}" y="${by.toFixed(1)}" width="${bw.toFixed(1)}" height="18" rx="4" fill="${pal.fill}" stroke="${pal.stroke}" stroke-width="1"/>` +
+                      (labelFitsInside
+                        ? `<text x="${(bx1 + 6).toFixed(1)}" y="${(by + 12.5).toFixed(1)}" font-size="10" font-weight="600" fill="${pal.text}">${esc(shortLabel)}</text>`
+                        : `<text x="${(bx2 + 6).toFixed(1)}" y="${(by + 12.5).toFixed(1)}" font-size="10" font-weight="600" fill="${pal.text}">${esc(barLabel.slice(0, 48))}</text>`) +
+                      `</g>`
+                    );
+                  })
+                  .join('')
+              : '';
+
+            const inner = `
+              <defs>
+                <clipPath id="alsfrs-plot-clip">
+                  <rect x="${padL}" y="${padT - 18}" width="${plotW}" height="${plotH + 26}" />
+                </clipPath>
+                <clipPath id="alsfrs-bars-clip">
+                  <rect x="${padL}" y="${axisY + axisH - 6}" width="${plotW}" height="${barsSectionH + 12}" />
+                </clipPath>
+              </defs>
+              ${gridLines}
+              ${xAxisSvg}
+              <line x1="${padL}" y1="${padT}" x2="${padL}" y2="${axisY}" stroke="#cbd5e1"/>
+              <g clip-path="url(#alsfrs-plot-clip)">
+                <polyline points="${poly}" fill="none" stroke="#6d28d9" stroke-width="2.5" stroke-linejoin="round"/>
+                ${dots}
+              </g>
+              <g clip-path="url(#alsfrs-bars-clip)">
+                ${periodBarsSvg}
+              </g>
+            `;
+            return { W, H, inner };
+          };
+
+          const initAlsfrs = buildAlsfrsSvg(minT, maxT, null);
 
           const priorPeriodsHtml = priorPeriods.length
             ? `<div style="margin-top:0.45rem;padding-top:0.45rem;border-top:1px dashed #ddd6fe;font-size:0.8rem;color:var(--muted);display:flex;flex-wrap:wrap;gap:0.4rem;align-items:center;">
-                 <strong>Prior periods (before ${esc(pts[0].date)}):</strong>
+                 <strong>Prior periods (before ${esc(alsfrsPts[0].date)}):</strong>
                  ${priorPeriods
                    .map(
                      (p) =>
@@ -2174,19 +2719,32 @@
             : '';
 
           alsfrsChartHtml = `
-            <div style="background:#faf5ff;border:1px solid #ddd6fe;border-radius:10px;padding:0.9rem 1rem;margin-bottom:0.9rem;">
-              <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.4rem;margin-bottom:0.45rem;">
-                <strong>ALSFRS-R Score Trajectory (0–48 scale · ${esc(pts.length)} points${overlappingPeriods.length ? ` · ${overlappingPeriods.length} period bar(s)` : ''})</strong>
-                <span class="badge badge-violet">Change: ${esc(deltaStr)} pts (${esc(pts[0].date)} → ${esc(pts[pts.length - 1].date)})</span>
+            <div class="chart-fullscreen-card" id="alsfrs-chart-card" style="background:#faf5ff;border:1px solid #ddd6fe;border-radius:10px;padding:0.9rem 1rem;margin-bottom:0.9rem;">
+              <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.45rem;margin-bottom:0.45rem;">
+                <div>
+                  <strong>ALSFRS-R Score Trajectory (0–48 scale · ${esc(alsfrsPts.length)} points${overlappingPeriods.length ? ` · ${overlappingPeriods.length} period bar(s)` : ''})</strong>
+                  <span class="badge badge-violet" style="margin-left:0.35rem;">Change: ${esc(deltaStr)} pts (${esc(alsfrsPts[0].date)} → ${esc(alsfrsPts[alsfrsPts.length - 1].date)})</span>
+                </div>
+                <div style="display:flex;flex-wrap:wrap;align-items:center;gap:0.35rem;">
+                  <div class="chart-zoom-bar" role="group" aria-label="X-axis zoom and pan">
+                    <button type="button" class="chart-tool-btn" id="alsfrs-pan-left" title="Pan X-axis left">◀</button>
+                    <button type="button" class="chart-tool-btn" id="alsfrs-zoom-out" title="Zoom out X-axis">−</button>
+                    <span class="chart-zoom-label" id="alsfrs-zoom-label">100%</span>
+                    <button type="button" class="chart-tool-btn" id="alsfrs-zoom-in" title="Zoom in X-axis">+</button>
+                    <button type="button" class="chart-tool-btn" id="alsfrs-pan-right" title="Pan X-axis right">▶</button>
+                    <button type="button" class="chart-tool-btn" id="alsfrs-zoom-reset" title="Reset X-axis zoom">Reset</button>
+                  </div>
+                  <button type="button" class="btn-secondary" id="alsfrs-fullscreen-btn" aria-pressed="false" style="padding:0.25rem 0.55rem;font-size:0.78rem;">⛶ Full screen</button>
+                </div>
               </div>
-              <svg viewBox="0 0 ${W} ${H}" width="100%" style="max-width:${W}px;height:auto;display:block;">
-                ${gridLines}
-                ${xAxisSvg}
-                <line x1="${padL}" y1="${padT}" x2="${padL}" y2="${axisY}" stroke="#cbd5e1"/>
-                <polyline points="${poly}" fill="none" stroke="#6d28d9" stroke-width="2.5" stroke-linejoin="round"/>
-                ${dots}
-                ${periodBarsSvg}
-              </svg>
+              <div class="chart-svg-wrap" id="alsfrs-svg-wrap">
+                <svg id="alsfrs-chart-svg" viewBox="0 0 ${initAlsfrs.W} ${initAlsfrs.H}" width="100%" style="max-width:${initAlsfrs.W}px;height:auto;display:block;">
+                  ${initAlsfrs.inner}
+                </svg>
+              </div>
+              <div style="margin-top:0.3rem;font-size:0.76rem;color:var(--muted);">
+                Tip: Scroll on the chart to zoom the X-axis, drag horizontally to pan, double-click to reset.
+              </div>
               ${priorPeriodsHtml}
               ${sourceFiles.length ? `<div style="margin-top:0.35rem;font-size:0.8rem;color:var(--muted);">Extracted from: ${sourceFiles.map((f) => `<code>${esc(f)}</code>`).join(', ')}</div>` : ''}
             </div>
@@ -2397,19 +2955,23 @@
           if (allMs.length < 2) return null;
           const minMs = Math.min(...allMs);
           const maxMs = Math.max(...allMs);
-          return { minMs, maxMs, spanMs: Math.max(1, maxMs - minMs), W: 760, H: 270 };
+          return { minMs, maxMs, spanMs: Math.max(1, maxMs - minMs), W: 760, H: 270, padL: 48, padR: 20 };
         })();
 
-        function buildMultiParamSvg(mode) {
-          if (!mpChartMeta) return '';
-          const { minMs, spanMs, W, H } = mpChartMeta;
-          const padL = 48;
-          const padR = 20;
+        function buildMultiParamSvg(mode, viewMinMs, viewMaxMs, dims, hiddenSeriesSet) {
+          if (!mpChartMeta) return { W: 760, H: 270, inner: '' };
+          const vMinMs = typeof viewMinMs === 'number' ? viewMinMs : mpChartMeta.minMs;
+          const vMaxMs = typeof viewMaxMs === 'number' ? viewMaxMs : mpChartMeta.maxMs;
+          const vSpanMs = Math.max(1, vMaxMs - vMinMs);
+          const W = dims && dims.W ? dims.W : mpChartMeta.W;
+          const H = dims && dims.H ? dims.H : mpChartMeta.H;
+          const padL = mpChartMeta.padL;
+          const padR = mpChartMeta.padR;
           const padT = 18;
           const padB = 34;
           const plotW = W - padL - padR;
           const plotH = H - padT - padB;
-          const xOf = (ms) => padL + ((ms - minMs) / spanMs) * plotW;
+          const xOf = (ms) => padL + ((ms - vMinMs) / vSpanMs) * plotW;
 
           const isRefMode = mode === 'ref';
           const yMin = isRefMode ? -0.5 : 0.0;
@@ -2436,18 +2998,17 @@
             })
             .join('');
 
-          const tickCount = 5;
-          const xTicks = Array.from({ length: tickCount }, (_, ti) => {
-            const frac = ti / (tickCount - 1);
-            const tMs = minMs + frac * spanMs;
-            const dObj = new Date(tMs);
-            const lbl = `${dObj.getUTCFullYear()}-${String(dObj.getUTCMonth() + 1).padStart(2, '0')}`;
-            const x = xOf(tMs).toFixed(1);
-            return `
-              <line x1="${x}" y1="${H - padB}" x2="${x}" y2="${H - padB + 4}" stroke="#94a3b8" stroke-width="1" />
-              <text x="${x}" y="${H - 12}" text-anchor="middle" font-size="10" fill="#64748b">${lbl}</text>
-            `;
-          }).join('');
+          const smartTicks = buildSmartTimeTicksForRange(vMinMs, vMaxMs, padL, plotW, xOf);
+          const xTicks = smartTicks
+            .map((tk) => {
+              const x = tk.x.toFixed(1);
+              return `
+                <line x1="${x}" y1="${padT}" x2="${x}" y2="${H - padB}" stroke="#eef2f7" stroke-dasharray="2,3" />
+                <line x1="${x}" y1="${H - padB}" x2="${x}" y2="${H - padB + 4}" stroke="#94a3b8" stroke-width="1" />
+                <text x="${x}" y="${H - 12}" text-anchor="middle" font-size="10" fill="#64748b">${esc(tk.label)}</text>
+              `;
+            })
+            .join('');
 
           const seriesSvgParts = [];
           chartSeries.forEach((s, sIdx) => {
@@ -2502,6 +3063,7 @@
             const polyPoints = coords.map((c) => `${c.x.toFixed(1)},${c.y.toFixed(1)}`).join(' ');
             const strokeW = s.is_alsfrs ? '3' : '1.8';
             const circles = coords
+              .filter((c) => c.x >= padL - 8 && c.x <= padL + plotW + 8)
               .map((c) => {
                 const baseTitle = c.refNote
                   ? `${s.parameter}: ${c.value} (${c.date}) · ${c.refNote}`
@@ -2526,15 +3088,29 @@
               })
               .join('');
 
+            const isHidden = hiddenSeriesSet && hiddenSeriesSet.has(String(sIdx));
             seriesSvgParts.push(`
-              <g class="mp-series" data-series-idx="${sIdx}">
+              <g class="mp-series" data-series-idx="${sIdx}"${isHidden ? ' style="display:none"' : ''}>
                 <polyline fill="none" stroke="${color}" stroke-width="${strokeW}" stroke-linejoin="round" stroke-linecap="round" points="${polyPoints}" opacity="${s.is_alsfrs ? '1' : '0.88'}" />
                 ${circles}
               </g>
             `);
           });
 
-          return `${normalBandSvg}${gridLines}${xTicks}${seriesSvgParts.join('')}`;
+          const inner = `
+            <defs>
+              <clipPath id="mp-plot-clip">
+                <rect x="${padL}" y="${padT - 8}" width="${plotW}" height="${plotH + 16}" />
+              </clipPath>
+            </defs>
+            ${normalBandSvg}
+            ${gridLines}
+            ${xTicks}
+            <g clip-path="url(#mp-plot-clip)">
+              ${seriesSvgParts.join('')}
+            </g>
+          `;
+          return { W, H, inner };
         }
 
         let multiParamChartHtml = '';
@@ -2556,8 +3132,10 @@
             `);
           });
 
+          const initMp = buildMultiParamSvg('ref', mpChartMeta.minMs, mpChartMeta.maxMs, null, null);
+
           multiParamChartHtml = `
-            <div class="mp-chart-card" id="multi-param-chart-card">
+            <div class="mp-chart-card chart-fullscreen-card" id="multi-param-chart-card">
               <div class="mp-chart-head">
                 <div>
                   <div style="font-weight:700;font-size:0.92rem;color:var(--ink);">Interactive Multi-Parameter Comparison Over Time</div>
@@ -2570,20 +3148,29 @@
                     <button type="button" class="mp-mode-btn is-active" data-mp-mode="ref">Reference range (0–100%)</button>
                     <button type="button" class="mp-mode-btn" data-mp-mode="minmax">Relative trend (min–max)</button>
                   </div>
+                  <div class="chart-zoom-bar" role="group" aria-label="X-axis zoom and pan">
+                    <button type="button" class="chart-tool-btn" id="mp-pan-left" title="Pan X-axis left">◀</button>
+                    <button type="button" class="chart-tool-btn" id="mp-zoom-out" title="Zoom out X-axis">−</button>
+                    <span class="chart-zoom-label" id="mp-zoom-label">100%</span>
+                    <button type="button" class="chart-tool-btn" id="mp-zoom-in" title="Zoom in X-axis">+</button>
+                    <button type="button" class="chart-tool-btn" id="mp-pan-right" title="Pan X-axis right">▶</button>
+                    <button type="button" class="chart-tool-btn" id="mp-zoom-reset" title="Reset X-axis zoom">Reset</button>
+                  </div>
                   <button type="button" class="btn-secondary" id="mp-show-all-btn" style="padding:0.25rem 0.55rem;font-size:0.78rem;">Show all</button>
                   <button type="button" class="btn-secondary" id="mp-hide-all-btn" style="padding:0.25rem 0.55rem;font-size:0.78rem;">Hide all</button>
+                  <button type="button" class="btn-secondary" id="mp-fullscreen-btn" aria-pressed="false" style="padding:0.25rem 0.55rem;font-size:0.78rem;">⛶ Full screen</button>
                 </div>
               </div>
               <div class="mp-chart-controls" id="mp-chart-controls">
                 ${pillsHtmlParts.join('')}
               </div>
-              <div style="overflow-x:auto;">
-                <svg id="mp-chart-svg" viewBox="0 0 ${mpChartMeta.W} ${mpChartMeta.H}" style="width:100%;max-width:${mpChartMeta.W}px;height:auto;display:block;background:#ffffff;border:1px solid var(--border);border-radius:10px;">
-                  ${buildMultiParamSvg('ref')}
+              <div class="chart-svg-wrap" id="mp-svg-wrap">
+                <svg id="mp-chart-svg" viewBox="0 0 ${initMp.W} ${initMp.H}" style="width:100%;max-width:${initMp.W}px;height:auto;display:block;background:#ffffff;border:1px solid var(--border);border-radius:10px;">
+                  ${initMp.inner}
                 </svg>
               </div>
               <div class="mp-hover-readout" id="mp-hover-readout">
-                <span style="color:var(--muted);">Hover any point on the chart to inspect exact date &amp; measured value.</span>
+                <span style="color:var(--muted);">Hover any point to inspect exact values · Scroll to zoom X-axis · Drag horizontally to pan · Double-click to reset.</span>
               </div>
             </div>
           `;
@@ -2772,7 +3359,18 @@
         // 4. Nuance & Caveats
         const caveatsList = (r.caveats_and_nuance || []).map((c) => `<li>${esc(c)}</li>`).join('');
 
+        const copyBarHtml = `
+          <div style="display:flex;justify-content:flex-end;align-items:center;gap:0.6rem;margin-bottom:0.85rem;flex-wrap:wrap;">
+            <span style="font-size:0.8rem;color:var(--muted);">Export structured Markdown summary to paste into any AI of your choice:</span>
+            <button type="button" class="btn-secondary" id="copy-results-btn" style="padding:0.42rem 0.85rem;font-size:0.84rem;font-weight:700;">
+              📋 Copy results to clipboard
+            </button>
+          </div>
+        `;
+
         resultsEl.innerHTML = `
+          ${copyBarHtml}
+
           ${executiveSummaryHtml}
 
           ${timelineSectionHtml}
@@ -2864,6 +3462,51 @@
           </article>
         `;
 
+        const copyResultsBtn = document.getElementById('copy-results-btn');
+        if (copyResultsBtn) {
+          copyResultsBtn.addEventListener('click', async () => {
+            const md = formatAnalysisReportForAI(r);
+            const origLabel = '📋 Copy results to clipboard';
+            let copied = false;
+            try {
+              if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+                await navigator.clipboard.writeText(md);
+                copied = true;
+              }
+            } catch (_) {
+              copied = false;
+            }
+            if (!copied) {
+              const ta = document.createElement('textarea');
+              ta.value = md;
+              ta.setAttribute('readonly', '');
+              ta.style.position = 'fixed';
+              ta.style.left = '-9999px';
+              document.body.appendChild(ta);
+              ta.select();
+              try {
+                copied = document.execCommand('copy');
+              } catch (_) {
+                copied = false;
+              }
+              document.body.removeChild(ta);
+            }
+            if (copied) {
+              const kb = (md.length / 1024).toFixed(1);
+              copyResultsBtn.textContent = `✓ Copied to clipboard (${kb} KB)`;
+              copyResultsBtn.style.borderColor = '#0f766e';
+              copyResultsBtn.style.color = '#0f766e';
+              setTimeout(() => {
+                copyResultsBtn.textContent = origLabel;
+                copyResultsBtn.style.borderColor = '';
+                copyResultsBtn.style.color = '';
+              }, 3200);
+            } else {
+              alert('Could not copy automatically. Please check browser clipboard permissions.');
+            }
+          });
+        }
+
         const toggleRoutineBtn = document.getElementById('toggle-routine-timeline-btn');
         if (toggleRoutineBtn) {
           toggleRoutineBtn.addEventListener('click', () => {
@@ -2879,15 +3522,51 @@
           });
         }
 
+        const alsfrsChartCard = document.getElementById('alsfrs-chart-card');
+        if (alsfrsChartCard && alsfrsChartMeta && buildAlsfrsSvg) {
+          const alsfrsSvg = document.getElementById('alsfrs-chart-svg');
+          const alsfrsWrap = document.getElementById('alsfrs-svg-wrap');
+          attachChartInteractions({
+            cardEl: alsfrsChartCard,
+            svgEl: alsfrsSvg,
+            svgWrapEl: alsfrsWrap,
+            fullMinMs: alsfrsChartMeta.minT,
+            fullMaxMs: alsfrsChartMeta.maxT,
+            canZoom: alsfrsChartMeta.canZoom,
+            padL: alsfrsChartMeta.padL,
+            padR: alsfrsChartMeta.padR,
+            zoomInBtn: document.getElementById('alsfrs-zoom-in'),
+            zoomOutBtn: document.getElementById('alsfrs-zoom-out'),
+            panLeftBtn: document.getElementById('alsfrs-pan-left'),
+            panRightBtn: document.getElementById('alsfrs-pan-right'),
+            resetBtn: document.getElementById('alsfrs-zoom-reset'),
+            zoomLabelEl: document.getElementById('alsfrs-zoom-label'),
+            fullscreenBtn: document.getElementById('alsfrs-fullscreen-btn'),
+            renderFn: (vMinMs, vMaxMs, dims) => {
+              const out = buildAlsfrsSvg(vMinMs, vMaxMs, dims);
+              alsfrsSvg.setAttribute('viewBox', `0 0 ${out.W} ${out.H}`);
+              alsfrsSvg.style.maxWidth = dims ? 'none' : `${out.W}px`;
+              alsfrsSvg.innerHTML = out.inner;
+              return out;
+            },
+          });
+        }
+
         const mpChartCard = document.getElementById('multi-param-chart-card');
-        if (mpChartCard) {
+        if (mpChartCard && mpChartMeta) {
           const mpSvg = document.getElementById('mp-chart-svg');
+          const mpWrap = document.getElementById('mp-svg-wrap');
           const mpSubtitle = document.getElementById('mp-chart-subtitle');
           const readout = document.getElementById('mp-hover-readout');
+          let currentMpMode = 'ref';
+          const hiddenSeriesSet = new Set();
 
           const setSeriesVisible = (idx, visible) => {
-            const g = mpChartCard.querySelector(`.mp-series[data-series-idx="${idx}"]`);
-            const pill = mpChartCard.querySelector(`.mp-pill[data-series-idx="${idx}"]`);
+            const key = String(idx);
+            if (visible) hiddenSeriesSet.delete(key);
+            else hiddenSeriesSet.add(key);
+            const g = mpChartCard.querySelector(`.mp-series[data-series-idx="${key}"]`);
+            const pill = mpChartCard.querySelector(`.mp-pill[data-series-idx="${key}"]`);
             if (g) g.style.display = visible ? '' : 'none';
             if (pill) {
               pill.classList.toggle('is-off', !visible);
@@ -2895,21 +3574,45 @@
             }
           };
 
-          const bindPointHover = () => {
-            if (!readout) return;
-            mpChartCard.querySelectorAll('.mp-point').forEach((pt) => {
-              pt.addEventListener('mouseenter', () => {
-                const pName = pt.getAttribute('data-param') || '';
-                const pDate = pt.getAttribute('data-date') || '';
-                const pVal = pt.getAttribute('data-val') || '';
-                const pRef = pt.getAttribute('data-ref') || '';
-                const pSrc = pt.getAttribute('data-src') || '';
-                const refPart = pRef ? ` <span style="color:var(--muted);">(${esc(pRef)})</span>` : '';
-                const srcPart = pSrc ? ` · <span style="color:var(--muted);">Source: <code>${esc(pSrc)}</code></span>` : '';
-                readout.innerHTML = `<strong>${esc(pName)}</strong> · ${esc(pDate)}: <strong>${esc(pVal)}</strong>${refPart}${srcPart}`;
-              });
+          if (mpSvg && readout) {
+            mpSvg.addEventListener('mouseover', (e) => {
+              const pt = e.target && e.target.closest ? e.target.closest('.mp-point') : null;
+              if (!pt) return;
+              const pName = pt.getAttribute('data-param') || '';
+              const pDate = pt.getAttribute('data-date') || '';
+              const pVal = pt.getAttribute('data-val') || '';
+              const pRef = pt.getAttribute('data-ref') || '';
+              const pSrc = pt.getAttribute('data-src') || '';
+              const refPart = pRef ? ` <span style="color:var(--muted);">(${esc(pRef)})</span>` : '';
+              const srcPart = pSrc ? ` · <span style="color:var(--muted);">Source: <code>${esc(pSrc)}</code></span>` : '';
+              readout.innerHTML = `<strong>${esc(pName)}</strong> · ${esc(pDate)}: <strong>${esc(pVal)}</strong>${refPart}${srcPart}`;
             });
-          };
+          }
+
+          const mpController = attachChartInteractions({
+            cardEl: mpChartCard,
+            svgEl: mpSvg,
+            svgWrapEl: mpWrap,
+            fullMinMs: mpChartMeta.minMs,
+            fullMaxMs: mpChartMeta.maxMs,
+            canZoom: mpChartMeta.maxMs > mpChartMeta.minMs,
+            padL: mpChartMeta.padL,
+            padR: mpChartMeta.padR,
+            zoomInBtn: document.getElementById('mp-zoom-in'),
+            zoomOutBtn: document.getElementById('mp-zoom-out'),
+            panLeftBtn: document.getElementById('mp-pan-left'),
+            panRightBtn: document.getElementById('mp-pan-right'),
+            resetBtn: document.getElementById('mp-zoom-reset'),
+            zoomLabelEl: document.getElementById('mp-zoom-label'),
+            fullscreenBtn: document.getElementById('mp-fullscreen-btn'),
+            renderFn: (vMinMs, vMaxMs, dims) => {
+              const out = buildMultiParamSvg(currentMpMode, vMinMs, vMaxMs, dims, hiddenSeriesSet);
+              mpSvg.setAttribute('viewBox', `0 0 ${out.W} ${out.H}`);
+              mpSvg.style.maxWidth = dims ? 'none' : `${out.W}px`;
+              mpSvg.innerHTML = out.inner;
+              return out;
+            },
+          });
 
           mpChartCard.querySelectorAll('.mp-pill').forEach((pill) => {
             pill.addEventListener('click', () => {
@@ -2921,24 +3624,16 @@
 
           mpChartCard.querySelectorAll('.mp-mode-btn').forEach((btn) => {
             btn.addEventListener('click', () => {
-              const mode = btn.getAttribute('data-mp-mode') || 'ref';
+              currentMpMode = btn.getAttribute('data-mp-mode') || 'ref';
               mpChartCard.querySelectorAll('.mp-mode-btn').forEach((b) => {
                 b.classList.toggle('is-active', b === btn);
               });
-              if (mpSvg) {
-                mpSvg.innerHTML = buildMultiParamSvg(mode);
-                // Re-apply current pill visibility states
-                mpChartCard.querySelectorAll('.mp-pill').forEach((pill) => {
-                  const idx = pill.getAttribute('data-series-idx');
-                  const isOn = pill.getAttribute('aria-pressed') !== 'false';
-                  const g = mpChartCard.querySelector(`.mp-series[data-series-idx="${idx}"]`);
-                  if (g) g.style.display = isOn ? '' : 'none';
-                });
-                bindPointHover();
+              if (mpController) {
+                mpController.redraw();
               }
               if (mpSubtitle) {
                 mpSubtitle.textContent =
-                  mode === 'ref'
+                  currentMpMode === 'ref'
                     ? 'Reference range scale: 0% = lower normal limit, 100% = upper normal limit (green band). Outliers beyond −50%..+150% appear as hollow rings at the edge; parameters without reference ranges fall back to own min–max.'
                     : 'Relative trend scale: 0% = parameter min, 100% = parameter max (maximizes trend shape comparison alongside ALSFRS-R). Click pills to toggle lines; hover points for exact values.';
               }
@@ -2962,8 +3657,6 @@
               });
             });
           }
-
-          bindPointHover();
         }
       }
 

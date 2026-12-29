@@ -18,19 +18,21 @@ Serves the lightweight, zero-dependency localhost web interface and JSON HTTP AP
   - `GET /api/drive/config` — Retrieve non-secret Google Picker configuration (`api_key`, `client_id`, `app_id`, `scope`, `default_folder`).
   - `POST /api/ask` — JSON `{question, include_central, include_web?, local_context?, use_ai?, gemini_api_key?, gemini_model?, conversation_history?}` for interactive ALS dialogue.
   - `POST /api/drive/list` — JSON `{drive_folder, drive_access_token?, include_subfolders}` for read-only Drive folder preview.
-  - `POST /api/analyze` — JSON `{files, folder_path, drive_folder, drive_access_token?, include_subfolders, google_links, pasted_notes, save_local_report, use_ai?, gemini_api_key?, gemini_model?}` (25 MB max request cap).
+  - `POST /api/analyze` — Synchronous analysis endpoint: JSON `{files, folder_path, drive_folder, drive_access_token?, include_subfolders, force_reanalyze?, google_links, pasted_notes, save_local_report, use_ai?, gemini_api_key?, gemini_model?}` (100 MB max request cap).
+  - `POST /api/analyze/start` — Asynchronous background analysis starter returning `HTTP 202` with `{job_id, status, percent, message}` immediately (prevents browser timeouts on long Drive/OCR/AI runs).
+  - `GET /api/analyze/status/<job_id>` — Poll live background job progress (`percent`, `phase`, `message`, `current_document`, `elapsed_seconds`) and retrieve the completed `result` payload.
 
 ## Outputs
-- **HTML UI (`app/static/index.html`):** Self-contained, responsive two-tab web application:
-  - Tab 1 (`Interactive ALS Dialogue`): Prompt composer, central-forwarding toggle, example prompt chips, and live Q&A cards with source citations, caveats, and sanitized query trace.
-  - Tab 2 (`Investigate Private Files / Folder`): Subfolder recursion toggle, local file/folder picker (with client-side pre-filtering), read-only Google Drive folder picker & preview, local folder path input, Google links/notes inputs, optional local JSON save toggle, and 4-section investigation output (probable causes, care-team suggestions, included/skipped file tables + sources, and caveats).
+- **HTML UI (`app/static/index.html`):** Self-contained, responsive two-tab web application with sticky folder-style tabs and per-tab scroll position memory:
+  - Tab 1 (`Investigate Private Files / Folder`): Subfolder recursion & force re-analyze toggles, local file/folder picker (with client-side pre-filtering), read-only Google Drive folder picker & preview, local folder path input, Google links/notes inputs, optional local JSON save toggle, live async progress bar with current-document indicator, **`📋 Copy results to clipboard`** button (exports the complete investigation report as structured, AI-ready Markdown so the user can paste it into any AI of their choice, with Clipboard API + `<textarea>` fallback), unified ALSFRS-R trajectory & interactive multi-parameter comparison chart (`Reference range 0–100%` ↔ `Relative trend min–max` switch, correlation-sorted line toggles, source path tooltips, full-screen toggle, and interactive X-axis zoom/pan via toolbar, scroll wheel, drag, and double-click reset), Spearman ρ trend correlations, ongoing background treatments, probable causes, practical pointers, optional Gemini AI synthesis, included/skipped file tables + sources, and caveats.
+  - Tab 2 (`Interactive ALS Dialogue`): Prompt composer, central-forwarding toggle, live web toggle, example prompt chips, and live Q&A cards with grounded answers, relevant source citations, caveats, and sanitized query trace.
 - **JSON API responses:** Always returns `application/json` with `Cache-Control: no-store` for all `/api/*` paths, including structured JSON error responses (`400`, `403`, `404`, `413`, `500`).
 
 ## Responsibilities / Tasks
 1. Boot `ThreadingHTTPServer` bound to `127.0.0.1:8080` (`server.py`) with `PERSONAL_ROOT` added to `sys.path`.
 2. Route dialogue requests to `dialogue.CentralKnowledgeClient` and private data / Drive requests to `private_data.PersonalDocumentAnalyzer` and `private_data.GoogleDriveReadOnlyClient`.
-3. Enforce request size caps (25 MB), JSON validation, and consistent JSON error handling on all `/api/*` routes.
-4. Render all API output safely in `static/index.html` using HTML escaping (`esc()`) and surface connection status and stale-server checks automatically via `/api/health`.
+3. Enforce request size caps (100 MB), JSON validation, and consistent JSON error handling on all `/api/*` routes.
+4. Render all API output safely in `static/index.html` using HTML escaping (`esc()`), provide 1-click **Copy results to clipboard** Markdown export on Tab 1 for external AI use, and surface connection status and stale-server checks automatically via `/api/health`.
 
 ## Interfaces / Dependencies
 - **Files:** `personal_agent/app/server.py`, `personal_agent/app/static/index.html`, `personal_agent/app/__init__.py`.
@@ -38,7 +40,7 @@ Serves the lightweight, zero-dependency localhost web interface and JSON HTTP AP
   - `personal_agent/dialogue/knowledge_client.py` (`CentralKnowledgeClient`, `DEFAULT_CENTRAL_OUTPUT_DIR`).
   - `personal_agent/private_data/document_analyzer.py` (`PersonalDocumentAnalyzer`, `SUPPORTED_EXTENSIONS`).
   - `personal_agent/private_data/drive_client.py` (`GoogleDriveReadOnlyClient`, `load_drive_config`, `READONLY_SCOPE`, exceptions).
-- **Launcher:** `personal_agent/run_personal_agent.bat` (or `python personal_agent/app/server.py`).
+- **Launchers:** `personal_agent/run_personal_agent.bat` (Windows), `personal_agent/run_personal_agent.sh` (Linux/macOS), or `python personal_agent/app/server.py`.
 - **Dependencies:** Python standard library only (`http.server`, `json`, `argparse`, `urllib.parse`, `pathlib`); optional browser-loaded Google Picker scripts only when the user clicks **Pick Drive Folder**.
 
 ## Guardrails / Privacy Rules
