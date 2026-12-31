@@ -1,15 +1,15 @@
 {
   "schema_version": "1.0",
   "agent_name": "practical_suggestions",
-  "generated_at": "2026-12-28 13:42:53 UTC",
+  "generated_at": "2026-12-31 10:45:05 UTC",
   "instructions_file": "/home/runner/work/ALS-Agent-Team/ALS-Agent-Team/central/agents/practical_suggestions/instructions.md",
   "source_files": {
     "causes_json": "/home/runner/work/ALS-Agent-Team/ALS-Agent-Team/central/output/als_causes.json",
     "reversals_json": "/home/runner/work/ALS-Agent-Team/ALS-Agent-Team/central/output/als_reversals.json",
     "treatments_json": "/home/runner/work/ALS-Agent-Team/ALS-Agent-Team/central/output/promising_treatments.json",
     "correlations_json": "/home/runner/work/ALS-Agent-Team/ALS-Agent-Team/central/output/correlation_analysis.json",
-    "healingals_total_individuals": "65",
-    "healingals_documented_approaches": "41"
+    "healingals_total_individuals": "70",
+    "healingals_documented_approaches": "37"
   },
   "prioritization_method": "Ranked primarily by how frequently each area appears in documented HealingALS reversal stories, and secondarily by supporting scientific/clinical evidence from ALS Causes, Dr. Bedlack's ST.A.R./R.O.A.R. programs, and Correlation Analysis.",
   "data_policy": "Strictly source-driven: all counts, examples, and links originate from als_causes.json, als_reversals.json, promising_treatments.json, and correlation_analysis.json.",
@@ -25,12 +25,12 @@
         "Pay attention to sleep quality and gentle, fatigue-respecting movement or stretching.",
         "Read how individuals on HealingALS combined emotional and lifestyle shifts alongside other changes."
       ],
-      "why_it_ranks_here": "Mentioned in 30 of 41 HealingALS profiles with documented approaches (the most frequent patient-reported theme), alongside research linking chronic inflammation and stress pathways.",
+      "why_it_ranks_here": "Mentioned in 30 of 37 HealingALS profiles with documented approaches (the most frequent patient-reported theme), alongside research linking chronic inflammation and stress pathways.",
       "evidence_label": "Very common in recovery stories · Low risk · No clinical trials yet",
       "evidence_tier": "patient_reported",
       "caution_note": "Gentle stress reduction and good sleep are generally safe and helpful for quality of life, but have not been proven in clinical trials to slow or reverse ALS on their own.",
       "healingals_mention_count": 30,
-      "healingals_documented_total": 41,
+      "healingals_documented_total": 37,
       "priority_score": 90.0,
       "related_pages": [
         {
@@ -66,13 +66,13 @@
         "Learn about treatable conditions that can sometimes mimic ALS symptoms (such as certain infections or immune conditions).",
         "Browse currently registered ClinicalTrials.gov studies linked to reversal research and promising treatments."
       ],
-      "why_it_ranks_here": "Highest-ranked scientific correlation (#1 IGFBP7 / genetic resistance + active R.O.A.R. trials) combined with 24 HealingALS profiles mentioning infections or integrative medical workups.",
+      "why_it_ranks_here": "Highest-ranked scientific correlation (#1 IGFBP7 / genetic resistance + active R.O.A.R. trials) combined with 25 HealingALS profiles mentioning infections or integrative medical workups.",
       "evidence_label": "Strongest scientific backing · Active clinical trials",
       "evidence_tier": "clinical_research",
       "caution_note": "Genetic findings like IGFBP7 come from small reversal cohorts (n=22) and pilot trials like ROAR-HMB are still early-stage—not yet proven therapies.",
-      "healingals_mention_count": 24,
-      "healingals_documented_total": 41,
-      "priority_score": 91.2,
+      "healingals_mention_count": 25,
+      "healingals_documented_total": 37,
+      "priority_score": 93.2,
       "related_pages": [
         {
           "label": "Promising Treatments & Trials",
@@ -94,8 +94,8 @@
           "origin_agent": "als_reversals"
         },
         {
-          "title": "HealingALS story: Carol Jensen",
-          "url": "https://healingals.org/alsreversals/carol-jensen-2/",
+          "title": "HealingALS story: Butch Machlan",
+          "url": "https://healingals.org/alsreversals/butch-machlan/",
           "origin_agent": "als_reversals"
         },
         {
@@ -126,12 +126,12 @@
         "Note that some heavily publicized supplements (such as Lunasin) showed no benefit in clinical testing.",
         "Check independent safety and interaction summaries (such as ALSUntangled reviews) to avoid unnecessary cost or side effects."
       ],
-      "why_it_ranks_here": "Reported by 21 of 41 documented HealingALS individuals and supported by Dr. Bedlack's ST.A.R.-1 supplement cohort and R.O.A.R. pilot studies (including Theracurmin).",
+      "why_it_ranks_here": "Reported by 21 of 37 documented HealingALS individuals and supported by Dr. Bedlack's ST.A.R.-1 supplement cohort and R.O.A.R. pilot studies (including Theracurmin).",
       "evidence_label": "Frequent in stories + Pilot research · Efficacy not yet proven",
       "evidence_tier": "mixed_signals",
       "caution_note": "Supplements can interact with medications or cause side effects, and taking many at once makes it impossible to know what helps. None are clinically proven ALS cures.",
       "healingals_mention_count": 21,
-      "healingals_documented_total": 41,
+      "healingals_documented_total": 37,
       "priority_score": 78.5,
       "related_pages": [
         {
@@ -186,13 +186,13 @@
         "Avoid extreme restrictive diets that cause unintended weight loss—maintaining body weight and energy is widely considered important in ALS.",
         "Review the nutrition patterns described across HealingALS profiles and see how they connect to oxidative-stress research."
       ],
-      "why_it_ranks_here": "Highlighted by 19 of 41 documented HealingALS individuals, aligning with oxidative stress & mitochondrial findings in ALS Causes and ST.A.R.-1 cohort observations.",
+      "why_it_ranks_here": "Highlighted by 18 of 37 documented HealingALS individuals, aligning with oxidative stress & mitochondrial findings in ALS Causes and ST.A.R.-1 cohort observations.",
       "evidence_label": "Frequent in stories + Biological rationale · Observational",
       "evidence_tier": "mixed_signals",
       "caution_note": "No single diet is proven to reverse ALS. Be cautious with overly restrictive diets if weight loss or swallowing difficulties are a concern.",
-      "healingals_mention_count": 19,
-      "healingals_documented_total": 41,
-      "priority_score": 72.5,
+      "healingals_mention_count": 18,
+      "healingals_documented_total": 37,
+      "priority_score": 70.1,
       "related_pages": [
         {
           "label": "ALS Reversals Table",
@@ -246,13 +246,13 @@
         "Read about environmental exposure research (StARLiTE) and why researchers study gene-environment interactions.",
         "Approach aggressive 'detox' or dental amalgam removal procedures with extra caution and thorough research first."
       ],
-      "why_it_ranks_here": "Cited by 15 of 41 documented HealingALS individuals (detoxification and/or dental amalgam removal), converging with Environmental Risk Factors in ALS Causes and the StARLiTE study.",
+      "why_it_ranks_here": "Cited by 16 of 37 documented HealingALS individuals (detoxification and/or dental amalgam removal), converging with Environmental Risk Factors in ALS Causes and the StARLiTE study.",
       "evidence_label": "Convergent across all 3 sources · Observational only",
       "evidence_tier": "mixed_signals",
       "caution_note": "Reducing everyday exposure to mold or chemicals is low-risk, but aggressive chelation or unguided amalgam removal can carry real health risks and lacks controlled clinical trial proof.",
-      "healingals_mention_count": 15,
-      "healingals_documented_total": 41,
-      "priority_score": 61.0,
+      "healingals_mention_count": 16,
+      "healingals_documented_total": 37,
+      "priority_score": 63.0,
       "related_pages": [
         {
           "label": "Probable Causes",
@@ -289,8 +289,8 @@
           "origin_agent": "als_causes"
         },
         {
-          "title": "Amyotrophic Lateral Sclerosis (ALS): What It Is & Symptoms",
-          "url": "https://my.clevelandclinic.org/health/diseases/16729-amyotrophic-lateral-sclerosis-als",
+          "title": "The amyotrophic lateral sclerosis exposome: recent advances and future directions",
+          "url": "https://pubmed.ncbi.nlm.nih.gov/37709948/",
           "origin_agent": "als_causes"
         }
       ]

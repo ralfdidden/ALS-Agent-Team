@@ -1,7 +1,7 @@
 {
   "schema_version": "1.0",
   "agent_name": "promising_treatments",
-  "generated_at": "2026-12-28 13:42:53 UTC",
+  "generated_at": "2026-12-31 10:45:05 UTC",
   "instructions_file": "/home/runner/work/ALS-Agent-Team/ALS-Agent-Team/central/agents/promising_treatments/instructions.md",
   "data_policy": "No fabricated data. All candidate treatments, cohorts, clinical trials, and associated factors are strictly based on live-fetched and verified public sources.",
   "topic": "Promising ALS Treatments, Supplements & Clinical Trials (Primary Source: Dr. Richard Bedlack / ST.A.R. / R.O.A.R. / ALSUntangled)",
@@ -211,14 +211,6 @@
           "domain": "clinicaltrials.gov",
           "year": null,
           "identifier": "NCT02709330"
-        },
-        {
-          "title": "ALS Reversals: What Are They and How Can We Make Them Happen ...",
-          "url": "https://www.als.org/blog/als-reversals-what-are-they-and-how-can-we-make-them-happen-more-often",
-          "source_type": "web",
-          "domain": "als.org",
-          "year": null,
-          "identifier": null
         }
       ]
     },
@@ -319,25 +311,11 @@
   ],
   "clinical_trials": [
     {
-      "nct_id": "NCT02709330",
-      "title": "ALS Reversals - Lunasin Regimen",
-      "status": "COMPLETED",
-      "summary": "This is a 12-month, widely inclusive, largely virtual, single-center, open-label pilot trial utilizing a historical control group. Participants will receive a Lunasin regimen and will be asked to register for an account of PatientsLikeMe website, where after the initial in-clinic visit, they will be asked to enter specific data.",
-      "url": "https://clinicaltrials.gov/study/NCT02709330"
-    },
-    {
       "nct_id": "NCT03464903",
       "title": "Study of ALS Reversals 2: Genetic Analyses",
       "status": "COMPLETED",
       "summary": "The purpose of this study is to try to understand why reversals of amyotrophic lateral sclerosis (ALS) and primary muscular atrophy (PMA) take place. The study will enroll patients with ALS or PMA reversals to give saliva samples in order to determine if the ALS or PMA reversal is because of certain changes in the genetic code.",
       "url": "https://clinicaltrials.gov/study/NCT03464903"
-    },
-    {
-      "nct_id": "NCT07589764",
-      "title": "Pilot Trial Utilizing β-hydroxy-β-methylbutyrate to Lower IGFBP7 Levels in People With ALS",
-      "status": "NOT_YET_RECRUITING",
-      "summary": "This is an open label trial of a supplement called HMB in patients with ALS. The researchers are evaluating its safety and tolerability, as well as its ability to lower insulin-like growth-factor binding protein 7 (IGFBP7) and Neurofilament light chain levels (NFL) and to slow ALS Functional Rating Scale, Revised (ALSFRS-R) progression.",
-      "url": "https://clinicaltrials.gov/study/NCT07589764"
     },
     {
       "nct_id": "NCT04499963",
@@ -347,6 +325,20 @@
       "url": "https://clinicaltrials.gov/study/NCT04499963"
     },
     {
+      "nct_id": "NCT07589764",
+      "title": "Pilot Trial Utilizing β-hydroxy-β-methylbutyrate to Lower IGFBP7 Levels in People With ALS",
+      "status": "NOT_YET_RECRUITING",
+      "summary": "This is an open label trial of a supplement called HMB in patients with ALS. The researchers are evaluating its safety and tolerability, as well as its ability to lower insulin-like growth-factor binding protein 7 (IGFBP7) and Neurofilament light chain levels (NFL) and to slow ALS Functional Rating Scale, Revised (ALSFRS-R) progression.",
+      "url": "https://clinicaltrials.gov/study/NCT07589764"
+    },
+    {
+      "nct_id": "NCT02709330",
+      "title": "ALS Reversals - Lunasin Regimen",
+      "status": "COMPLETED",
+      "summary": "This is a 12-month, widely inclusive, largely virtual, single-center, open-label pilot trial utilizing a historical control group. Participants will receive a Lunasin regimen and will be asked to register for an account of PatientsLikeMe website, where after the initial in-clinic visit, they will be asked to enter specific data.",
+      "url": "https://clinicaltrials.gov/study/NCT02709330"
+    },
+    {
       "nct_id": "NCT03706391",
       "title": "Study of ALS Reversals 4: LifeTime Exposures",
       "status": "COMPLETED",
@@ -354,12 +346,11 @@
       "url": "https://clinicaltrials.gov/study/NCT03706391"
     }
   ],
-  "total_sources_collected": 32,
+  "total_sources_collected": 21,
   "sources_by_type": {
     "official_site": 4,
     "pubmed": 12,
-    "clinical_trial": 5,
-    "web": 11
+    "clinical_trial": 5
   },
   "all_verified_sources": [
     {
@@ -491,28 +482,12 @@
       "identifier": "PMID:11332188"
     },
     {
-      "title": "NCT02709330: ALS Reversals - Lunasin Regimen",
-      "url": "https://clinicaltrials.gov/study/NCT02709330",
-      "source_type": "clinical_trial",
-      "domain": "clinicaltrials.gov",
-      "year": null,
-      "identifier": "NCT02709330"
-    },
-    {
       "title": "NCT03464903: Study of ALS Reversals 2: Genetic Analyses",
       "url": "https://clinicaltrials.gov/study/NCT03464903",
       "source_type": "clinical_trial",
       "domain": "clinicaltrials.gov",
       "year": null,
       "identifier": "NCT03464903"
-    },
-    {
-      "title": "NCT07589764: Pilot Trial Utilizing β-hydroxy-β-methylbutyrate to Lower IGFBP7 Levels in People With ALS",
-      "url": "https://clinicaltrials.gov/study/NCT07589764",
-      "source_type": "clinical_trial",
-      "domain": "clinicaltrials.gov",
-      "year": null,
-      "identifier": "NCT07589764"
     },
     {
       "title": "NCT04499963: Trial of Theracurmin for Patients With Amyotrophic Lateral Sclerosis (ALS)",
@@ -523,100 +498,28 @@
       "identifier": "NCT04499963"
     },
     {
+      "title": "NCT07589764: Pilot Trial Utilizing β-hydroxy-β-methylbutyrate to Lower IGFBP7 Levels in People With ALS",
+      "url": "https://clinicaltrials.gov/study/NCT07589764",
+      "source_type": "clinical_trial",
+      "domain": "clinicaltrials.gov",
+      "year": null,
+      "identifier": "NCT07589764"
+    },
+    {
+      "title": "NCT02709330: ALS Reversals - Lunasin Regimen",
+      "url": "https://clinicaltrials.gov/study/NCT02709330",
+      "source_type": "clinical_trial",
+      "domain": "clinicaltrials.gov",
+      "year": null,
+      "identifier": "NCT02709330"
+    },
+    {
       "title": "NCT03706391: Study of ALS Reversals 4: LifeTime Exposures",
       "url": "https://clinicaltrials.gov/study/NCT03706391",
       "source_type": "clinical_trial",
       "domain": "clinicaltrials.gov",
       "year": null,
       "identifier": "NCT03706391"
-    },
-    {
-      "title": "ALS Reversals - The 48 documented cases with Dr Richard ...ALS Trials Redesigned With Patient-Centric Approach",
-      "url": "https://www.youtube.com/watch?v=Lhs4T5NhdUc",
-      "source_type": "web",
-      "domain": "youtube.com",
-      "year": null,
-      "identifier": null
-    },
-    {
-      "title": "ALS Trials Redesigned With Patient-Centric Approach",
-      "url": "https://physicians.dukehealth.org/articles/als-trials-redesigned-patient-centric-approach",
-      "source_type": "web",
-      "domain": "physicians.dukehealth.org",
-      "year": null,
-      "identifier": null
-    },
-    {
-      "title": "ALS Reversals",
-      "url": "https://www.beat-als.org/",
-      "source_type": "web",
-      "domain": "beat-als.org",
-      "year": null,
-      "identifier": null
-    },
-    {
-      "title": "ALS Reversals - The LVH ALS Foundation",
-      "url": "https://lvhalsfoundation.org/als-reversals/",
-      "source_type": "web",
-      "domain": "lvhalsfoundation.org",
-      "year": null,
-      "identifier": null
-    },
-    {
-      "title": "ALS Untangled®",
-      "url": "https://www.alsuntangled.com/",
-      "source_type": "web",
-      "domain": "alsuntangled.com",
-      "year": null,
-      "identifier": null
-    },
-    {
-      "title": "Hyperbaric Oxygen - ALS Untangled®",
-      "url": "https://www.alsuntangled.com/review/hyperbaric-oxygen/",
-      "source_type": "web",
-      "domain": "alsuntangled.com",
-      "year": null,
-      "identifier": null
-    },
-    {
-      "title": "ALS Reversals: What Are They and How Can We Make Them Happen ...",
-      "url": "https://www.als.org/blog/als-reversals-what-are-they-and-how-can-we-make-them-happen-more-often",
-      "source_type": "web",
-      "domain": "als.org",
-      "year": null,
-      "identifier": null
-    },
-    {
-      "title": "ALS Reversals - Healing ALS",
-      "url": "https://healingals.org/als-reversals/",
-      "source_type": "web",
-      "domain": "healingals.org",
-      "year": null,
-      "identifier": null
-    },
-    {
-      "title": "Duke ALS Clinic",
-      "url": "https://alsclinic.duke.edu/",
-      "source_type": "web",
-      "domain": "alsclinic.duke.edu",
-      "year": null,
-      "identifier": null
-    },
-    {
-      "title": "Our Team - Duke ALS Clinic",
-      "url": "https://alsclinic.duke.edu/our-team/",
-      "source_type": "web",
-      "domain": "alsclinic.duke.edu",
-      "year": null,
-      "identifier": null
-    },
-    {
-      "title": "Promising Alternative and Off-Label Treatments for ALS",
-      "url": "https://www.iamals.org/als-calendar/promising-alternative-and-off-label-treatments-for-als/",
-      "source_type": "web",
-      "domain": "iamals.org",
-      "year": null,
-      "identifier": null
     }
   ],
   "steps": [
@@ -633,7 +536,7 @@
       "tool": "OfficialSiteTool",
       "detail": "4/4 pages fetched (counter=66)",
       "items_found": 4,
-      "duration_seconds": 0.47,
+      "duration_seconds": 3.04,
       "status": "ok"
     },
     {
@@ -641,7 +544,7 @@
       "tool": "PubMedTool",
       "detail": "Bedlack[Author] AND (\"ALS reversal\"[Title/Abstract] OR \"ALS reversals\"[Title/Abs...",
       "items_found": 9,
-      "duration_seconds": 0.39,
+      "duration_seconds": 0.42,
       "status": "ok"
     },
     {
@@ -649,7 +552,7 @@
       "tool": "PubMedTool",
       "detail": "PubMed query failed (HTTPStatusError)",
       "items_found": 0,
-      "duration_seconds": 0.24,
+      "duration_seconds": 0.27,
       "status": "warning"
     },
     {
@@ -657,7 +560,7 @@
       "tool": "PubMedTool",
       "detail": "\"ALS reversals\"[Title/Abstract] OR \"ALS reversal phenotype\"[Title/Abstract] OR (...",
       "items_found": 3,
-      "duration_seconds": 0.38,
+      "duration_seconds": 0.42,
       "status": "ok"
     },
     {
@@ -665,7 +568,7 @@
       "tool": "ClinicalTrialsTool",
       "detail": "4 ALS trials found (Bedlack AND (reversal OR ROAR OR Lunasin OR Therac)",
       "items_found": 4,
-      "duration_seconds": 0.22,
+      "duration_seconds": 0.17,
       "status": "ok"
     },
     {
@@ -673,45 +576,37 @@
       "tool": "ClinicalTrialsTool",
       "detail": "5 ALS trials found (\"ALS reversal\" OR \"ALS reversals\")",
       "items_found": 1,
-      "duration_seconds": 0.13,
+      "duration_seconds": 0.16,
       "status": "ok"
     },
     {
       "step": "5. Web Search",
       "tool": "WebSearchTool",
-      "detail": "alsreversals.com Bedlack ROAR trials",
-      "items_found": 4,
-      "duration_seconds": 3.92,
-      "status": "ok"
+      "detail": "alsreversals.com Bedlack ROAR trials -> no results (DDGSException)",
+      "items_found": 0,
+      "duration_seconds": 3.31,
+      "status": "warning"
     },
     {
       "step": "5. Web Search",
       "tool": "WebSearchTool",
-      "detail": "ALSUntangled \"ALS reversal\" promising treatments",
-      "items_found": 5,
-      "duration_seconds": 3.68,
-      "status": "ok"
+      "detail": "ALSUntangled \"ALS reversal\" promising treatments -> no results (DDGSException)",
+      "items_found": 0,
+      "duration_seconds": 3.16,
+      "status": "warning"
     },
     {
       "step": "5. Web Search",
       "tool": "WebSearchTool",
-      "detail": "Bedlack ST.A.R. R.O.A.R. ALS promising supplements medications",
-      "items_found": 2,
-      "duration_seconds": 1.96,
-      "status": "ok"
-    },
-    {
-      "step": "5b. Page Extraction",
-      "tool": "PageFetcherTool",
-      "detail": "2/3 web pages fetched (alsuntangled.com, alsuntangled.com)",
-      "items_found": 2,
-      "duration_seconds": 0.94,
-      "status": "ok"
+      "detail": "Bedlack ST.A.R. R.O.A.R. ALS promising supplements medications -> no results (DDGSException)",
+      "items_found": 0,
+      "duration_seconds": 3.1,
+      "status": "warning"
     },
     {
       "step": "6. Synthesis",
       "tool": "ReversalsExtractor",
-      "detail": "32 live sources -> 8 case/cohort entries",
+      "detail": "21 live sources -> 8 case/cohort entries",
       "items_found": 8,
       "duration_seconds": 0.01,
       "status": "ok"
