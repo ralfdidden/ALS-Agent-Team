@@ -46,6 +46,8 @@ APPROACH_THEME_KEYWORDS: dict[str, tuple[str, ...]] = {
         "alkaline",
         "sugar",
         "paleo",
+        "coconut oil",
+        "terry wahls",
     ),
     "Detoxification": (
         "detox",
@@ -114,6 +116,9 @@ APPROACH_THEME_KEYWORDS: dict[str, tuple[str, ...]] = {
         "mind-body",
         "joy",
         "love",
+        "affirmation",
+        "healing code",
+        "falun dafa",
     ),
     "Dental / Amalgam Removal": (
         "amalgam",
@@ -162,6 +167,7 @@ APPROACH_THEME_KEYWORDS: dict[str, tuple[str, ...]] = {
         "homeopath",
         "stem cell",
         "ozone",
+        "ewot",
         "hyperbaric",
         "hbot",
         "iv ",
@@ -350,6 +356,9 @@ def parse_healingals_individual(raw_item: dict) -> ReversalIndividual:
     diagnosis_info = _extract_diagnosis_info(raw_item.get("meta_box"), paragraphs)
     bedlack_case = _extract_bedlack_case_number(full_text)
     approach_summary, approach_known, themes = _summarize_approach_from_text(full_text)
+    if approach_known and not themes:
+        approach_summary = UNKNOWN_APPROACH_LABEL
+        approach_known = False
 
     return ReversalIndividual(
         id=slug,
@@ -365,6 +374,147 @@ def parse_healingals_individual(raw_item: dict) -> ReversalIndividual:
         source_url=link,
         additional_sources=[],
     )
+
+
+def parse_alswinners_individual(raw_item: dict) -> ReversalIndividual:
+    """Convert a parsed alswinners.com entry into a ReversalIndividual."""
+    name = _clean_text(str(raw_item.get("name") or ""))
+    slug = "alswinners-" + re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-")
+    url = str(raw_item.get("url") or "https://www.alswinners.com/others-success.html")
+    category = str(raw_item.get("category") or "ALS Winners — Documented Recovery")
+    full_text = str(raw_item.get("text") or "").strip()
+    paragraphs = [ln.strip() for ln in full_text.splitlines() if ln.strip()]
+
+    diagnosis_info = _extract_diagnosis_info(None, paragraphs)
+    if diagnosis_info == "Not specified" and full_text:
+        m_alt = re.search(
+            r"(Diagnos(?:ed|es)\s+(?:with\s+)?(?:ALS\s+)?(?:in|on|about)?\s*[^.!;\n]{3,50}|"
+            r"(?:battling|survived|had)\s+ALS\s+(?:since|for)\s+[^.!;\n]{3,40}|"
+            r"(?:FALS|familial ALS)\s+started\s+in\s+[^.!;\n]{3,35})",
+            full_text,
+            flags=re.IGNORECASE,
+        )
+        if m_alt:
+            diagnosis_info = _clean_text(m_alt.group(1)).strip(" ,;-–:")
+
+    bedlack_case = _extract_bedlack_case_number(full_text)
+    approach_summary, approach_known, themes = _summarize_approach_from_text(full_text)
+    if approach_known and not themes:
+        approach_summary = UNKNOWN_APPROACH_LABEL
+        approach_known = False
+
+    return ReversalIndividual(
+        id=slug,
+        name=name,
+        category=category,
+        categories=[category],
+        diagnosis_info=diagnosis_info,
+        recovery_approach=approach_summary,
+        approach_known=approach_known,
+        approach_themes=themes,
+        bedlack_case_number=bedlack_case,
+        source_origin="ALS Winners" if approach_known else "Not found",
+        source_url=url,
+        additional_sources=[],
+    )
+
+
+_FIRST_NAME_EQUIVALENTS: dict[str, str] = {
+    "steve": "steven",
+    "stephen": "steven",
+    "bill": "william",
+    "bob": "robert",
+    "jim": "james",
+    "mike": "michael",
+    "dave": "david",
+}
+_NAME_TITLE_STOPWORDS = frozenset({"dr", "mr", "mrs", "ms", "rev", "jr", "sr", "phd", "nd", "md"})
+
+
+def _normalize_person_name_tokens(name: str) -> list[str]:
+    cleaned = re.sub(r"\([^)]*\)", " ", name or "")
+    raw_tokens = re.findall(r"[A-Za-z]+", cleaned.lower())
+    tokens = [t for t in raw_tokens if t not in _NAME_TITLE_STOPWORDS]
+    if tokens:
+        tokens[0] = _FIRST_NAME_EQUIVALENTS.get(tokens[0], tokens[0])
+    return tokens
+
+
+def merge_alswinners_individuals(
+    existing: list[ReversalIndividual],
+    alswinners_items: list[ReversalIndividual],
+) -> tuple[list[ReversalIndividual], int, int]:
+    """Deduplicate and merge alswinners.com individuals into the HealingALS directory list.
+
+    Returns `(merged_individuals, matched_existing_count, added_new_count)`.
+    """
+    merged = list(existing)
+    existing_tokens: list[list[str]] = [_normalize_person_name_tokens(p.name) for p in merged]
+    matched_count = 0
+    added_count = 0
+
+    for aw in alswinners_items:
+        aw_toks = _normalize_person_name_tokens(aw.name)
+        if not aw_toks:
+            continue
+
+        match_idx: int | None = None
+        # 1. Exact token match or first+last match
+        for idx, ex_toks in enumerate(existing_tokens):
+            if not ex_toks:
+                continue
+            if aw_toks == ex_toks:
+                match_idx = idx
+                break
+            if len(aw_toks) >= 2 and len(ex_toks) >= 2 and aw_toks[0] == ex_toks[0] and aw_toks[-1] == ex_toks[-1]:
+                match_idx = idx
+                break
+
+        # 2. Single-token surname match (e.g. "Dr. Wang" -> unique "Zhiyuan Wang")
+        if match_idx is None and len(aw_toks) == 1:
+            surname_hits = [idx for idx, ex_toks in enumerate(existing_tokens) if ex_toks and ex_toks[-1] == aw_toks[0]]
+            if len(surname_hits) == 1:
+                match_idx = surname_hits[0]
+
+        if match_idx is not None:
+            matched_count += 1
+            cur = merged[match_idx]
+            aw_ref = SourceReference(
+                title=f"ALS Winners — {aw.name}",
+                url=aw.source_url,
+                source_type="alswinners_directory",
+                domain="alswinners.com",
+            )
+            new_additional = list(cur.additional_sources)
+            if not any(s.url == aw_ref.url for s in new_additional):
+                new_additional.append(aw_ref)
+
+            updates: dict = {"additional_sources": new_additional}
+            if cur.diagnosis_info == "Not specified" and aw.diagnosis_info != "Not specified":
+                updates["diagnosis_info"] = aw.diagnosis_info
+            if not cur.bedlack_case_number and aw.bedlack_case_number:
+                updates["bedlack_case_number"] = aw.bedlack_case_number
+
+            if not cur.approach_known and aw.approach_known:
+                updates["recovery_approach"] = aw.recovery_approach
+                updates["approach_known"] = True
+                updates["approach_themes"] = list(aw.approach_themes)
+                updates["source_origin"] = "ALS Winners"
+            elif cur.approach_known and aw.approach_known:
+                combined_themes = list(cur.approach_themes)
+                for th in aw.approach_themes:
+                    if th not in combined_themes:
+                        combined_themes.append(th)
+                updates["approach_themes"] = combined_themes
+                updates["source_origin"] = "HealingALS + ALS Winners"
+
+            merged[match_idx] = cur.model_copy(update=updates)
+        else:
+            added_count += 1
+            merged.append(aw)
+            existing_tokens.append(aw_toks)
+
+    return merged, matched_count, added_count
 
 
 def enrich_from_web_hits(

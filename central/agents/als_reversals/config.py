@@ -17,6 +17,8 @@ class ReversalsAgentConfig:
     raw_text: str
     primary_page_url: str
     primary_api_url: str
+    alswinners_url: str
+    alswinners_others_url: str
     bedlack_url: str
     preferred_domains: tuple[str, ...]
     max_web_lookups: int
@@ -64,6 +66,7 @@ def load_instructions(path: Path = DEFAULT_INSTRUCTIONS_PATH) -> ReversalsAgentC
 
     raw_text = path.read_text(encoding="utf-8")
     primary_kv = _extract_key_values(raw_text, "Primary Directory Source")
+    secondary_kv = _extract_key_values(raw_text, "Secondary Directory Source")
     supp_kv = _extract_key_values(raw_text, "Supplementary Registry Source")
     web_kv = _extract_key_values(raw_text, "Web Search Settings")
 
@@ -76,6 +79,10 @@ def load_instructions(path: Path = DEFAULT_INSTRUCTIONS_PATH) -> ReversalsAgentC
         primary_page_url=primary_kv.get("page_url", "https://healingals.org/als-reversals/"),
         primary_api_url=primary_kv.get(
             "api_url", "https://healingals.org/wp-json/wp/v2/alsreversals"
+        ),
+        alswinners_url=secondary_kv.get("alswinners_url", "https://www.alswinners.com/"),
+        alswinners_others_url=secondary_kv.get(
+            "alswinners_others_url", "https://www.alswinners.com/others-success.html"
         ),
         bedlack_url=supp_kv.get("bedlack_url", "https://alsreversals.com/"),
         preferred_domains=_extract_bullets(raw_text, "Preferred Sources"),

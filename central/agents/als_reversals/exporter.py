@@ -39,6 +39,8 @@ def format_markdown_report(report: ALSReversalsReport) -> str:
         f"- **Agent:** `{report.agent_name}`",
         f"- **Generated at:** {report.generated_at}",
         f"- **Primary directory:** [{report.primary_source_url}]({report.primary_source_url})",
+        f"- **Additional directory (ALS Winners):** "
+        + ", ".join(f"[{u}]({u})" for u in (report.secondary_source_urls or ["https://www.alswinners.com/"])),
         f"- **Total individuals cataloged:** **{stats.total_individuals}** "
         f"({stats.approach_known_count} with documented approach, {stats.approach_unknown_count} unknown / not found)",
         f"- **Supplementary Dr. Richard Bedlack registry:** {bedlack_count_txt} "
@@ -76,7 +78,8 @@ def format_markdown_report(report: ALSReversalsReport) -> str:
         extra = ""
         if person.bedlack_case_number:
             extra = f" ({person.bedlack_case_number})"
-        src_links = f"[HealingALS]({person.source_url})"
+        src_label = "ALS Winners" if "alswinners.com" in (person.source_url or "").lower() else "HealingALS"
+        src_links = f"[{src_label}]({person.source_url})"
         if person.additional_sources:
             extra_links = ", ".join(
                 f"[{_md_cell(s.domain or 'Web')}]({s.url})" for s in person.additional_sources[:2]

@@ -56,7 +56,7 @@ _KV_LAB_ROW_RE = re.compile(
     re.I,
 )
 _NON_LAB_KEY_RE = re.compile(
-    r"\b(?:tel|fax|phone|zip|post|page|pagina|report|requisition|account|client|patient|sample|date|time|age|dob|birth|address|suite|drive|park|street|no\.?|id|code|ref|print|total\s+pages|phlebotomist|accession|specimen|order|provider|physician|doctor|clinic|npi|clia|normal\s+range|reference\s+range)\b",
+    r"\b(?:tel|fax|phone|zip|post|page|pagina|report|requisition|account|client|patient|sample|date|time|age|dob|birth|address|suite|drive|park|street|no\.?|id|code|ref|print|total\s+pages|phlebotomist|accession|specimen|order|provider|physician|doctor|clinic|npi|clia\s*(?:id|no\.?|number|#|:)|normal\s+range|reference\s+range|(?:stadium|stage|grade|klasse|kategorie|category)\s+[0-9ivx]+)\b|^\s*clia\s*$",
     re.I,
 )
 _PROSE_KEY_RE = re.compile(
@@ -64,7 +64,7 @@ _PROSE_KEY_RE = re.compile(
     r"associatedwith|maybeassociated|\b(?:in|with|of|to|by|for|from|and|or|the)\s*$)",
     re.I,
 )
-_SMASHED_OCR_WORD_RE = re.compile(r"[A-Za-z]{26,}")
+_SMASHED_OCR_WORD_RE = re.compile(r"[A-Za-z]{36,}")
 _STRICT_ISO_DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 _NORMAL_RANGE_LINE_RE = re.compile(
     r"^\s*(?:normal|reference)\s+range\s*:\s*(?P<ref>.+)$",
@@ -237,10 +237,10 @@ def _extract_pivoted_matrix_measurements(doc_text: str) -> list[dict[str, Any]]:
 
 
 _LAB_UNIT_TOKEN = (
-    r"(?:Zellen/nl|zellen/nl|/nl|/pl|µg/L|ug/L|mcg/L|µg/g|ug/g|mcg/g|µg/dL|ug/dL|"
+    r"(?:Zellen/nl|zellen/nl|/nl|/pl|mL/min/1[.,]73\s*m(?:2|²)|mL/min|µg/L|ug/L|mcg/L|µg/g|ug/g|mcg/g|µg/dL|ug/dL|"
     r"ng/mL|ng/L|ng/g|mg/L|mg/l|mg/dL|mg/dl|mg/kg|mmol/L|mmol/l|µmol/L|umol/L|umol/l|µmol/l|"
     r"nmol/L|nmol/l|pmol/L|pmol/l|pg/mL|pg/mg\*?|g/L|g/l|g/dL|g/dl(?:\s+Ery\.?)?|"
-    r"fL|fl|pg|U/L|U/l|U/mL|IU/L|mEq/L|ppb|ppm|%|μM|uM|µM|kPa|mmHg|Bq/m3|Bq/m³)"
+    r"fL|fl|pg|U/L|U/l|U/mL|IU/L|mEq/L|ppb|ppm|%|μM|uM|µM|kPa|mmHg|Bq/m3|Bq/m³|Index|Ratio)"
 )
 _VAL_UNIT_LINE_RE = re.compile(
     r"^\s*(?P<val>(?:<=|>=|<|>|≤|≥)?\s*-?\d+(?:[.,]\d+)?)\s*(?:[VHL\+\-]\s+)?(?P<unit>"
@@ -293,11 +293,11 @@ def _extract_general_lab_pdf_measurements(doc_text: str, default_date: str) -> l
         ref_high: float | None = None,
     ) -> None:
         p_clean = re.sub(r"\s+", " ", param).strip(" :|-")
-        if not p_clean or len(p_clean) < 2 or len(p_clean) > 60:
+        if not p_clean or len(p_clean) < 2 or len(p_clean) > 65:
             return
         if _NON_LAB_KEY_RE.search(p_clean):
             return
-        if len(p_clean.split()) >= 6 or _PROSE_KEY_RE.search(p_clean) or _SMASHED_OCR_WORD_RE.search(p_clean):
+        if len(p_clean.split()) >= 8 or _PROSE_KEY_RE.search(p_clean) or _SMASHED_OCR_WORD_RE.search(p_clean):
             return
         if not any(ch.isalpha() for ch in p_clean):
             return
@@ -382,8 +382,21 @@ def _extract_general_lab_pdf_measurements(doc_text: str, default_date: str) -> l
         m_vu = _VAL_UNIT_LINE_RE.match(ln)
         if m_vu and i >= 1:
             prev_ln = lines[i - 1]
+            # Handle wrapped two-line parameter names where the second line is a parenthetical qualifier (e.g. "(CAPA)**")
             if (
-                2 <= len(prev_ln) <= 55
+                i >= 2
+                and prev_ln.startswith("(")
+                and len(prev_ln) <= 25
+                and 2 <= len(lines[i - 2]) <= 55
+                and not _PURE_NUM_RE.match(lines[i - 2])
+                and not _VAL_UNIT_LINE_RE.match(lines[i - 2])
+                and not _REF_BOUNDS_RE.match(lines[i - 2])
+                and not lines[i - 2].endswith(":")
+                and any(ch.isalpha() for ch in lines[i - 2])
+            ):
+                prev_ln = f"{lines[i - 2]} {prev_ln}"
+            if (
+                2 <= len(prev_ln) <= 65
                 and not _PURE_NUM_RE.match(prev_ln)
                 and not _VAL_UNIT_LINE_RE.match(prev_ln)
                 and not _REF_BOUNDS_RE.match(prev_ln)
@@ -410,9 +423,18 @@ def _extract_general_lab_pdf_measurements(doc_text: str, default_date: str) -> l
             raw_val = m_sp.group("val").strip()
             raw_unit = re.sub(r"\s+Ery\.?$", "", m_sp.group("unit").strip(), flags=re.I)
             rest = (m_sp.group("rest") or "").strip()
-            # Avoid matching narrative sentences that happen to contain a percentage ("Bei 65% der Patienten...")
-            if raw_unit == "%" and not _REF_BOUNDS_RE.search(rest) and len(rest.split()) >= 3:
+            # Skip reference-range legend lines misread as a measurement (e.g. "Moderate decline 60 - 89 ml/min")
+            if re.search(r"\d\s*[-–]\s*$", param) or (re.search(r"\d$", param) and raw_val.startswith("-")):
                 continue
+            has_ref_in_rest = bool(_REF_BOUNDS_RE.search(rest))
+            # Avoid matching narrative sentences that happen to contain a measurement ("Bei 65% der Patienten...", "Ferritin-Werten < 70 ng/ml können...")
+            if not has_ref_in_rest:
+                if raw_unit.lower() in ("index", "ratio"):
+                    continue
+                if raw_unit == "%" and len(rest.split()) >= 3:
+                    continue
+                if len(rest.split()) >= 4:
+                    continue
             num_val = _parse_float(raw_val)
             ref_low, ref_high = _parse_ref_bounds(rest)
             ref_status = f"Ref: {rest[:35]}" if (ref_low is not None or ref_high is not None) else ""
@@ -988,6 +1010,7 @@ def run_step1_document_extraction(
             "from_cache": bool(getattr(doc, "from_cache", False)),
             "ignored_quotes_applied": list(getattr(doc, "ignored_quotes_applied", []) or []),
             "ignored_sections_applied": list(getattr(doc, "ignored_sections_applied", []) or []),
+            "ignored_pages_applied": list(getattr(doc, "ignored_pages_applied", []) or []),
             "dates_found": sorted(dates_found),
             "alsfrs_scores": alsfrs_scores,
             "measurements": measurements,

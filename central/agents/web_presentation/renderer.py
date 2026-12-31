@@ -335,6 +335,10 @@ def _render_healingals_reversals_section(reversals_data: ALSReversalsDirectoryDa
             approach_cell = f"{_e(person.recovery_approach)}"
             if person.source_origin == "Public web search":
                 approach_cell += ' <span class="badge badge-outline">via web search</span>'
+            elif person.source_origin == "ALS Winners":
+                approach_cell += ' <span class="badge badge-outline">via ALS Winners</span>'
+            elif person.source_origin == "HealingALS + ALS Winners":
+                approach_cell += ' <span class="badge badge-outline">HealingALS + ALS Winners</span>'
         else:
             approach_cell = f'<span class="badge badge-amber">{_e(person.recovery_approach)}</span>'
 
@@ -345,8 +349,11 @@ def _render_healingals_reversals_section(reversals_data: ALSReversalsDirectoryDa
         else:
             themes_cell = '<span class="muted">Unknown</span>'
 
+        primary_link_label = (
+            "ALS Winners ↗" if "alswinners.com" in (person.source_url or "").lower() else "HealingALS page ↗"
+        )
         source_links = [
-            f'<a class="chip-link" href="{_e(person.source_url)}" target="_blank" rel="noopener noreferrer">HealingALS page ↗</a>'
+            f'<a class="chip-link" href="{_e(person.source_url)}" target="_blank" rel="noopener noreferrer">{primary_link_label}</a>'
         ]
         for extra_src in person.additional_sources[:2]:
             source_links.append(

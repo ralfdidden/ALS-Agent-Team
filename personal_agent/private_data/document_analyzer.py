@@ -65,6 +65,7 @@ from private_data.sidecar_and_cache import (
     apply_ignore_sections,
     find_local_sidecar,
     find_mapped_sidecar,
+    format_page_ranges,
     is_sidecar_file,
     parse_sidecar_rules,
 )
@@ -114,6 +115,7 @@ class ParsedDocument:
     from_cache: bool = False
     ignored_quotes_applied: list[str] = field(default_factory=list)
     ignored_sections_applied: list[str] = field(default_factory=list)
+    ignored_pages_applied: list[int] = field(default_factory=list)
     document_type: str = "background_reference"
     document_type_source: str = "default"  # "sidecar" | "ai" | "heuristic" | "default"
     document_type_reason: str = ""
@@ -135,6 +137,8 @@ class ParsedDocument:
             "from_cache": self.from_cache,
             "ignored_quotes_count": len(self.ignored_quotes_applied),
             "ignored_sections_count": len(self.ignored_sections_applied),
+            "ignored_pages_count": len(self.ignored_pages_applied),
+            "ignored_pages_applied": list(self.ignored_pages_applied),
             "document_type": dt_info["id"],
             "document_type_label": dt_info["label"],
             "document_type_short_label": dt_info["short_label"],
@@ -212,19 +216,63 @@ def _extract_xml_text(xml_bytes: bytes) -> str:
     return _normalize_text(" ".join(parts))
 
 
-def _extract_docx_xml_structured(xml_bytes: bytes) -> str:
-    """Extract Word XML preserving table rows (tab-separated cells) and paragraphs (newline-separated)."""
+def _extract_docx_xml_structured(
+    xml_bytes: bytes,
+    ignore_pages: set[int] | None = None,
+    track_pages: bool = False,
+) -> tuple[str, list[int]]:
+    """Extract Word XML preserving table rows (tab-separated cells) and paragraphs (newline-separated).
+
+    When `track_pages=True` and `ignore_pages` is provided, tracks 1-based page numbers via explicit
+    `<w:br w:type="page"/>`, `<w:lastRenderedPageBreak/>`, and `<w:pageBreakBefore/>` markers.
+    """
     try:
         root = ET.fromstring(xml_bytes)
     except ET.ParseError:
-        return ""
+        return "", []
 
     lines: list[str] = []
+    skip = ignore_pages or set()
+    use_page_filter = track_pages and bool(skip)
+    current_page = 1
+    seen_pages: set[int] = {1}
 
     def _local(tag: str) -> str:
         return tag.rsplit("}", 1)[-1]
 
+    def _has_page_break_before(p_node: ET.Element) -> bool:
+        for child in p_node:
+            if _local(child.tag) == "pPr":
+                for prop in child:
+                    if _local(prop.tag) == "pageBreakBefore":
+                        val = next((v for k, v in prop.attrib.items() if _local(k) == "val"), "true")
+                        return val.lower() not in ("0", "false")
+        return False
+
+    def _collect_text_with_breaks(node: ET.Element) -> list[str]:
+        nonlocal current_page
+        kept_parts: list[str] = []
+        lname = _local(node.tag)
+        if lname == "lastRenderedPageBreak":
+            current_page += 1
+            seen_pages.add(current_page)
+            return kept_parts
+        if lname == "br":
+            br_type = next((v for k, v in node.attrib.items() if _local(k) == "type"), "")
+            if br_type.lower() == "page":
+                current_page += 1
+                seen_pages.add(current_page)
+                return kept_parts
+        if node.text and node.text.strip() and current_page not in skip:
+            kept_parts.append(node.text.strip())
+        for child in node:
+            kept_parts.extend(_collect_text_with_breaks(child))
+            if child.tail and child.tail.strip() and current_page not in skip:
+                kept_parts.append(child.tail.strip())
+        return kept_parts
+
     def _walk(node: ET.Element, inside_table: bool = False) -> None:
+        nonlocal current_page
         lname = _local(node.tag)
         if lname == "tbl":
             for child in node:
@@ -232,13 +280,24 @@ def _extract_docx_xml_structured(xml_bytes: bytes) -> str:
                     cells: list[str] = []
                     for tc in child:
                         if _local(tc.tag) == "tc":
-                            cell_text = _normalize_text(" ".join(t.strip() for t in tc.itertext() if t and t.strip()))
+                            if use_page_filter:
+                                parts = _collect_text_with_breaks(tc)
+                            else:
+                                parts = [t.strip() for t in tc.itertext() if t and t.strip()]
+                            cell_text = _normalize_text(" ".join(parts))
                             cells.append(cell_text)
                     if any(cells):
                         lines.append("\t".join(cells))
             return
         if lname == "p" and not inside_table:
-            p_text = _normalize_text(" ".join(t.strip() for t in node.itertext() if t and t.strip()))
+            if use_page_filter and _has_page_break_before(node):
+                current_page += 1
+                seen_pages.add(current_page)
+            if use_page_filter:
+                parts = _collect_text_with_breaks(node)
+            else:
+                parts = [t.strip() for t in node.itertext() if t and t.strip()]
+            p_text = _normalize_text(" ".join(parts))
             if p_text:
                 lines.append(p_text)
             return
@@ -246,10 +305,11 @@ def _extract_docx_xml_structured(xml_bytes: bytes) -> str:
             _walk(child, inside_table=inside_table)
 
     _walk(root)
-    return "\n".join(lines).strip("\n")
+    applied = sorted(skip & seen_pages) if use_page_filter else []
+    return "\n".join(lines).strip("\n"), applied
 
 
-def _extract_docx(raw: bytes) -> tuple[str, str, str]:
+def _extract_docx(raw: bytes, ignore_pages: set[int] | None = None) -> tuple[str, str, str, list[int]]:
     try:
         with zipfile.ZipFile(io.BytesIO(raw)) as zf:
             xml_names = [
@@ -258,16 +318,33 @@ def _extract_docx(raw: bytes) -> tuple[str, str, str]:
                 and any(tok in n for tok in ("document.xml", "header", "footer", "footnotes"))
             ]
             if not xml_names:
-                return "", "unreadable", "No Word XML body found inside .docx archive."
-            chunks = [_extract_docx_xml_structured(zf.read(n)) for n in sorted(xml_names)]
-            text = "\n".join(c for c in chunks if c).strip("\n")
-            return (text, "parsed", "Extracted structured text and tables locally from Word (.docx) XML.") if text else (
-                "",
-                "unreadable",
-                "Word (.docx) contained no readable text nodes.",
-            )
+                return "", "unreadable", "No Word XML body found inside .docx archive.", []
+            chunks: list[str] = []
+            applied_pages: list[int] = []
+            for n in sorted(xml_names):
+                is_body = n == "word/document.xml"
+                chunk, applied = _extract_docx_xml_structured(
+                    zf.read(n),
+                    ignore_pages=ignore_pages if is_body else None,
+                    track_pages=is_body,
+                )
+                if chunk:
+                    chunks.append(chunk)
+                if is_body and applied:
+                    applied_pages = applied
+            text = "\n".join(chunks).strip("\n")
+            if text:
+                return text, "parsed", "Extracted structured text and tables locally from Word (.docx) XML.", applied_pages
+            if applied_pages:
+                return (
+                    "",
+                    "parsed",
+                    f"All content in Word (.docx) was skipped via sidecar ignore_pages ({format_page_ranges(applied_pages)}).",
+                    applied_pages,
+                )
+            return "", "unreadable", "Word (.docx) contained no readable text nodes.", []
     except zipfile.BadZipFile:
-        return "", "unreadable", "File is not a valid .docx ZIP archive."
+        return "", "unreadable", "File is not a valid .docx ZIP archive.", []
 
 
 _EXCEL_BUILTIN_DATE_FMT_IDS: frozenset[int] = frozenset(
@@ -435,19 +512,42 @@ def _extract_xlsx(raw: bytes) -> tuple[str, str, str]:
         return "", "unreadable", "File is not a valid .xlsx ZIP archive."
 
 
-def _extract_pptx(raw: bytes) -> tuple[str, str, str]:
+def _pptx_slide_sort_key(name: str) -> tuple[int, str]:
+    m = re.search(r"slide(\d+)\.xml$", name)
+    return (int(m.group(1)) if m else 10**9, name)
+
+
+def _extract_pptx(raw: bytes, ignore_pages: set[int] | None = None) -> tuple[str, str, str, list[int]]:
+    skip = ignore_pages or set()
     try:
         with zipfile.ZipFile(io.BytesIO(raw)) as zf:
             slide_names = sorted(
-                n for n in zf.namelist() if n.startswith("ppt/slides/slide") and n.endswith(".xml")
+                (n for n in zf.namelist() if n.startswith("ppt/slides/slide") and n.endswith(".xml")),
+                key=_pptx_slide_sort_key,
             )
-            chunks = [_extract_xml_text(zf.read(n)) for n in slide_names]
-            text = _normalize_text(" ".join(c for c in chunks if c))
+            chunks: list[str] = []
+            applied_pages: list[int] = []
+            for idx, n in enumerate(slide_names, start=1):
+                if idx in skip:
+                    applied_pages.append(idx)
+                    continue
+                chunk = _extract_xml_text(zf.read(n))
+                if chunk:
+                    chunks.append(chunk)
+            text = _normalize_text(" ".join(chunks))
             if text:
-                return text, "parsed", f"Extracted text locally from {len(slide_names)} slide(s)."
-            return "", "unreadable", "Presentation (.pptx) contained no readable text."
+                kept_count = len(slide_names) - len(applied_pages)
+                return text, "parsed", f"Extracted text locally from {kept_count}/{len(slide_names)} slide(s).", applied_pages
+            if slide_names and len(applied_pages) == len(slide_names):
+                return (
+                    "",
+                    "parsed",
+                    f"All {len(slide_names)} slide(s) skipped via sidecar ignore_pages ({format_page_ranges(applied_pages)}).",
+                    applied_pages,
+                )
+            return "", "unreadable", "Presentation (.pptx) contained no readable text.", applied_pages
     except zipfile.BadZipFile:
-        return "", "unreadable", "File is not a valid .pptx ZIP archive."
+        return "", "unreadable", "File is not a valid .pptx ZIP archive.", []
 
 
 def _extract_opendocument(raw: bytes, ext: str) -> tuple[str, str, str]:
@@ -504,7 +604,12 @@ def _get_local_ocr_engine() -> Any:
     return _RAPID_OCR_ENGINE
 
 
-def _ocr_pdf_image_pages(raw: bytes, page_texts: list[str], max_ocr_pages: int = MAX_OCR_PAGES_PER_PDF) -> tuple[list[str], int]:
+def _ocr_pdf_image_pages(
+    raw: bytes,
+    page_texts: list[str],
+    max_ocr_pages: int = MAX_OCR_PAGES_PER_PDF,
+    skip_pages: set[int] | None = None,
+) -> tuple[list[str], int]:
     """Run 100% local OCR on PDF pages that contain embedded images/scans with little unique selectable text."""
     try:
         import pymupdf as fitz  # type: ignore[import-not-found]
@@ -515,11 +620,14 @@ def _ocr_pdf_image_pages(raw: bytes, page_texts: list[str], max_ocr_pages: int =
     if ocr_engine is None:
         return page_texts, 0
 
+    skip = skip_pages or set()
+
     # Identify repeating header/footer lines across multi-page PDFs so footer-only pages are detected accurately
     line_page_counts: dict[str, int] = {}
-    num_pages = len(page_texts)
+    active_pages = [ptxt for idx, ptxt in enumerate(page_texts) if (idx + 1) not in skip]
+    num_pages = len(active_pages)
     if num_pages >= 3:
-        for ptxt in page_texts:
+        for ptxt in active_pages:
             seen_on_page = {_normalize_text(ln).lower() for ln in ptxt.splitlines() if ln.strip()}
             for norm_ln in seen_on_page:
                 line_page_counts[norm_ln] = line_page_counts.get(norm_ln, 0) + 1
@@ -539,6 +647,8 @@ def _ocr_pdf_image_pages(raw: bytes, page_texts: list[str], max_ocr_pages: int =
 
         zoom = fitz.Matrix(150.0 / 72.0, 150.0 / 72.0)
         for p_idx in range(len(doc)):
+            if (p_idx + 1) in skip:
+                continue
             if ocr_pages_done >= max_ocr_pages:
                 break
             page = doc[p_idx]
@@ -594,17 +704,26 @@ def _ocr_pdf_image_pages(raw: bytes, page_texts: list[str], max_ocr_pages: int =
     return updated_pages, ocr_pages_done
 
 
-def _extract_pdf(raw: bytes) -> tuple[str, str, str]:
+def _extract_pdf(raw: bytes, ignore_pages: set[int] | None = None) -> tuple[str, str, str, list[int]]:
+    skip = ignore_pages or set()
+
     # Optional fast path if pypdf is available in the user's environment
     try:
         import pypdf  # type: ignore[import-not-found]
 
         reader = pypdf.PdfReader(io.BytesIO(raw))
-        raw_pages = [page.extract_text() or "" for page in reader.pages]
-        enriched_pages, ocr_count = _ocr_pdf_image_pages(raw, raw_pages)
+        total_pages = len(reader.pages)
+        applied_pages = sorted(p for p in skip if 1 <= p <= total_pages)
+        raw_pages = [
+            "" if (idx + 1) in skip else (page.extract_text() or "")
+            for idx, page in enumerate(reader.pages)
+        ]
+        enriched_pages, ocr_count = _ocr_pdf_image_pages(raw, raw_pages, skip_pages=skip)
 
         page_lines: list[str] = []
-        for ptxt in enriched_pages:
+        for idx, ptxt in enumerate(enriched_pages):
+            if (idx + 1) in skip:
+                continue
             for ln in ptxt.splitlines():
                 cleaned = _normalize_text(ln)
                 if cleaned:
@@ -612,7 +731,56 @@ def _extract_pdf(raw: bytes) -> tuple[str, str, str]:
         text = "\n".join(page_lines).strip()
         if text:
             ocr_note = f" + local OCR on {ocr_count} image page(s)" if ocr_count else ""
-            return text, "parsed", f"Extracted text from {len(reader.pages)} PDF page(s) via pypdf{ocr_note}."
+            kept_pages = total_pages - len(applied_pages)
+            page_summary = f"{kept_pages}/{total_pages}" if applied_pages else str(total_pages)
+            return text, "parsed", f"Extracted text from {page_summary} PDF page(s) via pypdf{ocr_note}.", applied_pages
+        if total_pages > 0 and len(applied_pages) == total_pages:
+            return (
+                "",
+                "parsed",
+                f"All {total_pages} PDF page(s) skipped via sidecar ignore_pages ({format_page_ranges(applied_pages)}).",
+                applied_pages,
+            )
+    except Exception:  # noqa: BLE001
+        pass
+
+    # Secondary page-aware path via PyMuPDF (fitz) if pypdf failed or is unavailable
+    try:
+        import pymupdf as fitz  # type: ignore[import-not-found]
+
+        doc = fitz.open(stream=raw, filetype="pdf")
+        try:
+            total_pages = len(doc)
+            applied_pages = sorted(p for p in skip if 1 <= p <= total_pages)
+            raw_pages = [
+                "" if (idx + 1) in skip else (doc[idx].get_text("text") or "")
+                for idx in range(total_pages)
+            ]
+        finally:
+            doc.close()
+
+        enriched_pages, ocr_count = _ocr_pdf_image_pages(raw, raw_pages, skip_pages=skip)
+        page_lines = []
+        for idx, ptxt in enumerate(enriched_pages):
+            if (idx + 1) in skip:
+                continue
+            for ln in ptxt.splitlines():
+                cleaned = _normalize_text(ln)
+                if cleaned:
+                    page_lines.append(cleaned)
+        text = "\n".join(page_lines).strip()
+        if text:
+            ocr_note = f" + local OCR on {ocr_count} image page(s)" if ocr_count else ""
+            kept_pages = total_pages - len(applied_pages)
+            page_summary = f"{kept_pages}/{total_pages}" if applied_pages else str(total_pages)
+            return text, "parsed", f"Extracted text from {page_summary} PDF page(s) via PyMuPDF{ocr_note}.", applied_pages
+        if total_pages > 0 and len(applied_pages) == total_pages:
+            return (
+                "",
+                "parsed",
+                f"All {total_pages} PDF page(s) skipped via sidecar ignore_pages ({format_page_ranges(applied_pages)}).",
+                applied_pages,
+            )
     except Exception:  # noqa: BLE001
         pass
 
@@ -639,12 +807,16 @@ def _extract_pdf(raw: bytes) -> tuple[str, str, str]:
 
     text = _normalize_text(" ".join(extracted))
     if len(text) >= 15:
-        return text, "parsed", "Extracted text locally from PDF content streams."
+        fallback_note = "Extracted text locally from PDF content streams."
+        if skip:
+            fallback_note += " (Note: ignore_pages requires pypdf or PyMuPDF and could not be applied in stdlib fallback.)"
+        return text, "parsed", fallback_note, []
     return (
         "",
         "unreadable",
         "No embedded text found in PDF (it may be a scanned image, custom-encoded font, or encrypted PDF). "
         "Export as searchable text/DOCX or paste key excerpts to include it.",
+        [],
     )
 
 
@@ -689,7 +861,12 @@ def _extract_google_shortcut(raw: bytes, ext: str) -> tuple[str, str, str]:
         )
 
 
-def extract_document_bytes(name: str, raw: bytes, origin: str = "upload") -> ParsedDocument:
+def extract_document_bytes(
+    name: str,
+    raw: bytes,
+    origin: str = "upload",
+    ignore_pages: list[int] | set[int] | None = None,
+) -> ParsedDocument:
     """Parse a single allowed file's raw bytes locally into a normalized ParsedDocument.
 
     Never raises on malformed or corrupt file content; parse failures return `status='unreadable'`.
@@ -704,17 +881,19 @@ def extract_document_bytes(name: str, raw: bytes, origin: str = "upload") -> Par
             note=f"File exceeds {MAX_FILE_BYTES // (1024 * 1024)} MB safety limit and was skipped.",
         )
 
+    skip_pages = {p for p in (ignore_pages or []) if isinstance(p, int) and p >= 1}
+    applied_pages: list[int] = []
     try:
         if ext == ".docx":
-            text, status, note = _extract_docx(raw)
+            text, status, note, applied_pages = _extract_docx(raw, ignore_pages=skip_pages or None)
         elif ext == ".xlsx":
             text, status, note = _extract_xlsx(raw)
         elif ext == ".pptx":
-            text, status, note = _extract_pptx(raw)
+            text, status, note, applied_pages = _extract_pptx(raw, ignore_pages=skip_pages or None)
         elif ext in (".odt", ".ods", ".odp"):
             text, status, note = _extract_opendocument(raw, ext)
         elif ext == ".pdf":
-            text, status, note = _extract_pdf(raw)
+            text, status, note, applied_pages = _extract_pdf(raw, ignore_pages=skip_pages or None)
         elif ext in (".doc", ".xls"):
             text, status, note = _extract_legacy_binary_office(raw, ext)
         elif ext in (".gdoc", ".gsheet", ".gslides"):
@@ -736,6 +915,9 @@ def extract_document_bytes(name: str, raw: bytes, origin: str = "upload") -> Par
             note=f"Failed to parse {ext} file safely: {exc}",
         )
 
+    if skip_pages and ext not in (".pdf", ".pptx", ".docx"):
+        note = f"{note} [sidecar .json note: ignore_pages is only supported for .pdf, .pptx, and .docx]"
+
     return ParsedDocument(
         name=name,
         file_format=ext,
@@ -744,6 +926,7 @@ def extract_document_bytes(name: str, raw: bytes, origin: str = "upload") -> Par
         char_count=len(text),
         note=note,
         text=text[:60000],
+        ignored_pages_applied=applied_pages,
     )
 
 
@@ -954,6 +1137,7 @@ class PersonalDocumentAnalyzer:
                         from_cache=True,
                         ignored_quotes_applied=list(cached.get("ignored_quotes_applied") or []),
                         ignored_sections_applied=list(cached.get("ignored_sections_applied") or []),
+                        ignored_pages_applied=list(cached.get("ignored_pages_applied") or []),
                         document_type=cached_dt or "background_reference",
                         document_type_source=cached_dt_src or "default",
                         document_type_reason=cached_dt_reason,
@@ -974,8 +1158,17 @@ class PersonalDocumentAnalyzer:
                         )
                     return True
 
+            # Parse optional sibling `.json` sidecar rules BEFORE extraction so `ignore_pages` skips pages/OCR early
+            rules: dict[str, Any] = parse_sidecar_rules(sidecar_bytes) if sidecar_bytes else {}
+            requested_ignore_pages: list[int] = list(rules.get("ignore_pages") or [])
+
             try:
-                parsed_doc = extract_document_bytes(fname, raw, origin=origin)
+                parsed_doc = extract_document_bytes(
+                    fname,
+                    raw,
+                    origin=origin,
+                    ignore_pages=requested_ignore_pages or None,
+                )
                 if source_url:
                     parsed_doc.source_url = source_url
             except Exception as exc:  # noqa: BLE001
@@ -1002,12 +1195,14 @@ class PersonalDocumentAnalyzer:
                 )
                 return False
 
-            # Apply optional sibling `.json` sidecar `ignore_sections`, `ignore`, and `document_type` rules
+            # Apply optional sibling `.json` sidecar `ignore_pages`, `ignore_sections`, `ignore`, and `document_type` rules
             ignored_applied: list[str] = []
             ignored_sections_applied: list[str] = []
+            ignored_pages_applied: list[int] = list(parsed_doc.ignored_pages_applied or [])
             sidecar_doc_type = ""
             if sidecar_bytes:
-                rules = parse_sidecar_rules(sidecar_bytes)
+                if ignored_pages_applied:
+                    note_prefix = f"{note_prefix}[sidecar .json: ignored page(s) {format_page_ranges(ignored_pages_applied)}] "
                 raw_sc_dt = str(rules.get("document_type") or "").strip()
                 if raw_sc_dt:
                     norm_sc_dt = normalize_document_type(raw_sc_dt)
@@ -1081,6 +1276,7 @@ class PersonalDocumentAnalyzer:
                     parsed_doc_dict=pd_cache_dict,
                     ignored_quotes_applied=ignored_applied,
                     ignored_sections_applied=ignored_sections_applied,
+                    ignored_pages_applied=ignored_pages_applied,
                 )
                 manifest_dirty = True
 
@@ -1425,6 +1621,7 @@ class PersonalDocumentAnalyzer:
                         from_cache=True,
                         ignored_quotes_applied=list(rec.get("ignored_quotes_applied") or []),
                         ignored_sections_applied=list(rec.get("ignored_sections_applied") or []),
+                        ignored_pages_applied=list(rec.get("ignored_pages_applied") or []),
                         document_type=cached_dt or "background_reference",
                         document_type_source=cached_dt_src or "default",
                         document_type_reason=cached_dt_reason,

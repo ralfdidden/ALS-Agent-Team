@@ -1,4 +1,4 @@
-"""Core logic of ALSReversalsAgent: fetches all HealingALS individuals, cross-references Dr. Bedlack, and enriches missing approaches."""
+"""Core logic of ALSReversalsAgent: fetches HealingALS & ALS Winners (alswinners.com) individuals, cross-references Dr. Bedlack, and enriches missing approaches."""
 
 from __future__ import annotations
 
@@ -10,6 +10,8 @@ from .config import DEFAULT_INSTRUCTIONS_PATH, load_instructions
 from .extractor import (
     compute_summary_stats,
     enrich_from_web_hits,
+    merge_alswinners_individuals,
+    parse_alswinners_individual,
     parse_healingals_individual,
 )
 from .models import (
@@ -19,7 +21,7 @@ from .models import (
     ReversalIndividual,
     SourceReference,
 )
-from .tools import BedlackReferenceTool, HealingALSTool, WebSearchTool
+from .tools import ALSWinnerTool, BedlackReferenceTool, HealingALSTool, WebSearchTool
 
 ProgressCallback = Callable[[str], None]
 
@@ -28,11 +30,12 @@ CATEGORY_SORT_ORDER = {
     "Long-Term Survivor / Partial Reversal": 2,
     "ALS Reversal in Progress": 3,
     "Recent ALS Reversal": 4,
+    "ALS Winners — Documented Recovery": 5,
 }
 
 
 class ALSReversalsAgent:
-    """Catalogs documented individual ALS reversals from HealingALS.org with Dr. Bedlack cross-reference."""
+    """Catalogs documented individual ALS reversals from HealingALS.org & alswinners.com with Dr. Bedlack cross-reference."""
 
     def __init__(
         self,
@@ -42,6 +45,7 @@ class ALSReversalsAgent:
         self.instructions_path = instructions_path
         self.max_web_lookups_override = max_web_lookups_override
         self.healingals_tool = HealingALSTool()
+        self.alswinners_tool = ALSWinnerTool()
         self.bedlack_tool = BedlackReferenceTool()
         self.web_tool = WebSearchTool()
 
@@ -52,7 +56,7 @@ class ALSReversalsAgent:
 
         # Step 1: Load instructions
         t0 = time.perf_counter()
-        notify("Step 1/5: Loading HealingALS & Bedlack configuration from instructions.md...")
+        notify("Step 1/6: Loading HealingALS, ALS Winners & Bedlack configuration from instructions.md...")
         cfg = load_instructions(self.instructions_path)
         max_web_lookups = (
             self.max_web_lookups_override
@@ -63,7 +67,7 @@ class ALSReversalsAgent:
             AgentStepLog(
                 step="1. Instructions",
                 tool="ConfigLoader",
-                detail=f"{cfg.path.name}: primary={cfg.primary_page_url}, max_web_lookups={max_web_lookups}",
+                detail=f"{cfg.path.name}: primary={cfg.primary_page_url}, alswinners={cfg.alswinners_url}, max_web_lookups={max_web_lookups}",
                 items_found=1,
                 duration_seconds=round(time.perf_counter() - t0, 2),
                 status="ok",
@@ -72,7 +76,7 @@ class ALSReversalsAgent:
 
         # Step 2: Fetch full HealingALS individual directory
         t1 = time.perf_counter()
-        notify("Step 2/5: Fetching all individual ALS reversals from healingals.org...")
+        notify("Step 2/6: Fetching all individual ALS reversals from healingals.org...")
         raw_items = self.healingals_tool.fetch_all_individuals(cfg.primary_api_url)
         if not raw_items:
             raise RuntimeError(
@@ -118,9 +122,56 @@ class ALSReversalsAgent:
             )
         )
 
-        # Step 3: Supplementary cross-reference from Dr. Richard Bedlack (alsreversals.com)
+        # Step 2b: Fetch & merge ALS Winners (alswinners.com) directory & Kim Cherry's protocol
+        t_aw = time.perf_counter()
+        notify("Step 3/6: Fetching documented ALS recovery approaches from alswinners.com...")
+        try:
+            raw_aw_items = self.alswinners_tool.fetch_all_individuals(
+                base_url=cfg.alswinners_url,
+                others_url=cfg.alswinners_others_url,
+            )
+            parsed_aw = [parse_alswinners_individual(item) for item in raw_aw_items]
+            individuals, aw_merged, aw_added = merge_alswinners_individuals(individuals, parsed_aw)
+            verified_sources_by_url[cfg.alswinners_url] = SourceReference(
+                title="ALS Winners (alswinners.com) — The Road to Recovery",
+                url=cfg.alswinners_url,
+                source_type="alswinners_directory",
+                domain="alswinners.com",
+            )
+            verified_sources_by_url[cfg.alswinners_others_url] = SourceReference(
+                title="ALS Winners — Others Winning the ALS Fight",
+                url=cfg.alswinners_others_url,
+                source_type="alswinners_directory",
+                domain="alswinners.com",
+            )
+            steps.append(
+                AgentStepLog(
+                    step="3. ALS Winners Directory",
+                    tool="ALSWinnerTool",
+                    detail=(
+                        f"{len(parsed_aw)} individuals fetched from alswinners.com "
+                        f"({aw_merged} merged with HealingALS, {aw_added} newly added)"
+                    ),
+                    items_found=len(parsed_aw),
+                    duration_seconds=round(time.perf_counter() - t_aw, 2),
+                    status="ok" if parsed_aw else "warning",
+                )
+            )
+        except Exception as exc:  # noqa: BLE001
+            steps.append(
+                AgentStepLog(
+                    step="3. ALS Winners Directory",
+                    tool="ALSWinnerTool",
+                    detail=f"alswinners.com fetch failed (continuing with HealingALS): {exc}",
+                    items_found=0,
+                    duration_seconds=round(time.perf_counter() - t_aw, 2),
+                    status="warning",
+                )
+            )
+
+        # Step 4: Supplementary cross-reference from Dr. Richard Bedlack (alsreversals.com)
         t2 = time.perf_counter()
-        notify("Step 3/5: Fetching Dr. Richard Bedlack's confirmed reversal count (alsreversals.com)...")
+        notify("Step 4/6: Fetching Dr. Richard Bedlack's confirmed reversal count (alsreversals.com)...")
         bedlack_count = self.bedlack_tool.fetch_confirmed_count(cfg.bedlack_url)
         bedlack_ref = BedlackReference(
             registry_url=cfg.bedlack_url,
@@ -134,7 +185,7 @@ class ALSReversalsAgent:
         )
         steps.append(
             AgentStepLog(
-                step="3. Bedlack Cross-Ref",
+                step="4. Bedlack Cross-Ref",
                 tool="BedlackReferenceTool",
                 detail=(
                     f"alsreversals.com live count = {bedlack_count}"
@@ -147,14 +198,14 @@ class ALSReversalsAgent:
             )
         )
 
-        # Step 4: Supplementary web search for individuals missing approach details on HealingALS
+        # Step 5: Supplementary web search for individuals missing approach details
         t3 = time.perf_counter()
         missing_indices = [i for i, p in enumerate(individuals) if not p.approach_known]
         lookups_to_run = missing_indices[: max(0, max_web_lookups)]
         enriched_count = 0
         if lookups_to_run:
             notify(
-                f"Step 4/5: Searching public web for {len(lookups_to_run)} individuals missing profile details..."
+                f"Step 5/6: Searching public web for {len(lookups_to_run)} individuals missing profile details..."
             )
             for idx_pos, person_idx in enumerate(lookups_to_run):
                 if idx_pos > 0:
@@ -174,7 +225,7 @@ class ALSReversalsAgent:
 
         steps.append(
             AgentStepLog(
-                step="4. Web Enrichment",
+                step="5. Web Enrichment",
                 tool="WebSearchTool",
                 detail=(
                     f"Searched {len(lookups_to_run)}/{len(missing_indices)} profiles lacking details -> "
@@ -186,16 +237,16 @@ class ALSReversalsAgent:
             )
         )
 
-        # Step 5: Sort consistently and compute summary stats
+        # Step 6: Sort consistently and compute summary stats
         t4 = time.perf_counter()
-        notify("Step 5/5: Compiling final HealingALS individual table and summary statistics...")
+        notify("Step 6/6: Compiling final HealingALS + ALS Winners individual table and summary statistics...")
         individuals.sort(
             key=lambda p: (CATEGORY_SORT_ORDER.get(p.category, 99), p.name.lower())
         )
         summary_stats = compute_summary_stats(individuals)
         steps.append(
             AgentStepLog(
-                step="5. Summary",
+                step="6. Summary",
                 tool="ReversalsExtractor",
                 detail=(
                     f"{summary_stats.total_individuals} total individuals: "
@@ -212,6 +263,7 @@ class ALSReversalsAgent:
         return ALSReversalsReport(
             instructions_file=str(cfg.path),
             primary_source_url=cfg.primary_page_url,
+            secondary_source_urls=[cfg.alswinners_url, cfg.alswinners_others_url],
             bedlack_reference=bedlack_ref,
             summary_stats=summary_stats,
             individuals=individuals,

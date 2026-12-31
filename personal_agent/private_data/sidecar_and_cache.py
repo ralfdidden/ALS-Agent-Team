@@ -1,4 +1,4 @@
-"""Per-document `.json` sidecar rules (e.g. `ignore` quotes) and timestamp-based file manifest cache.
+"""Per-document `.json` sidecar rules (e.g. `ignore` quotes, `ignore_sections`, `ignore_pages`) and timestamp-based file manifest cache.
 
 Sidecar convention:
     Place a JSON file right next to any analyzed document by replacing its file
@@ -9,7 +9,16 @@ Sidecar convention:
     {
       "ignore": [
         "Exact or multi-line quote from the document to exclude from analysis"
-      ]
+      ],
+      "ignore_sections": [
+        "Heading of a section to exclude"
+      ],
+      "ignore_pages": [
+        1,
+        "4-6",
+        10
+      ],
+      "document_type": "academic_als_center"
     }
 
 File manifest cache:
@@ -79,19 +88,125 @@ def find_mapped_sidecar(
     return "", "", b""
 
 
+_MAX_PAGE_RANGE_SPAN = 10_000
+_PAGE_RANGE_RE = re.compile(r"^\s*(\d+)\s*(?:-|\u2013|\u2014|\.\.)\s*(\d+)\s*$")
+
+
+def parse_ignore_pages(val: Any) -> tuple[list[int], list[str]]:
+    """Parse 1-based page numbers and contiguous page ranges for `ignore_pages`.
+
+    Accepted forms:
+      - Single integer or numeric string: `2`, `"2"`
+      - Range string: `"4-6"`, `"4 - 6"`, `"4–6"`, `"4..6"`
+      - Comma/semicolon-separated string: `"1, 4-6, 10"`
+      - Object range: `{"from": 4, "to": 6}` or `{"start": 4, "end": 6}`
+      - List containing any combination of the above.
+
+    Returns `(sorted_unique_pages, error_messages)`.
+    """
+    if val is None or val == "" or val == []:
+        return [], []
+
+    items = val if isinstance(val, list) else [val]
+    pages: set[int] = set()
+    errors: list[str] = []
+
+    def _add_single(num: int, raw_item: Any) -> None:
+        if num < 1:
+            errors.append(f"ignore_pages entry {raw_item!r} must be >= 1")
+            return
+        pages.add(num)
+
+    def _add_range(start: int, end: int, raw_item: Any) -> None:
+        if start < 1 or end < 1:
+            errors.append(f"ignore_pages range {raw_item!r} must use page numbers >= 1")
+            return
+        if end < start:
+            errors.append(f"ignore_pages range {raw_item!r} has end < start")
+            return
+        if (end - start) > _MAX_PAGE_RANGE_SPAN:
+            errors.append(f"ignore_pages range {raw_item!r} exceeds maximum span of {_MAX_PAGE_RANGE_SPAN} pages")
+            return
+        pages.update(range(start, end + 1))
+
+    for item in items:
+        if isinstance(item, bool):
+            errors.append(f"ignore_pages entry {item!r} is not a valid page number or range")
+            continue
+        if isinstance(item, int):
+            _add_single(item, item)
+            continue
+        if isinstance(item, str):
+            tokens = [tok.strip() for tok in re.split(r"[,;]", item) if tok.strip()]
+            if not tokens:
+                continue
+            for tok in tokens:
+                if tok.isdigit():
+                    _add_single(int(tok), tok)
+                    continue
+                m = _PAGE_RANGE_RE.match(tok)
+                if m:
+                    _add_range(int(m.group(1)), int(m.group(2)), tok)
+                    continue
+                errors.append(f"invalid ignore_pages entry {tok!r}")
+            continue
+        if isinstance(item, dict):
+            raw_start = item.get("from", item.get("start"))
+            raw_end = item.get("to", item.get("end"))
+            if (
+                isinstance(raw_start, int)
+                and not isinstance(raw_start, bool)
+                and isinstance(raw_end, int)
+                and not isinstance(raw_end, bool)
+            ):
+                _add_range(raw_start, raw_end, item)
+                continue
+            errors.append(f"invalid ignore_pages object {item!r} (expected integer 'from'/'to' or 'start'/'end')")
+            continue
+        errors.append(f"invalid ignore_pages entry {item!r}")
+
+    return sorted(pages), errors
+
+
+def format_page_ranges(pages: list[int]) -> str:
+    """Format sorted 1-based page numbers compactly, e.g. `[1, 4, 5, 6, 10]` -> `'1, 4-6, 10'`."""
+    if not pages:
+        return ""
+    uniq = sorted({p for p in pages if p >= 1})
+    if not uniq:
+        return ""
+    ranges: list[str] = []
+    start = prev = uniq[0]
+    for p in uniq[1:]:
+        if p == prev + 1:
+            prev = p
+        else:
+            ranges.append(f"{start}-{prev}" if start != prev else str(start))
+            start = prev = p
+    ranges.append(f"{start}-{prev}" if start != prev else str(start))
+    return ", ".join(ranges)
+
+
 def parse_sidecar_rules(raw_bytes: bytes) -> dict[str, Any]:
     """Parse a `.json` sidecar file safely.
 
-    Returns `{'ignore': [...], 'ignore_sections': [...], 'document_type': str, 'error': ''}`.
+    Returns `{'ignore': [...], 'ignore_sections': [...], 'ignore_pages': [...], 'document_type': str, 'error': ''}`.
     """
+    empty: dict[str, Any] = {
+        "ignore": [],
+        "ignore_sections": [],
+        "ignore_pages": [],
+        "document_type": "",
+        "error": "",
+    }
     if not raw_bytes:
-        return {"ignore": [], "ignore_sections": [], "document_type": "", "error": ""}
+        return empty
     try:
         data = json.loads(raw_bytes.decode("utf-8-sig", errors="replace"))
     except (ValueError, json.JSONDecodeError) as exc:
-        return {"ignore": [], "ignore_sections": [], "document_type": "", "error": f"Invalid .json sidecar syntax: {exc}"}
+        return {**empty, "error": f"Invalid .json sidecar syntax: {exc}"}
     if not isinstance(data, dict):
-        return {"ignore": [], "ignore_sections": [], "document_type": "", "error": ".json sidecar root must be a JSON object."}
+        return {**empty, "error": ".json sidecar root must be a JSON object."}
 
     def _str_list(val: Any) -> list[str]:
         out: list[str] = []
@@ -106,11 +221,14 @@ def parse_sidecar_rules(raw_bytes: bytes) -> dict[str, Any]:
     raw_doc_type = data.get("document_type")
     doc_type_str = raw_doc_type.strip() if isinstance(raw_doc_type, str) else ""
 
+    ignore_pages, page_errors = parse_ignore_pages(data.get("ignore_pages"))
+
     return {
         "ignore": _str_list(data.get("ignore")),
         "ignore_sections": _str_list(data.get("ignore_sections")),
+        "ignore_pages": ignore_pages,
         "document_type": doc_type_str,
-        "error": "",
+        "error": "; ".join(page_errors),
     }
 
 
@@ -349,6 +467,7 @@ class FileManifestCache:
         parsed_doc_dict: dict[str, Any],
         ignored_quotes_applied: list[str],
         ignored_sections_applied: list[str] | None = None,
+        ignored_pages_applied: list[int] | None = None,
     ) -> None:
         self.entries[cache_key] = {
             "document_name": document_name,
@@ -360,6 +479,7 @@ class FileManifestCache:
             "parsed_doc": parsed_doc_dict,
             "ignored_quotes_applied": list(ignored_quotes_applied),
             "ignored_sections_applied": list(ignored_sections_applied or []),
+            "ignored_pages_applied": list(ignored_pages_applied or []),
         }
 
     def save(self) -> None:

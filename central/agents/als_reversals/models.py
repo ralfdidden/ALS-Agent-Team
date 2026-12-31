@@ -16,7 +16,7 @@ class SourceReference(BaseModel):
 
     title: str
     url: str
-    source_type: Literal["healingals_directory", "bedlack_registry", "web"]
+    source_type: Literal["healingals_directory", "alswinners_directory", "bedlack_registry", "web"]
     domain: str
     year: int | None = None
 
@@ -46,7 +46,13 @@ class ReversalIndividual(BaseModel):
     approach_known: bool = False
     approach_themes: list[str] = Field(default_factory=list)
     bedlack_case_number: str | None = None
-    source_origin: Literal["HealingALS profile", "Public web search", "Not found"] = "Not found"
+    source_origin: Literal[
+        "HealingALS profile",
+        "ALS Winners",
+        "HealingALS + ALS Winners",
+        "Public web search",
+        "Not found",
+    ] = "Not found"
     source_url: str
     additional_sources: list[SourceReference] = Field(default_factory=list)
 
@@ -83,13 +89,18 @@ class ALSReversalsReport(BaseModel):
     )
     instructions_file: str
     primary_source_url: str = "https://healingals.org/als-reversals/"
+    secondary_source_urls: list[str] = Field(default_factory=lambda: ["https://www.alswinners.com/"])
     data_policy: str = (
-        "No fabricated data. The individual list comes directly from healingals.org/als-reversals/. "
-        "Recovery approaches are extracted strictly from each person's public HealingALS profile or "
-        "verified public web search results; when unavailable, they are explicitly labeled "
+        "No fabricated data. The individual list comes directly from healingals.org/als-reversals/ "
+        "and alswinners.com (deduplicated by name). Recovery approaches are extracted strictly from "
+        "each person's public HealingALS profile, ALS Winners profile/protocol, or verified public "
+        "web search results; when unavailable, they are explicitly labeled "
         "'Unknown — not found on public web sources'."
     )
-    topic: str = "Documented Individual ALS Reversals (Primary Directory: HealingALS.org; Supplementary: Dr. Richard Bedlack)"
+    topic: str = (
+        "Documented Individual ALS Reversals "
+        "(Primary Directories: HealingALS.org & ALSWinner/alswinners.com; Supplementary: Dr. Richard Bedlack)"
+    )
     bedlack_reference: BedlackReference = Field(default_factory=BedlackReference)
     summary_stats: ReversalsSummaryStats = Field(default_factory=ReversalsSummaryStats)
     individuals: list[ReversalIndividual] = Field(default_factory=list)
@@ -97,7 +108,7 @@ class ALSReversalsReport(BaseModel):
     all_verified_sources: list[SourceReference] = Field(default_factory=list)
     steps: list[AgentStepLog] = Field(default_factory=list)
     disclaimer: str = (
-        "Medical Disclaimer: Personal ALS reversal stories listed on HealingALS are self-reported or "
-        "community-documented accounts and do not constitute clinical proof or medical advice. "
-        "Always consult a treating neurologist before making treatment changes."
+        "Medical Disclaimer: Personal ALS reversal stories listed on HealingALS and ALS Winners are "
+        "self-reported or community-documented accounts and do not constitute clinical proof or "
+        "medical advice. Always consult a treating neurologist before making treatment changes."
     )
